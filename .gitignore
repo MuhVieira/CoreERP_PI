@@ -1,0 +1,15 @@
+# Backups automáticos do draw.io
+*.bkp
+.$*
+*.drawio.dtmp
+
+# Arquivos temporários do Word / LibreOffice
+~$*
+.~lock.*#
+
+# Sistema operacional e IDEs
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

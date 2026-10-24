@@ -1,0 +1,118 @@
+# CoreERP — PI de Engenharia de Software II
+
+Repositório da disciplina de **Engenharia de Software II** referente ao **Projeto Interdisciplinar (PI)** do 3º semestre de Análise e Desenvolvimento de Sistemas da **FATEC Indaiatuba "Dr. Archimedes Lammoglia"**.
+
+> Em ES II é avaliado **apenas o Capítulo II** do documento do PI (modelagem e requisitos). Introdução, fundamentação teórica e trabalhos relacionados não entram na nota.
+>
+> 👉 Para acompanhar o que falta entregar, veja o **[CHECKLIST.md](CHECKLIST.md)**.
+
+---
+
+## Sobre o projeto
+
+O **CoreERP** é uma plataforma de gestão empresarial (ERP desktop de retaguarda) para pequenos comércios do ramo alimentício que vendem ao consumidor final. Roda **localmente**, na rede do próprio comércio, sem hospedagem externa.
+
+**Cliente piloto:** Sabor e Magia — confeitaria em que hoje os pedidos chegam por WhatsApp e são anotados em caderno, o estoque é controlado "de cabeça" e o cardápio é distribuído em PDF.
+
+**Diferenciais:**
+
+| ID | Diferencial | Resumo |
+|----|-------------|--------|
+| D1 | Compras guiadas por pedidos futuros | Cruza pedidos agendados × fichas técnicas × estoque e gera lista de compras com data-limite e alerta de ruptura. |
+| D2 | Motor de regras configurável | Percentual de sinal, critério de "grande encomenda", gatilho de baixa de estoque e permissões ajustáveis sem alterar código. |
+| D3 | Margem real por pedido | Insumos + embalagem + taxas da maquininha + custo de entrega + imposto estimado. |
+| D4 | Personalização que chega à cozinha | Adicionar/remover ingrediente ajusta preço, estoque e comanda impressa juntos. |
+
+**Números do levantamento atual** (documento de requisitos revisado): 18 RF · 9 RNF · 11 RN · 5 restrições.
+
+**Fluxo de status do pedido:** Aguardando Pagamento/Aprovação → Em Produção → Pronto → Em Rota → Concluído (cancelamento possível a qualquer momento; retirada no balcão pula "Em Rota").
+
+---
+
+## Equipe
+
+| Integrante |
+|------------|
+| Lucas Neves Fregnani |
+| Gustavo Dias Medeiros |
+| Murilo Rezende Vieira |
+| Jefferson Melo Lima |
+| Guilherme Souza de Carvalho |
+| Thiago Vaz Pinto |
+
+- **Professor de ES II:** Prof. Marlon Palata Fanger Rodrigues
+- **Orientador do PI:** Prof. Sergio Furgeri
+
+---
+
+## Estrutura do repositório
+
+```
+CoreERP_PI/
+├── README.md                       ← você está aqui
+├── CHECKLIST.md                    ← checklist de entrega do Capítulo II (itens 1 a 11)
+├── docs/
+│   ├── guia/
+│   │   └── PI_Guia_Completo_Entrega_ES2_v_final.pdf    ← guia oficial do professor
+│   ├── escopo/
+│   │   ├── Grupo02_Escopo_e_Prototipagem_Sabor_e_Magia.pdf   ← versão vigente (desktop local)
+│   │   └── versoes-anteriores/     ← versões antigas (catálogo web / B2C)
+│   ├── requisitos/
+│   │   ├── Requisitos_CoreERP-RevisaoMarlon.pdf       ← versão vigente + entrevista
+│   │   └── versoes-anteriores/
+│   └── entregas/                   ← PDFs entregues (Parcial e Final)
+└── diagramas/
+    ├── 01-bpmn/                    ← item 1 · Modelagem de negócio (.bpmn)
+    ├── 03-casos-de-uso/            ← item 3 · Casos de uso (.drawio)
+    │   └── rascunhos/              ← versões alternativas / em estudo
+    ├── 08-sequencia/               ← item 8 · Diagrama de sequência
+    ├── 09-atividades/              ← item 9 · Diagrama de atividades
+    ├── extra-classes/              ← diagrama de classes (pedido do Prof. Marlon, matéria do Prof. Furgeri)
+    └── wbs/                        ← EAP / WBS do projeto
+```
+
+O prefixo numérico das pastas de `diagramas/` corresponde ao número do item no guia de entrega.
+
+### Versões dos documentos
+
+| Documento | Situação | Observação |
+|-----------|----------|------------|
+| `docs/escopo/Grupo02_Escopo_e_Prototipagem_Sabor_e_Magia.pdf` | **Vigente** | Escopo completo, riscos, stakeholders, protótipos das 8 telas. |
+| `docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf` | **Vigente** | RF/RNF/RN/restrições em tabela + resumo da entrevista (01/10/2026). |
+| `docs/escopo/versoes-anteriores/Escopo_Correto.pdf` | Anterior | Versão intermediária do escopo do grupo. |
+| `docs/escopo/versoes-anteriores/CoreERP_Escopo-ATUALIZADO.pdf` e `.docx` | Anterior | Versão B2C com catálogo web, gateway e HTTPS (antes da decisão por execução local). |
+| `docs/requisitos/versoes-anteriores/Requisitos.pdf` | Anterior | Lista de requisitos antes da revisão. |
+
+As versões anteriores ficam guardadas de propósito: elas servem de evidência para o **item 7 — Gerenciamento de Requisitos**.
+
+---
+
+## Como abrir os arquivos
+
+| Extensão | Ferramenta |
+|----------|------------|
+| `.drawio` | [draw.io / diagrams.net](https://app.diagrams.net) (web ou desktop) |
+| `.bpmn` | [bpmn.io](https://demo.bpmn.io) ou Camunda Modeler |
+| `.gaphor` | [Gaphor](https://gaphor.org) |
+| `.pdf` / `.docx` | Qualquer leitor de PDF / Word / LibreOffice |
+
+---
+
+## Prazos
+
+| Marco | Quando | Conteúdo |
+|-------|--------|----------|
+| 1ª · Kickoff | Semana 1 · 04-05/08 | Grupo formado e empresa real identificada. |
+| 2ª · Parcial | Semana 11 · 13-14/10 | Itens 1 a 6 em documento único. |
+| 3ª · Entrega Final | **Semana 16 · 17-18/11** | Capítulo II completo (itens 1 a 11), pronto para apresentar. |
+| Apresentação | Semana 17 · 23-27/11 | Evento institucional da FATEC. |
+
+---
+
+## Fluxo de trabalho (Git)
+
+- `main` — apenas a versão final aprovada pelo grupo.
+- `develop` — integração.
+- `ES2` — material da disciplina de Engenharia de Software II (esta branch).
+
+Ao adicionar um diagrama ou documento, coloque-o na pasta do item correspondente e marque o progresso no [CHECKLIST.md](CHECKLIST.md) no mesmo commit.
