@@ -1,4 +1,4 @@
-package org.example.model;
+package org.example.client.model;
 import java.time.LocalDate;
 import java.util.List;
 
