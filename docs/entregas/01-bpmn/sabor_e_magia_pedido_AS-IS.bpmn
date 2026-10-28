@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_AsIs" targetNamespace="http://bpmn.io/schema/bpmn">
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_AsIs" targetNamespace="http://bpmn.io/schema/bpmn" exporter="bpmn-js (https://demo.bpmn.io)" exporterVersion="18.31.1">
   <bpmn:collaboration id="Collab_AsIs">
     <bpmn:participant id="Pool_Cliente" name="Cliente" processRef="Proc_Cliente" />
     <bpmn:participant id="Pool_Loja" name="Sabor e Magia (AS-IS, sem sistema)" processRef="Proc_Loja" />
@@ -11,6 +11,30 @@
     <bpmn:messageFlow id="M_compra" name="Pedido de compra" sourceRef="T_comprar" targetRef="Pool_Fornecedor" />
     <bpmn:messageFlow id="M_entrega" name="Pedido entregue" sourceRef="T_entregar" targetRef="C_receber" />
     <bpmn:messageFlow id="M_balcao" name="Pedido retirado" sourceRef="T_balcao" targetRef="C_receber" />
+    <bpmn:textAnnotation id="A_cardapio">
+      <bpmn:text>Dor: o cardápio em PDF confunde o cliente</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="As_cardapio" sourceRef="T_cardapio" targetRef="A_cardapio" />
+    <bpmn:textAnnotation id="A_caderno">
+      <bpmn:text>Dor: o caderno é o único registro; pedidos de adicionar ou retirar ingrediente passam despercebidos</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="As_caderno" sourceRef="T_anotar" targetRef="A_caderno" />
+    <bpmn:textAnnotation id="A_estoque">
+      <bpmn:text>Dor: estoque controlado "de cabeça", sem visão do que se perde e do que sobra</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="As_estoque" sourceRef="T_verificar" targetRef="A_estoque" />
+    <bpmn:textAnnotation id="A_compras">
+      <bpmn:text>Dor: compras a mais ou a menos</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="As_compras" sourceRef="T_comprar" targetRef="A_compras" />
+    <bpmn:textAnnotation id="A_entrega">
+      <bpmn:text>Dor: gasolina, motoboy e rotas sem controle de custo</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="As_entrega" sourceRef="T_entregar" targetRef="A_entrega" />
+    <bpmn:textAnnotation id="A_financeiro">
+      <bpmn:text>Dor: controle manual ou em planilha; sem lucro real por pedido e sem controle dos pagamentos a fornecedores e funcionários</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="As_financeiro" sourceRef="T_registrar" targetRef="A_financeiro" />
   </bpmn:collaboration>
   <bpmn:process id="Proc_Cliente" isExecutable="false">
     <bpmn:startEvent id="C_start" name="Cliente quer fazer um pedido">
@@ -55,14 +79,13 @@
   </bpmn:process>
   <bpmn:process id="Proc_Loja" isExecutable="false">
     <bpmn:laneSet id="LaneSet_Loja">
-      <bpmn:lane id="L_atend" name="Atendimento (Leonor)">
-        <bpmn:flowNodeRef>S_contato</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>T_cardapio</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>E_pedido</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>T_combinar</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>T_anotar</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>T_confirmar</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>T_balcao</bpmn:flowNodeRef>
+      <bpmn:lane id="L_adm" name="Administrativo (Lucas)">
+        <bpmn:flowNodeRef>G_entrega_join</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_registrar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_concluido</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="L_entregador" name="Entregador">
+        <bpmn:flowNodeRef>T_entregar</bpmn:flowNodeRef>
       </bpmn:lane>
       <bpmn:lane id="L_prod" name="Produção e Estoque (José)">
         <bpmn:flowNodeRef>T_consultar</bpmn:flowNodeRef>
@@ -73,13 +96,14 @@
         <bpmn:flowNodeRef>T_produzir</bpmn:flowNodeRef>
         <bpmn:flowNodeRef>G_entrega</bpmn:flowNodeRef>
       </bpmn:lane>
-      <bpmn:lane id="L_entregador" name="Entregador">
-        <bpmn:flowNodeRef>T_entregar</bpmn:flowNodeRef>
-      </bpmn:lane>
-      <bpmn:lane id="L_adm" name="Administrativo (Lucas)">
-        <bpmn:flowNodeRef>G_entrega_join</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>T_registrar</bpmn:flowNodeRef>
-        <bpmn:flowNodeRef>End_concluido</bpmn:flowNodeRef>
+      <bpmn:lane id="L_atend" name="Atendimento (Leonor)">
+        <bpmn:flowNodeRef>S_contato</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_cardapio</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>E_pedido</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_combinar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_anotar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_confirmar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>T_balcao</bpmn:flowNodeRef>
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:dataStoreReference id="DS_caderno" name="Caderno de pedidos" />
@@ -118,8 +142,10 @@
     <bpmn:manualTask id="T_consultar" name="Consultar no caderno os pedidos do dia">
       <bpmn:incoming>pf6</bpmn:incoming>
       <bpmn:outgoing>pf7</bpmn:outgoing>
+      <bpmn:property id="Property_11c5p9x" name="__targetRef_placeholder" />
       <bpmn:dataInputAssociation id="DIA_consultar">
         <bpmn:sourceRef>DS_caderno</bpmn:sourceRef>
+        <bpmn:targetRef>Property_11c5p9x</bpmn:targetRef>
       </bpmn:dataInputAssociation>
     </bpmn:manualTask>
     <bpmn:manualTask id="T_verificar" name="Verificar de memória se há insumos">
@@ -171,6 +197,8 @@
     <bpmn:sequenceFlow id="pf4" sourceRef="T_combinar" targetRef="T_anotar" />
     <bpmn:sequenceFlow id="pf5" sourceRef="T_anotar" targetRef="T_confirmar" />
     <bpmn:sequenceFlow id="pf6" sourceRef="T_confirmar" targetRef="T_consultar" />
+    <bpmn:sequenceFlow id="pf_retirada" name="Retirada" sourceRef="G_entrega" targetRef="T_balcao" />
+    <bpmn:sequenceFlow id="pf13" sourceRef="T_balcao" targetRef="G_entrega_join" />
     <bpmn:sequenceFlow id="pf7" sourceRef="T_consultar" targetRef="T_verificar" />
     <bpmn:sequenceFlow id="pf8" sourceRef="T_verificar" targetRef="G_falta" />
     <bpmn:sequenceFlow id="pf_falta_sim" name="Sim" sourceRef="G_falta" targetRef="T_comprar">
@@ -183,331 +211,368 @@
     <bpmn:sequenceFlow id="pf_entrega" name="Entrega" sourceRef="G_entrega" targetRef="T_entregar">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${entrega}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="pf_retirada" name="Retirada" sourceRef="G_entrega" targetRef="T_balcao" />
     <bpmn:sequenceFlow id="pf12" sourceRef="T_entregar" targetRef="G_entrega_join" />
-    <bpmn:sequenceFlow id="pf13" sourceRef="T_balcao" targetRef="G_entrega_join" />
     <bpmn:sequenceFlow id="pf14" sourceRef="G_entrega_join" targetRef="T_registrar" />
     <bpmn:sequenceFlow id="pf15" sourceRef="T_registrar" targetRef="End_concluido" />
-    <bpmn:textAnnotation id="A_cardapio">
-      <bpmn:text>Dor: o cardápio em PDF confunde o cliente</bpmn:text>
-    </bpmn:textAnnotation>
-    <bpmn:textAnnotation id="A_caderno">
-      <bpmn:text>Dor: o caderno é o único registro; pedidos de adicionar ou retirar ingrediente passam despercebidos</bpmn:text>
-    </bpmn:textAnnotation>
-    <bpmn:textAnnotation id="A_estoque">
-      <bpmn:text>Dor: estoque controlado "de cabeça", sem visão do que se perde e do que sobra</bpmn:text>
-    </bpmn:textAnnotation>
-    <bpmn:textAnnotation id="A_compras">
-      <bpmn:text>Dor: compras a mais ou a menos</bpmn:text>
-    </bpmn:textAnnotation>
-    <bpmn:textAnnotation id="A_entrega">
-      <bpmn:text>Dor: gasolina, motoboy e rotas sem controle de custo</bpmn:text>
-    </bpmn:textAnnotation>
-    <bpmn:textAnnotation id="A_financeiro">
-      <bpmn:text>Dor: controle manual ou em planilha; sem lucro real por pedido e sem controle dos pagamentos a fornecedores e funcionários</bpmn:text>
-    </bpmn:textAnnotation>
-    <bpmn:association id="As_cardapio" sourceRef="T_cardapio" targetRef="A_cardapio" />
-    <bpmn:association id="As_caderno" sourceRef="T_anotar" targetRef="A_caderno" />
-    <bpmn:association id="As_estoque" sourceRef="T_verificar" targetRef="A_estoque" />
-    <bpmn:association id="As_compras" sourceRef="T_comprar" targetRef="A_compras" />
-    <bpmn:association id="As_entrega" sourceRef="T_entregar" targetRef="A_entrega" />
-    <bpmn:association id="As_financeiro" sourceRef="T_registrar" targetRef="A_financeiro" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_AsIs">
     <bpmndi:BPMNPlane id="BPMNPlane_AsIs" bpmnElement="Collab_AsIs">
       <bpmndi:BPMNShape id="Pool_Cliente_di" bpmnElement="Pool_Cliente" isHorizontal="true">
-        <dc:Bounds x="0" y="0" width="3480" height="180" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Pool_Loja_di" bpmnElement="Pool_Loja" isHorizontal="true">
-        <dc:Bounds x="0" y="260" width="3480" height="940" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="L_atend_di" bpmnElement="L_atend" isHorizontal="true">
-        <dc:Bounds x="30" y="260" width="3450" height="230" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="L_prod_di" bpmnElement="L_prod" isHorizontal="true">
-        <dc:Bounds x="30" y="490" width="3450" height="250" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="L_entregador_di" bpmnElement="L_entregador" isHorizontal="true">
-        <dc:Bounds x="30" y="740" width="3450" height="210" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="L_adm_di" bpmnElement="L_adm" isHorizontal="true">
-        <dc:Bounds x="30" y="950" width="3450" height="250" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Pool_Fornecedor_di" bpmnElement="Pool_Fornecedor" isHorizontal="true">
-        <dc:Bounds x="0" y="1280" width="3480" height="80" />
+        <dc:Bounds x="160" y="80" width="3480" height="180" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="C_start_di" bpmnElement="C_start">
-        <dc:Bounds x="112" y="77" width="36" height="36" />
+        <dc:Bounds x="272" y="157" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="251" y="193" width="79" height="27" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="C_pedir_di" bpmnElement="C_pedir">
-        <dc:Bounds x="250" y="55" width="100" height="80" />
+        <dc:Bounds x="410" y="135" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="C_cardapio_di" bpmnElement="C_cardapio">
-        <dc:Bounds x="452" y="77" width="36" height="36" />
+        <dc:Bounds x="612" y="157" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="585" y="143" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="C_escolher_di" bpmnElement="C_escolher">
-        <dc:Bounds x="590" y="55" width="100" height="80" />
+        <dc:Bounds x="750" y="135" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="C_enviar_di" bpmnElement="C_enviar">
-        <dc:Bounds x="760" y="55" width="100" height="80" />
+        <dc:Bounds x="920" y="135" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="C_confirmado_di" bpmnElement="C_confirmado">
-        <dc:Bounds x="1302" y="77" width="36" height="36" />
+        <dc:Bounds x="1462" y="157" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1492" y="193" width="55" height="27" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="C_receber_di" bpmnElement="C_receber">
-        <dc:Bounds x="2800" y="55" width="100" height="80" />
+        <dc:Bounds x="2960" y="135" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="C_end_di" bpmnElement="C_end">
-        <dc:Bounds x="3036" y="77" width="36" height="36" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="S_contato_di" bpmnElement="S_contato">
-        <dc:Bounds x="282" y="402" width="36" height="36" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_cardapio_di" bpmnElement="T_cardapio">
-        <dc:Bounds x="420" y="380" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="E_pedido_di" bpmnElement="E_pedido">
-        <dc:Bounds x="792" y="402" width="36" height="36" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_combinar_di" bpmnElement="T_combinar">
-        <dc:Bounds x="930" y="380" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_anotar_di" bpmnElement="T_anotar">
-        <dc:Bounds x="1100" y="380" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_confirmar_di" bpmnElement="T_confirmar">
-        <dc:Bounds x="1270" y="380" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_balcao_di" bpmnElement="T_balcao">
-        <dc:Bounds x="2630" y="380" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="DS_caderno_di" bpmnElement="DS_caderno">
-        <dc:Bounds x="1295" y="625" width="50" height="50" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_consultar_di" bpmnElement="T_consultar">
-        <dc:Bounds x="1440" y="610" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_verificar_di" bpmnElement="T_verificar">
-        <dc:Bounds x="1610" y="610" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="G_falta_di" bpmnElement="G_falta" isMarkerVisible="true">
-        <dc:Bounds x="1805" y="625" width="50" height="50" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_comprar_di" bpmnElement="T_comprar">
-        <dc:Bounds x="1950" y="610" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="G_falta_join_di" bpmnElement="G_falta_join" isMarkerVisible="true">
-        <dc:Bounds x="2145" y="625" width="50" height="50" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_produzir_di" bpmnElement="T_produzir">
-        <dc:Bounds x="2290" y="610" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="G_entrega_di" bpmnElement="G_entrega" isMarkerVisible="true">
-        <dc:Bounds x="2485" y="625" width="50" height="50" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_entregar_di" bpmnElement="T_entregar">
-        <dc:Bounds x="2800" y="840" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="G_entrega_join_di" bpmnElement="G_entrega_join" isMarkerVisible="true">
-        <dc:Bounds x="2995" y="1105" width="50" height="50" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="T_registrar_di" bpmnElement="T_registrar">
-        <dc:Bounds x="3140" y="1090" width="100" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_concluido_di" bpmnElement="End_concluido">
-        <dc:Bounds x="3342" y="1112" width="36" height="36" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="A_cardapio_di" bpmnElement="A_cardapio">
-        <dc:Bounds x="482" y="272" width="150" height="56" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="A_caderno_di" bpmnElement="A_caderno">
-        <dc:Bounds x="1162" y="272" width="150" height="84" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="A_estoque_di" bpmnElement="A_estoque">
-        <dc:Bounds x="1672" y="502" width="150" height="70" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="A_compras_di" bpmnElement="A_compras">
-        <dc:Bounds x="2012" y="502" width="150" height="42" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="A_entrega_di" bpmnElement="A_entrega">
-        <dc:Bounds x="2862" y="752" width="150" height="56" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="A_financeiro_di" bpmnElement="A_financeiro">
-        <dc:Bounds x="3202" y="962" width="150" height="112" />
+        <dc:Bounds x="3196" y="157" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3174" y="193" width="80" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="cf1_di" bpmnElement="cf1">
-        <di:waypoint x="148" y="95" />
-        <di:waypoint x="250" y="95" />
+        <di:waypoint x="308" y="175" />
+        <di:waypoint x="410" y="175" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="cf2_di" bpmnElement="cf2">
-        <di:waypoint x="350" y="95" />
-        <di:waypoint x="452" y="95" />
+        <di:waypoint x="510" y="175" />
+        <di:waypoint x="612" y="175" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="cf3_di" bpmnElement="cf3">
-        <di:waypoint x="488" y="95" />
-        <di:waypoint x="590" y="95" />
+        <di:waypoint x="648" y="175" />
+        <di:waypoint x="750" y="175" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="cf4_di" bpmnElement="cf4">
-        <di:waypoint x="690" y="95" />
-        <di:waypoint x="760" y="95" />
+        <di:waypoint x="850" y="175" />
+        <di:waypoint x="920" y="175" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="cf5_di" bpmnElement="cf5">
-        <di:waypoint x="860" y="95" />
-        <di:waypoint x="1302" y="95" />
+        <di:waypoint x="1020" y="175" />
+        <di:waypoint x="1462" y="175" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="cf6_di" bpmnElement="cf6">
-        <di:waypoint x="1338" y="95" />
-        <di:waypoint x="2800" y="95" />
+        <di:waypoint x="1498" y="175" />
+        <di:waypoint x="2960" y="175" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="cf7_di" bpmnElement="cf7">
-        <di:waypoint x="2900" y="95" />
-        <di:waypoint x="3036" y="95" />
+        <di:waypoint x="3060" y="175" />
+        <di:waypoint x="3196" y="175" />
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Pool_Loja_di" bpmnElement="Pool_Loja" isHorizontal="true">
+        <dc:Bounds x="160" y="340" width="3480" height="940" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="L_adm_di" bpmnElement="L_adm" isHorizontal="true">
+        <dc:Bounds x="190" y="1030" width="3450" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="L_entregador_di" bpmnElement="L_entregador" isHorizontal="true">
+        <dc:Bounds x="190" y="820" width="3450" height="210" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="L_prod_di" bpmnElement="L_prod" isHorizontal="true">
+        <dc:Bounds x="190" y="570" width="3450" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="L_atend_di" bpmnElement="L_atend" isHorizontal="true">
+        <dc:Bounds x="190" y="340" width="3450" height="230" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DS_caderno_di" bpmnElement="DS_caderno">
+        <dc:Bounds x="1455" y="705" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1451" y="755" width="58" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_contato_di" bpmnElement="S_contato">
+        <dc:Bounds x="442" y="482" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="416" y="518" width="89" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_cardapio_di" bpmnElement="T_cardapio">
+        <dc:Bounds x="580" y="460" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="E_pedido_di" bpmnElement="E_pedido">
+        <dc:Bounds x="952" y="482" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="930" y="518" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_combinar_di" bpmnElement="T_combinar">
+        <dc:Bounds x="1090" y="460" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_anotar_di" bpmnElement="T_anotar">
+        <dc:Bounds x="1260" y="460" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_confirmar_di" bpmnElement="T_confirmar">
+        <dc:Bounds x="1430" y="460" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_balcao_di" bpmnElement="T_balcao">
+        <dc:Bounds x="2790" y="460" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_consultar_di" bpmnElement="T_consultar">
+        <dc:Bounds x="1600" y="690" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_verificar_di" bpmnElement="T_verificar">
+        <dc:Bounds x="1770" y="690" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_falta_di" bpmnElement="G_falta" isMarkerVisible="true">
+        <dc:Bounds x="1965" y="705" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1955" y="693" width="70" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_comprar_di" bpmnElement="T_comprar">
+        <dc:Bounds x="2110" y="690" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_falta_join_di" bpmnElement="G_falta_join" isMarkerVisible="true">
+        <dc:Bounds x="2305" y="705" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_produzir_di" bpmnElement="T_produzir">
+        <dc:Bounds x="2450" y="690" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_entrega_di" bpmnElement="G_entrega" isMarkerVisible="true">
+        <dc:Bounds x="2645" y="705" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2593" y="746" width="54" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_entregar_di" bpmnElement="T_entregar">
+        <dc:Bounds x="2960" y="920" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="G_entrega_join_di" bpmnElement="G_entrega_join" isMarkerVisible="true">
+        <dc:Bounds x="3155" y="1185" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="T_registrar_di" bpmnElement="T_registrar">
+        <dc:Bounds x="3300" y="1170" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_concluido_di" bpmnElement="End_concluido">
+        <dc:Bounds x="3502" y="1192" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="3478" y="1228" width="85" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="A_cardapio_di" bpmnElement="A_cardapio">
+        <dc:Bounds x="642" y="352" width="150" height="56" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="A_caderno_di" bpmnElement="A_caderno">
+        <dc:Bounds x="1322" y="352" width="150" height="84" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="A_estoque_di" bpmnElement="A_estoque">
+        <dc:Bounds x="1832" y="582" width="150" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="A_compras_di" bpmnElement="A_compras">
+        <dc:Bounds x="2172" y="582" width="150" height="42" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="A_entrega_di" bpmnElement="A_entrega">
+        <dc:Bounds x="3022" y="832" width="150" height="56" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="A_financeiro_di" bpmnElement="A_financeiro">
+        <dc:Bounds x="3362" y="1042" width="150" height="112" />
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="pf1_di" bpmnElement="pf1">
-        <di:waypoint x="318" y="420" />
-        <di:waypoint x="420" y="420" />
+        <di:waypoint x="478" y="500" />
+        <di:waypoint x="580" y="500" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf2_di" bpmnElement="pf2">
-        <di:waypoint x="520" y="420" />
-        <di:waypoint x="792" y="420" />
+        <di:waypoint x="680" y="500" />
+        <di:waypoint x="952" y="500" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf3_di" bpmnElement="pf3">
-        <di:waypoint x="828" y="420" />
-        <di:waypoint x="930" y="420" />
+        <di:waypoint x="988" y="500" />
+        <di:waypoint x="1090" y="500" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf4_di" bpmnElement="pf4">
-        <di:waypoint x="1030" y="420" />
-        <di:waypoint x="1100" y="420" />
+        <di:waypoint x="1190" y="500" />
+        <di:waypoint x="1260" y="500" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf5_di" bpmnElement="pf5">
-        <di:waypoint x="1200" y="420" />
-        <di:waypoint x="1270" y="420" />
+        <di:waypoint x="1360" y="500" />
+        <di:waypoint x="1430" y="500" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf6_di" bpmnElement="pf6">
-        <di:waypoint x="1370" y="420" />
-        <di:waypoint x="1490" y="420" />
-        <di:waypoint x="1490" y="610" />
+        <di:waypoint x="1530" y="500" />
+        <di:waypoint x="1650" y="500" />
+        <di:waypoint x="1650" y="690" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf7_di" bpmnElement="pf7">
-        <di:waypoint x="1540" y="650" />
-        <di:waypoint x="1610" y="650" />
+        <di:waypoint x="1700" y="730" />
+        <di:waypoint x="1770" y="730" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf8_di" bpmnElement="pf8">
-        <di:waypoint x="1710" y="650" />
-        <di:waypoint x="1805" y="650" />
+        <di:waypoint x="1870" y="730" />
+        <di:waypoint x="1965" y="730" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf_falta_sim_di" bpmnElement="pf_falta_sim">
-        <di:waypoint x="1855" y="650" />
-        <di:waypoint x="1950" y="650" />
+        <di:waypoint x="2015" y="730" />
+        <di:waypoint x="2110" y="730" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2053" y="705" width="19" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf_falta_nao_di" bpmnElement="pf_falta_nao">
-        <di:waypoint x="1830" y="675" />
-        <di:waypoint x="1830" y="720" />
-        <di:waypoint x="2170" y="720" />
-        <di:waypoint x="2170" y="675" />
+        <di:waypoint x="1990" y="755" />
+        <di:waypoint x="1990" y="860" />
+        <di:waypoint x="2330" y="860" />
+        <di:waypoint x="2330" y="755" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2079" y="843" width="21" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf9_di" bpmnElement="pf9">
-        <di:waypoint x="2050" y="650" />
-        <di:waypoint x="2145" y="650" />
+        <di:waypoint x="2210" y="730" />
+        <di:waypoint x="2305" y="730" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf10_di" bpmnElement="pf10">
-        <di:waypoint x="2195" y="650" />
-        <di:waypoint x="2290" y="650" />
+        <di:waypoint x="2355" y="730" />
+        <di:waypoint x="2450" y="730" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf11_di" bpmnElement="pf11">
-        <di:waypoint x="2390" y="650" />
-        <di:waypoint x="2485" y="650" />
+        <di:waypoint x="2550" y="730" />
+        <di:waypoint x="2645" y="730" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf_entrega_di" bpmnElement="pf_entrega">
-        <di:waypoint x="2510" y="675" />
-        <di:waypoint x="2510" y="880" />
-        <di:waypoint x="2800" y="880" />
+        <di:waypoint x="2670" y="755" />
+        <di:waypoint x="2670" y="960" />
+        <di:waypoint x="2960" y="960" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2680" y="762" width="39" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf_retirada_di" bpmnElement="pf_retirada">
-        <di:waypoint x="2510" y="625" />
-        <di:waypoint x="2510" y="420" />
-        <di:waypoint x="2630" y="420" />
+        <di:waypoint x="2670" y="705" />
+        <di:waypoint x="2670" y="500" />
+        <di:waypoint x="2790" y="500" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2679" y="683" width="42" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf12_di" bpmnElement="pf12">
-        <di:waypoint x="2900" y="880" />
-        <di:waypoint x="3020" y="880" />
-        <di:waypoint x="3020" y="1105" />
+        <di:waypoint x="3060" y="960" />
+        <di:waypoint x="3180" y="960" />
+        <di:waypoint x="3180" y="1185" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf13_di" bpmnElement="pf13">
-        <di:waypoint x="2730" y="420" />
-        <di:waypoint x="3008" y="420" />
-        <di:waypoint x="3008" y="1105" />
+        <di:waypoint x="2890" y="500" />
+        <di:waypoint x="3180" y="500" />
+        <di:waypoint x="3180" y="1185" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf14_di" bpmnElement="pf14">
-        <di:waypoint x="3045" y="1130" />
-        <di:waypoint x="3140" y="1130" />
+        <di:waypoint x="3205" y="1210" />
+        <di:waypoint x="3300" y="1210" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="pf15_di" bpmnElement="pf15">
-        <di:waypoint x="3240" y="1130" />
-        <di:waypoint x="3342" y="1130" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="DOA_anotar_di" bpmnElement="DOA_anotar">
-        <di:waypoint x="1150" y="460" />
-        <di:waypoint x="1150" y="650" />
-        <di:waypoint x="1295" y="650" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="DIA_consultar_di" bpmnElement="DIA_consultar">
-        <di:waypoint x="1345" y="650" />
-        <di:waypoint x="1440" y="650" />
+        <di:waypoint x="3400" y="1210" />
+        <di:waypoint x="3502" y="1210" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="As_cardapio_di" bpmnElement="As_cardapio">
-        <di:waypoint x="495" y="380" />
-        <di:waypoint x="492" y="328" />
+        <di:waypoint x="655" y="460" />
+        <di:waypoint x="652" y="408" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="As_caderno_di" bpmnElement="As_caderno">
-        <di:waypoint x="1175" y="380" />
-        <di:waypoint x="1172" y="356" />
+        <di:waypoint x="1335" y="460" />
+        <di:waypoint x="1332" y="436" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="As_estoque_di" bpmnElement="As_estoque">
-        <di:waypoint x="1685" y="610" />
-        <di:waypoint x="1682" y="572" />
+        <di:waypoint x="1845" y="690" />
+        <di:waypoint x="1842" y="652" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="As_compras_di" bpmnElement="As_compras">
-        <di:waypoint x="2025" y="610" />
-        <di:waypoint x="2022" y="544" />
+        <di:waypoint x="2185" y="690" />
+        <di:waypoint x="2182" y="624" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="As_entrega_di" bpmnElement="As_entrega">
-        <di:waypoint x="2875" y="840" />
-        <di:waypoint x="2872" y="808" />
+        <di:waypoint x="3035" y="920" />
+        <di:waypoint x="3032" y="888" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="As_financeiro_di" bpmnElement="As_financeiro">
-        <di:waypoint x="3215" y="1090" />
-        <di:waypoint x="3212" y="1074" />
+        <di:waypoint x="3375" y="1170" />
+        <di:waypoint x="3372" y="1154" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Pool_Fornecedor_di" bpmnElement="Pool_Fornecedor" isHorizontal="true">
+        <dc:Bounds x="160" y="1360" width="3480" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="DOA_anotar_di" bpmnElement="DOA_anotar">
+        <di:waypoint x="1310" y="540" />
+        <di:waypoint x="1310" y="730" />
+        <di:waypoint x="1455" y="730" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DIA_consultar_di" bpmnElement="DIA_consultar">
+        <di:waypoint x="1505" y="730" />
+        <di:waypoint x="1600" y="730" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="M_contato_di" bpmnElement="M_contato">
-        <di:waypoint x="300" y="135" />
-        <di:waypoint x="300" y="402" />
+        <di:waypoint x="460" y="215" />
+        <di:waypoint x="460" y="482" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="369" y="463" width="81" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="M_cardapio_di" bpmnElement="M_cardapio">
-        <di:waypoint x="470" y="380" />
-        <di:waypoint x="470" y="113" />
+        <di:waypoint x="630" y="460" />
+        <di:waypoint x="630" y="193" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="535" y="443" width="89" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="M_pedido_di" bpmnElement="M_pedido">
-        <di:waypoint x="810" y="135" />
-        <di:waypoint x="810" y="402" />
+        <di:waypoint x="970" y="215" />
+        <di:waypoint x="970" y="482" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="982" y="216" width="55" height="27" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="M_confirma_di" bpmnElement="M_confirma">
-        <di:waypoint x="1320" y="380" />
-        <di:waypoint x="1320" y="113" />
+        <di:waypoint x="1480" y="460" />
+        <di:waypoint x="1480" y="193" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1488" y="433" width="63" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="M_compra_di" bpmnElement="M_compra">
-        <di:waypoint x="2000" y="690" />
-        <di:waypoint x="2000" y="1280" />
+        <di:waypoint x="2160" y="770" />
+        <di:waypoint x="2160" y="1360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2165" y="1223" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="M_entrega_di" bpmnElement="M_entrega">
-        <di:waypoint x="2850" y="840" />
-        <di:waypoint x="2850" y="135" />
+        <di:waypoint x="3010" y="920" />
+        <di:waypoint x="3010" y="215" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2985" y="558" width="81" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="M_balcao_di" bpmnElement="M_balcao">
-        <di:waypoint x="2680" y="380" />
-        <di:waypoint x="2680" y="220" />
-        <di:waypoint x="2830" y="220" />
-        <di:waypoint x="2830" y="135" />
+        <di:waypoint x="2840" y="460" />
+        <di:waypoint x="2840" y="300" />
+        <di:waypoint x="2990" y="300" />
+        <di:waypoint x="2990" y="215" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2878" y="275" width="75" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>
