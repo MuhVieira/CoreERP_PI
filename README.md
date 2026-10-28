@@ -60,9 +60,10 @@ CoreERP_PI/
 │   ├── requisitos/
 │   │   ├── Requisitos_CoreERP-RevisaoMarlon.pdf       ← entrevista + revisão do professor (numeração antiga)
 │   │   └── versoes-anteriores/
-│   └── entregas/                   ← PDFs entregues (Parcial e Final)
-└── diagramas/
-    ├── 01-bpmn/                    ← item 1 · Modelagem de negócio (.bpmn)
+│   └── entregas/                   ← TUDO o que vai para o professor, uma pasta por item
+│       ├── 01-bpmn/                ← item 1 · BPMN AS-IS (.bpmn + .svg)
+│       └── 02-stakeholders/        ← item 2 · Levantamento de stakeholders (.pdf + .docx)
+└── diagramas/                      ← diagramas ainda em elaboração
     ├── 03-casos-de-uso/            ← item 3 · Casos de uso (.drawio)
     │   └── rascunhos/              ← versões alternativas / em estudo
     ├── 08-sequencia/               ← item 8 · Diagrama de sequência
@@ -71,7 +72,7 @@ CoreERP_PI/
     └── wbs/                        ← EAP / WBS do projeto
 ```
 
-O prefixo numérico das pastas de `diagramas/` corresponde ao número do item no guia de entrega.
+O prefixo numérico das pastas (em `diagramas/` e em `docs/entregas/`) corresponde ao número do item no guia de entrega. Quando um item fica pronto, os arquivos dele saem de `diagramas/` e vão para `docs/entregas/NN-nome/`, que é a única pasta a exportar e postar no ambiente de tarefas.
 
 ### Versões dos documentos
 
@@ -116,4 +117,4 @@ As versões anteriores ficam guardadas de propósito: elas servem de evidência 
 - `develop` — integração.
 - `ES2` — material da disciplina de Engenharia de Software II (esta branch).
 
-Ao adicionar um diagrama ou documento, coloque-o na pasta do item correspondente e marque o progresso no [CHECKLIST.md](CHECKLIST.md) no mesmo commit.
+Ao adicionar um diagrama ou documento, coloque-o na pasta do item correspondente (`docs/entregas/` se estiver pronto, `diagramas/` se ainda estiver em elaboração) e marque o progresso no [CHECKLIST.md](CHECKLIST.md) no mesmo commit.

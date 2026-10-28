@@ -3,6 +3,8 @@
 Baseado em [`docs/guia/PI_Guia_Completo_Entrega_ES2_v_final.pdf`](docs/guia/PI_Guia_Completo_Entrega_ES2_v_final.pdf).
 Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 
+> **Organização:** tudo o que for entregue ao professor fica em [`docs/entregas/`](docs/entregas/), numa pasta por item (`01-bpmn/`, `02-stakeholders/`, …). A pasta `diagramas/` guarda só o que ainda está em elaboração; quando um item fica pronto, os arquivos dele vão para `docs/entregas/`.
+
 > **Atenção:** no guia, o ✅ da coluna "Status" indica que a **aula** daquele item já aconteceu, não que o grupo já entregou.
 > O "Diagnóstico" de cada item abaixo foi feito a partir do que existe neste repositório em **24/10/2026** e revisado em **28/10/2026** para o escopo vigente, [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf). Os IDs de requisitos citados aqui seguem a numeração desse escopo.
 
@@ -10,11 +12,11 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 
 | # | Item | Aula | Entrega | Situação no repositório |
 |---|------|------|---------|-------------------------|
-| 1 | Modelagem de Negócio (BPMN) | Sem. 2 | Parcial | ⚠️ Existe BPMN, mas é TO-BE (falta o AS-IS) |
-| 2 | Stakeholders e necessidades | Sem. 3 | Parcial | ⚠️ Quadro alinhado com a entrevista; faltam as necessidades |
+| 1 | Modelagem de Negócio (BPMN) | Sem. 2 | Parcial | ✅ AS-IS pronto em `docs/entregas/01-bpmn/` (.bpmn e .svg) |
+| 2 | Stakeholders e necessidades | Sem. 3 | Parcial | ✅ Documento pronto em `docs/entregas/02-stakeholders/` (9 stakeholders, necessidades e dores) |
 | 3 | Diagrama de Casos de Uso | Sem. 4 | Parcial | ⚠️ Cobre 3 módulos de ~10 |
 | 4 | Requisitos (RF, RNF, RN, Restrições) | Sem. 5 | Parcial | ✅ Atende ao mínimo (21 RF · 8 RNF · 11 RN · 5 restrições); ajustes pontuais |
-| 5 | Matriz de Poder × Interesse | Sem. 6 Ter | Parcial | ❌ Não encontrado |
+| 5 | Matriz de Poder × Interesse | Sem. 6 Ter | Parcial | ❌ Só a coluna "Poder" no item 2; falta a matriz |
 | 6 | Priorização (MoSCoW + Valor-Esforço) | Sem. 6 Qua | Parcial | ❌ Não encontrado |
 | 7 | Gerenciamento de Requisitos | Sem. 12 · 20-21/10 | Final | ❌ Não iniciado (material já existe) |
 | 8 | Diagrama de Sequência (UML) | Sem. 13 · 27-28/10 | Final | ❌ Não iniciado |
@@ -31,19 +33,20 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 
 ### 1. Modelagem de Negócio (BPMN) — processo AS-IS
 
-Arquivo atual: [`diagramas/01-bpmn/sabor_e_magia_pedido.bpmn`](diagramas/01-bpmn/sabor_e_magia_pedido.bpmn)
+Entrega: [`docs/entregas/01-bpmn/sabor_e_magia_pedido_AS-IS.bpmn`](docs/entregas/01-bpmn/sabor_e_magia_pedido_AS-IS.bpmn) (fonte, abre no bpmn.io)  
+Figura: [`docs/entregas/01-bpmn/sabor_e_magia_pedido_AS-IS.svg`](docs/entregas/01-bpmn/sabor_e_magia_pedido_AS-IS.svg)
 
-**Diagnóstico:** o BPMN atual descreve o processo **com o CoreERP** (tarefas como "Baixar estoque pela ficha técnica", "Incluir na lista de compras (D1)", "Grande encomenda? (regra D2)", "Emitir NF-e/NFC-e"). Isso é um modelo **TO-BE**. O guia pede o **AS-IS**, ou seja, como a loja funciona **hoje**.
+**Diagnóstico:** o BPMN original descreve o processo **com o CoreERP** (tarefas como "Baixar estoque pela ficha técnica", "Incluir na lista de compras (D1)", "Grande encomenda? (regra D2)", "Emitir NF-e/NFC-e"). Isso é um modelo **TO-BE**. O guia pede o **AS-IS**, ou seja, como a loja funciona **hoje**. O AS-IS foi adicionado em 28/10/2026, com pools de Cliente, Sabor e Magia e Fornecedor. Como o guia pede só o AS-IS, o TO-BE foi removido do repositório em 28/10/2026 (continua no histórico do Git: `git show 885982d:diagramas/01-bpmn/sabor_e_magia_pedido.bpmn`).
 
-- [ ] Modelar o processo AS-IS da Sabor e Magia (pedido por WhatsApp/Instagram → anotação no caderno → produção → entrega/retirada → pagamento), com base na entrevista de 01/10/2026
-- [ ] Raias com os papéis reais: Cliente, Atendimento (Leonor), Produção/Estoque (José), Administrativo (Lucas), Entrega
-- [ ] Evidenciar as dores no diagrama (anotações): estoque "de cabeça", cardápio em PDF, personalização que se perde, entrega sem controle de custo
-- [ ] Manter o BPMN atual como **TO-BE** (renomear para `sabor_e_magia_pedido_TO-BE.bpmn`); é um bom complemento para comparar antes × depois
-- [ ] Exportar os diagramas em PNG/SVG para colocar no documento
+- [x] Modelar o processo AS-IS da Sabor e Magia (pedido por WhatsApp/Instagram → anotação no caderno → produção → entrega/retirada → pagamento), com base na entrevista de 01/10/2026
+- [x] Raias com os papéis reais: Cliente, Atendimento (Leonor), Produção/Estoque (José), Administrativo (Lucas), Entrega
+- [x] Evidenciar as dores no diagrama (anotações): estoque "de cabeça", cardápio em PDF, personalização que se perde, entrega sem controle de custo
+- [x] Exportar o diagrama em PNG/SVG para colocar no documento (SVG)
 
 ### 2. Levantamento de stakeholders e necessidades
 
-Fonte atual: Quadro 1, seção 7 de [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf)
+Entrega: [`docs/entregas/02-stakeholders/Levantamento_de_Stakeholders_CoreERP_G6.pdf`](docs/entregas/02-stakeholders/Levantamento_de_Stakeholders_CoreERP_G6.pdf) (editável: [`.docx`](docs/entregas/02-stakeholders/Levantamento_de_Stakeholders_CoreERP_G6.docx)), concluído em 28/10/2026. Mapa com 9 stakeholders (4 da loja e 5 externos) e, para cada um, função, necessidades do dia a dia e quadro "dor atual × como o CoreERP resolve".  
+Fonte anterior: Quadro 1, seção 7 de [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf)
 
 **Diagnóstico:** o quadro lista descrição e responsabilidades, mas não traz as **necessidades na linguagem do stakeholder**, que é o que o guia pede. No escopo vigente, os papéis já batem com a entrevista:
 
@@ -53,9 +56,9 @@ Fonte atual: Quadro 1, seção 7 de [`docs/escopo/Grupo 02 - Escopo e Prototipag
 | Quadro 1 (escopo vigente) | Responsável administrativo, decisor do piloto | Estoque e produção (Operacional) | Atendimento (Operacional) | Equipe do projeto (Super Admin) |
 
 - [x] Resolver a inconsistência de papéis e alinhar com o item 5 (resolvido no escopo vigente; a versão anterior tinha Lucas como contador, Leonor como proprietária e "Matheus" como administrador)
-- [ ] Adicionar a coluna **"Necessidade (na linguagem dele)"**, usando falas da entrevista. Ex.: Lucas: *"Recebo pedidos por WhatsApp e anoto em meu caderno… não tenho controle de estoque, vai tudo de cabeça"*
+- [x] Adicionar a coluna **"Necessidade (na linguagem dele)"**, usando falas da entrevista. Ex.: Lucas: *"Recebo pedidos por WhatsApp e anoto em meu caderno… não tenho controle de estoque, vai tudo de cabeça"*
 - [x] Nomear os "Usuários operacionais" ou fundir com as linhas de José e Leonor (fundidos no escopo vigente)
-- [ ] Avaliar incluir **Fornecedores** (estavam na versão anterior e são afetados por contas a pagar e pelo D1) e **Clientes finais** (sofrem com o cardápio em PDF)
+- [x] Avaliar incluir **Fornecedores** (estavam na versão anterior e são afetados por contas a pagar e pelo D1) e **Clientes finais** (sofrem com o cardápio em PDF). Incluídos, junto com Colaboradores, Entregadores, SEFAZ e Contador
 
 ### 3. Diagrama de Casos de Uso
 
@@ -90,7 +93,7 @@ Fonte vigente: seção 5 de [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor
 
 ### 5. Matriz de Poder × Interesse
 
-**Diagnóstico:** não foi encontrada em nenhum documento do repositório. A versão anterior do escopo tinha só uma coluna "Influência" (Alta/Média/Baixa), o que não é suficiente.
+**Diagnóstico:** a matriz não existe ainda. O mapa de stakeholders do item 2 (seção 1.1) já classifica o **Poder** de cada um (Alto/Médio/Baixo); falta a dimensão **Interesse**, os quadrantes e as expectativas. A versão anterior do escopo tinha só uma coluna "Influência", o que não é suficiente.
 
 - [ ] Montar a matriz 2×2 com os quatro quadrantes: **Gerenciar de perto** (alto poder, alto interesse) · **Manter satisfeito** (alto poder, baixo interesse) · **Manter informado** (baixo poder, alto interesse) · **Monitorar** (baixo poder, baixo interesse)
 - [ ] Posicionar todos os stakeholders do item 2
@@ -166,14 +169,14 @@ Checklist:
   - [ ] Opcional: gerar lista de compras guiada por pedidos futuros (D1 / RF13)
 - [ ] Usar lifelines coerentes com os casos de uso (ator → telas → controladores/serviços → entidades)
 - [ ] Mostrar mensagens síncronas/assíncronas, retornos e fragmentos `alt`/`opt`/`loop` quando houver decisão
-- [ ] Salvar a fonte em `diagramas/08-sequencia/` e exportar PNG/SVG
+- [ ] Elaborar em `diagramas/08-sequencia/`, exportar PNG/SVG e, quando pronto, mover para `docs/entregas/08-sequencia/`
 
 ### 9. Diagrama de Atividades (UML)
 
-- [ ] Modelar o fluxo do pedido com **raias (swimlanes) por responsável**: Atendimento, Cozinha/Produção, Estoque, Financeiro, Entrega (o BPMN TO-BE atual serve de base)
+- [ ] Modelar o fluxo do pedido com **raias (swimlanes) por responsável**: Atendimento, Cozinha/Produção, Estoque, Financeiro, Entrega (o BPMN TO-BE removido do item 1 serve de base; recupere com `git show 885982d:diagramas/01-bpmn/sabor_e_magia_pedido.bpmn`)
 - [ ] Incluir decisões (grande encomenda? estoque suficiente? entrega ou retirada? cliente quer NF?), fork/join se houver paralelismo, nó inicial e final
 - [ ] Coerência com o fluxo de status: Aguardando Pagamento/Aprovação → Em Produção → Pronto → Em Rota → Concluído
-- [ ] Salvar em `diagramas/09-atividades/` e exportar PNG/SVG
+- [ ] Elaborar em `diagramas/09-atividades/`, exportar PNG/SVG e, quando pronto, mover para `docs/entregas/09-atividades/`
 
 ### 10. Matriz de Rastreabilidade
 
