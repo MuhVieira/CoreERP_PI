@@ -16,7 +16,7 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 | 2 | Stakeholders e necessidades | Sem. 3 | Parcial | ✅ Documento pronto em `docs/entregas/02-stakeholders/` (9 stakeholders, necessidades e dores) |
 | 3 | Diagrama de Casos de Uso | Sem. 4 | Parcial | ⚠️ Cobre 3 módulos de ~10 |
 | 4 | Requisitos (RF, RNF, RN, Restrições) | Sem. 5 | Parcial | ✅ Atende ao mínimo (21 RF · 8 RNF · 11 RN · 5 restrições); ajustes pontuais |
-| 5 | Matriz de Poder × Interesse | Sem. 6 Ter | Parcial | ❌ Só a coluna "Poder" no item 2; falta a matriz |
+| 5 | Matriz de Poder × Interesse | Sem. 6 Ter | Parcial | ✅ Documento pronto em `docs/entregas/05-matriz-poder/` |
 | 6 | Priorização (MoSCoW + Valor-Esforço) | Sem. 6 Qua | Parcial | ❌ Não encontrado |
 | 7 | Gerenciamento de Requisitos | Sem. 12 · 20-21/10 | Final | ❌ Não iniciado (material já existe) |
 | 8 | Diagrama de Sequência (UML) | Sem. 13 · 27-28/10 | Final | ❌ Não iniciado |
@@ -45,7 +45,7 @@ Figura: [`docs/entregas/01-bpmn/sabor_e_magia_pedido_AS-IS.svg`](docs/entregas/0
 
 ### 2. Levantamento de stakeholders e necessidades
 
-Entrega: [`docs/entregas/02-stakeholders/Levantamento_de_Stakeholders_CoreERP_G6.pdf`](docs/entregas/02-stakeholders/Levantamento_de_Stakeholders_CoreERP_G6.pdf) (editável: [`.docx`](docs/entregas/02-stakeholders/Levantamento_de_Stakeholders_CoreERP_G6.docx)), concluído em 28/10/2026. Mapa com 9 stakeholders (4 da loja e 5 externos) e, para cada um, função, necessidades do dia a dia e quadro "dor atual × como o CoreERP resolve".  
+Entrega: [`docs/entregas/02-stakeholders/Levantamento_de_Stakeholders_CoreERP_G02.pdf`](docs/entregas/02-stakeholders/Levantamento_de_Stakeholders_CoreERP_G02.pdf) (editável: [`.docx`](docs/entregas/02-stakeholders/Levantamento_de_Stakeholders_CoreERP_G02.docx)), concluído em 28/10/2026. Mapa com 9 stakeholders (4 da loja e 5 externos) e, para cada um, função, necessidades do dia a dia e quadro "dor atual × como o CoreERP resolve".  
 Fonte anterior: Quadro 1, seção 7 de [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf)
 
 **Diagnóstico:** o quadro lista descrição e responsabilidades, mas não traz as **necessidades na linguagem do stakeholder**, que é o que o guia pede. No escopo vigente, os papéis já batem com a entrevista:
@@ -93,12 +93,14 @@ Fonte vigente: seção 5 de [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor
 
 ### 5. Matriz de Poder × Interesse
 
-**Diagnóstico:** a matriz não existe ainda. O mapa de stakeholders do item 2 (seção 1.1) já classifica o **Poder** de cada um (Alto/Médio/Baixo); falta a dimensão **Interesse**, os quadrantes e as expectativas. A versão anterior do escopo tinha só uma coluna "Influência", o que não é suficiente.
+Entrega: [`docs/entregas/05-matriz-poder/Matriz_Expectativa_x_Poder_CoreERP_G02.pdf`](docs/entregas/05-matriz-poder/Matriz_Expectativa_x_Poder_CoreERP_G02.pdf) (editável: [`.docx`](docs/entregas/05-matriz-poder/Matriz_Expectativa_x_Poder_CoreERP_G02.docx)), concluído em 28/10/2026.
 
-- [ ] Montar a matriz 2×2 com os quatro quadrantes: **Gerenciar de perto** (alto poder, alto interesse) · **Manter satisfeito** (alto poder, baixo interesse) · **Manter informado** (baixo poder, alto interesse) · **Monitorar** (baixo poder, baixo interesse)
-- [ ] Posicionar todos os stakeholders do item 2
-- [ ] Mapear as **expectativas** de cada stakeholder (o guia exige isso)
-- [ ] Incluir a figura e uma tabela de apoio no documento
+**Diagnóstico:** o documento usa o nome **Expectativa × Poder**; a seção 2.1 explica que "expectativa" corresponde ao eixo "interesse" do guia. Os 9 stakeholders do item 2 estão nos 4 quadrantes (Figura 1 e Quadro 1), com justificativa de cada posição, a principal expectativa de cada um e a estratégia por quadrante (Quadro 2).
+
+- [x] Montar a matriz 2×2 com os quatro quadrantes: **Gerenciar de perto** (alto poder, alto interesse) · **Manter satisfeito** (alto poder, baixo interesse) · **Manter informado** (baixo poder, alto interesse) · **Monitorar** (baixo poder, baixo interesse)
+- [x] Posicionar todos os stakeholders do item 2
+- [x] Mapear as **expectativas** de cada stakeholder (o guia exige isso)
+- [x] Incluir a figura e uma tabela de apoio no documento
 
 ### 6. Priorização (MoSCoW + Valor × Esforço)
 
