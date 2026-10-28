@@ -23,7 +23,7 @@ O **CoreERP** é uma plataforma de gestão empresarial (ERP desktop de retaguard
 | D3 | Margem real por pedido | Insumos + embalagem + taxas da maquininha + custo de entrega + imposto estimado. |
 | D4 | Personalização que chega à cozinha | Adicionar/remover ingrediente ajusta preço, estoque e comanda impressa juntos. |
 
-**Números do levantamento atual** (documento de requisitos revisado): 18 RF · 9 RNF · 11 RN · 5 restrições.
+**Números do levantamento atual** (seção 5 do [escopo vigente](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf)): 21 RF · 8 RNF · 11 RN · 5 restrições.
 
 **Fluxo de status do pedido:** Aguardando Pagamento/Aprovação → Em Produção → Pronto → Em Rota → Concluído (cancelamento possível a qualquer momento; retirada no balcão pula "Em Rota").
 
@@ -55,10 +55,10 @@ CoreERP_PI/
 │   ├── guia/
 │   │   └── PI_Guia_Completo_Entrega_ES2_v_final.pdf    ← guia oficial do professor
 │   ├── escopo/
-│   │   ├── Grupo02_Escopo_e_Prototipagem_Sabor_e_Magia.pdf   ← versão vigente (desktop local)
-│   │   └── versoes-anteriores/     ← versões antigas (catálogo web / B2C)
+│   │   ├── Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf   ← versão vigente (escopo + requisitos)
+│   │   └── versoes-anteriores/     ← versões antigas do escopo
 │   ├── requisitos/
-│   │   ├── Requisitos_CoreERP-RevisaoMarlon.pdf       ← versão vigente + entrevista
+│   │   ├── Requisitos_CoreERP-RevisaoMarlon.pdf       ← entrevista + revisão do professor (numeração antiga)
 │   │   └── versoes-anteriores/
 │   └── entregas/                   ← PDFs entregues (Parcial e Final)
 └── diagramas/
@@ -77,8 +77,9 @@ O prefixo numérico das pastas de `diagramas/` corresponde ao número do item no
 
 | Documento | Situação | Observação |
 |-----------|----------|------------|
-| `docs/escopo/Grupo02_Escopo_e_Prototipagem_Sabor_e_Magia.pdf` | **Vigente** | Escopo completo, riscos, stakeholders, protótipos das 8 telas. |
-| `docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf` | **Vigente** | RF/RNF/RN/restrições em tabela + resumo da entrevista (01/10/2026). |
+| [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf) | **Vigente** | Escopo completo, requisitos (21 RF, 8 RNF, 11 RN, 5 restrições, com ordem de desenvolvimento), riscos, stakeholders alinhados com a entrevista e protótipos das 8 telas. **É a referência para todos os itens.** |
+| `docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf` | Referência | Resumo da entrevista (01/10/2026) e revisão do professor. A tabela de requisitos deste arquivo usa a numeração antiga (18 RF, 9 RNF); vale a do escopo vigente. |
+| `docs/escopo/versoes-anteriores/Grupo02_Escopo_e_Prototipagem_Sabor_e_Magia.pdf` | Anterior | Versão anterior do escopo do Grupo 02 (18 RF, RF01 catálogo digital, papéis dos stakeholders diferentes da entrevista). |
 | `docs/escopo/versoes-anteriores/Escopo_Correto.pdf` | Anterior | Versão intermediária do escopo do grupo. |
 | `docs/escopo/versoes-anteriores/CoreERP_Escopo-ATUALIZADO.pdf` e `.docx` | Anterior | Versão B2C com catálogo web, gateway e HTTPS (antes da decisão por execução local). |
 | `docs/requisitos/versoes-anteriores/Requisitos.pdf` | Anterior | Lista de requisitos antes da revisão. |

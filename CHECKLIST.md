@@ -4,16 +4,16 @@ Baseado em [`docs/guia/PI_Guia_Completo_Entrega_ES2_v_final.pdf`](docs/guia/PI_G
 Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 
 > **Atenção:** no guia, o ✅ da coluna "Status" indica que a **aula** daquele item já aconteceu, não que o grupo já entregou.
-> O "Diagnóstico" de cada item abaixo foi feito a partir do que existe neste repositório em **24/10/2026**.
+> O "Diagnóstico" de cada item abaixo foi feito a partir do que existe neste repositório em **24/10/2026** e revisado em **28/10/2026** para o escopo vigente, [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf). Os IDs de requisitos citados aqui seguem a numeração desse escopo.
 
 ## Resumo
 
 | # | Item | Aula | Entrega | Situação no repositório |
 |---|------|------|---------|-------------------------|
 | 1 | Modelagem de Negócio (BPMN) | Sem. 2 | Parcial | ⚠️ Existe BPMN, mas é TO-BE (falta o AS-IS) |
-| 2 | Stakeholders e necessidades | Sem. 3 | Parcial | ⚠️ Quadro existe; faltam necessidades e há inconsistências |
+| 2 | Stakeholders e necessidades | Sem. 3 | Parcial | ⚠️ Quadro alinhado com a entrevista; faltam as necessidades |
 | 3 | Diagrama de Casos de Uso | Sem. 4 | Parcial | ⚠️ Cobre 3 módulos de ~10 |
-| 4 | Requisitos (RF, RNF, RN, Restrições) | Sem. 5 | Parcial | ✅ Atende ao mínimo; ajustes pontuais |
+| 4 | Requisitos (RF, RNF, RN, Restrições) | Sem. 5 | Parcial | ✅ Atende ao mínimo (21 RF · 8 RNF · 11 RN · 5 restrições); ajustes pontuais |
 | 5 | Matriz de Poder × Interesse | Sem. 6 Ter | Parcial | ❌ Não encontrado |
 | 6 | Priorização (MoSCoW + Valor-Esforço) | Sem. 6 Qua | Parcial | ❌ Não encontrado |
 | 7 | Gerenciamento de Requisitos | Sem. 12 · 20-21/10 | Final | ❌ Não iniciado (material já existe) |
@@ -43,18 +43,18 @@ Arquivo atual: [`diagramas/01-bpmn/sabor_e_magia_pedido.bpmn`](diagramas/01-bpmn
 
 ### 2. Levantamento de stakeholders e necessidades
 
-Fonte atual: Quadro 1, seção 7 de [`docs/escopo/Grupo02_Escopo_e_Prototipagem_Sabor_e_Magia.pdf`](docs/escopo/Grupo02_Escopo_e_Prototipagem_Sabor_e_Magia.pdf)
+Fonte atual: Quadro 1, seção 7 de [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf)
 
-**Diagnóstico:** o quadro lista descrição e responsabilidades, mas não traz as **necessidades na linguagem do stakeholder**, que é o que o guia pede. Além disso, os papéis não batem com a entrevista:
+**Diagnóstico:** o quadro lista descrição e responsabilidades, mas não traz as **necessidades na linguagem do stakeholder**, que é o que o guia pede. No escopo vigente, os papéis já batem com a entrevista:
 
-| Fonte | Lucas | José | Leonor | Matheus |
-|-------|-------|------|--------|---------|
+| Fonte | Lucas | José | Leonor | Administrador do sistema |
+|-------|-------|------|--------|--------------------------|
 | Entrevista (Requisitos_RevisaoMarlon) | Administrativo, dono/decisor | Banco, estoque e produção | Atendimento WhatsApp/Instagram | — |
-| Quadro 1 (Escopo Grupo 02) | Contador | Funcionário | Gestora/Proprietária | Administrador do sistema |
+| Quadro 1 (escopo vigente) | Responsável administrativo, decisor do piloto | Estoque e produção (Operacional) | Atendimento (Operacional) | Equipe do projeto (Super Admin) |
 
-- [ ] Resolver a inconsistência de papéis (confirmar com o cliente quem é quem) e alinhar com o item 5
+- [x] Resolver a inconsistência de papéis e alinhar com o item 5 (resolvido no escopo vigente; a versão anterior tinha Lucas como contador, Leonor como proprietária e "Matheus" como administrador)
 - [ ] Adicionar a coluna **"Necessidade (na linguagem dele)"**, usando falas da entrevista. Ex.: Lucas: *"Recebo pedidos por WhatsApp e anoto em meu caderno… não tenho controle de estoque, vai tudo de cabeça"*
-- [ ] Nomear os "Usuários operacionais" ou fundir com as linhas de José e Leonor
+- [x] Nomear os "Usuários operacionais" ou fundir com as linhas de José e Leonor (fundidos no escopo vigente)
 - [ ] Avaliar incluir **Fornecedores** (estavam na versão anterior e são afetados por contas a pagar e pelo D1) e **Clientes finais** (sofrem com o cardápio em PDF)
 
 ### 3. Diagrama de Casos de Uso
@@ -75,16 +75,16 @@ Rascunhos: [`rascunhos/CasosDeUso_por_modulo.drawio`](diagramas/03-casos-de-uso/
 
 ### 4. Requisitos (RF, RNF, RN, Restrições)
 
-Fonte vigente: [`docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf`](docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf)
+Fonte vigente: seção 5 de [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf). A tabela de [`docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf`](docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf) usa a numeração antiga (18 RF, 9 RNF) e fica como histórico para o item 7.
 
 **Mínimo do guia:** 5+ RF · 3+ RNF · 2+ RN · 1+ Restrição.
 
-- [x] RF: 18 (RF01 a RF18)
-- [x] RNF: 9 (RNF01, 02, 04, 05, 06, 08, 09, 10, 11)
+- [x] RF: 21 (RF01 a RF21)
+- [x] RNF: 8 (RNF01 a RNF08)
 - [x] RN: 11 (RN01 a RN11)
-- [x] Restrições: 5 (Prazo, Escopo, Infraestrutura, Restrição tripla, Qualidade)
-- [ ] **RF01 (Catálogo digital)** está na lista, mas o catálogo está fora do escopo desta versão: marcar como "Futuro" ou retirar (e registrar no item 7)
-- [ ] Numeração de RNF com lacunas (faltam RNF03 e RNF07): explicar no item 7 ou renumerar
+- [x] Restrições: 5 (Prazo, Infraestrutura, Custo, Tecnologia, Legislação)
+- [x] **Catálogo digital** fora da lista de RF (no escopo vigente aparece só como melhoria futura, itens 1.3 e 1.5); registrar a retirada no item 7
+- [x] Numeração de RNF sem lacunas (renumerados de RNF01 a RNF08 no escopo vigente); registrar a renumeração no item 7
 - [ ] Tornar os RNF mensuráveis onde der (ex.: tempo de resposta, RPO/RTO do backup; a versão anterior tinha "perda máxima de 24 h e retorno em até 4 h")
 - [ ] Confirmar com o cliente as regras marcadas "a confirmar" (RN05, RN08, RN09, RN10)
 
@@ -101,10 +101,10 @@ Fonte vigente: [`docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf`](docs/req
 
 **Diagnóstico:** não encontrada.
 
-- [ ] Classificar **todos os RF** em Must / Should / Could / Won't (sugestão: RF01 catálogo web = Won't nesta versão)
+- [ ] Classificar **todos os RF** em Must / Should / Could / Won't. Ponto de partida: a seção 5.2 do escopo vigente já separa **Essenciais** (RF01 a RF07, RF10 a RF14, RF16, RF17 e RF19) e **Complementares** (RF08, RF09, RF15, RF18, RF20 e RF21); o catálogo web (item 1.5) entra como Won't nesta versão
 - [ ] Atribuir **Valor** e **Esforço** (ex.: escala 1 a 5) a cada RF
 - [ ] Montar a matriz Valor × Esforço (Quick wins · Grandes apostas · Preenchimento · Evitar)
-- [ ] Justificar em 1 linha as prioridades dos diferenciais (RF12 = D1, RF13 = D2)
+- [ ] Justificar em 1 linha as prioridades dos diferenciais (RF13 = D1, RF14 = D2)
 - [ ] Conferir se MoSCoW e Valor × Esforço são coerentes entre si
 
 ### Documento único da Parcial
@@ -119,13 +119,26 @@ Fonte vigente: [`docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf`](docs/req
 
 ### 7. Gerenciamento de Requisitos
 
-O repositório já tem três versões dos requisitos, que servem de histórico:
+O repositório já tem quatro versões dos requisitos, que servem de histórico:
 
 | Versão | Data | Arquivo |
 |--------|------|---------|
 | v1 | 01/10/2026 | `docs/escopo/versoes-anteriores/CoreERP_Escopo-ATUALIZADO.pdf` (B2C, catálogo web) |
 | v2 | 03/10/2026 | `docs/requisitos/versoes-anteriores/Requisitos.pdf` |
-| v3 | 10/10/2026 | `docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf` (desktop, execução local) |
+| v3 | 10/10/2026 | `docs/requisitos/Requisitos_CoreERP-RevisaoMarlon.pdf` e `docs/escopo/versoes-anteriores/Grupo02_Escopo_e_Prototipagem_Sabor_e_Magia.pdf` (desktop, execução local; mesma numeração) |
+| v4 | _a preencher_ | [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf) (**vigente**) |
+
+Mudanças já identificadas entre a v3 e a v4:
+
+- RF reescritos no formato "O sistema deve…" e renumerados de 18 para 21
+- RF01 Catálogo digital → saiu da lista de RF (continua como melhoria futura, itens 1.3 e 1.5)
+- RF04 Gestão financeira → dividido em RF03 Contas a pagar, RF04 Contas a receber e RF05 Fluxo de caixa
+- RF14 Relatórios e painéis → dividido em RF15 Relatórios gerenciais e RF16 Dashboard gerencial
+- RF15 Usuários, papéis e auditoria → dividido em RF17 Usuários e papéis e RF18 Auditoria
+- Nova ordem de desenvolvimento na seção 5.2: requisitos Essenciais × Complementares
+- RNF renumerados sem lacunas (RNF01 a RNF08); "Execução local" (antigo RNF02) passou a ser tratada na restrição de Infraestrutura
+- Restrições: Escopo, Restrição tripla e Qualidade passaram para os riscos R01 e R04; entraram Custo, Tecnologia e Legislação
+- Quadro de stakeholders alinhado com a entrevista (Lucas administrativo, José estoque e produção, Leonor atendimento)
 
 Mudanças já identificadas entre a v1 e a v3:
 
@@ -149,8 +162,8 @@ Checklist:
 
 - [ ] Escolher os fluxos (sugestão: 2 ou 3 dos mais importantes)
   - [ ] Registrar pedido com sinal: verificação de "grande encomenda" (RN02) e cálculo do saldo (RN04)
-  - [ ] Pedido entra em produção: baixa de estoque pela ficha técnica (RN03), alerta de estoque insuficiente (RN10) e impressão da comanda (RF09)
-  - [ ] Opcional: gerar lista de compras guiada por pedidos futuros (D1 / RF12)
+  - [ ] Pedido entra em produção: baixa de estoque pela ficha técnica (RN03), alerta de estoque insuficiente (RN10) e impressão da comanda (RF10)
+  - [ ] Opcional: gerar lista de compras guiada por pedidos futuros (D1 / RF13)
 - [ ] Usar lifelines coerentes com os casos de uso (ator → telas → controladores/serviços → entidades)
 - [ ] Mostrar mensagens síncronas/assíncronas, retornos e fragmentos `alt`/`opt`/`loop` quando houver decisão
 - [ ] Salvar a fonte em `diagramas/08-sequencia/` e exportar PNG/SVG
