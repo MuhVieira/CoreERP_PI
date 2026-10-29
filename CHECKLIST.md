@@ -14,7 +14,7 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 |---|------|------|---------|-------------------------|
 | 1 | Modelagem de Negócio (BPMN) | Sem. 2 | Parcial | ✅ AS-IS pronto em `docs/entregas/01-bpmn/` (.bpmn e .svg) |
 | 2 | Stakeholders e necessidades | Sem. 3 | Parcial | ✅ Documento pronto em `docs/entregas/02-stakeholders/` (9 stakeholders, necessidades e dores) |
-| 3 | Diagrama de Casos de Uso | Sem. 4 | Parcial | ⚠️ Cobre 3 módulos de ~10 |
+| 3 | Diagrama de Casos de Uso | Sem. 4 | Parcial | ✅ Diagramas prontos em `docs/entregas/03-casos-de-uso/` (visão geral + M01 a M12, UC01 a UC82, .drawio e PNG) |
 | 4 | Requisitos (RF, RNF, RN, Restrições) | Sem. 5 | Parcial | ✅ Atende ao mínimo (21 RF · 8 RNF · 11 RN · 5 restrições); ajustes pontuais |
 | 5 | Matriz de Poder × Interesse | Sem. 6 Ter | Parcial | ✅ Documento pronto em `docs/entregas/05-matriz-poder/` |
 | 6 | Priorização (MoSCoW + Valor-Esforço) | Sem. 6 Qua | Parcial | ✅ Documento pronto em `docs/entregas/06-priorizacao/` |
@@ -62,19 +62,19 @@ Fonte anterior: Quadro 1, seção 7 de [`docs/escopo/Grupo 02 - Escopo e Prototi
 
 ### 3. Diagrama de Casos de Uso
 
-Arquivo atual: [`diagramas/03-casos-de-uso/Diagrama_CasosDeUso.drawio`](diagramas/03-casos-de-uso/Diagrama_CasosDeUso.drawio)
-Rascunhos: [`rascunhos/CasosDeUso_por_modulo.drawio`](diagramas/03-casos-de-uso/rascunhos/CasosDeUso_por_modulo.drawio) (7 módulos) e [`rascunhos/Novo_Modelo.gaphor`](diagramas/03-casos-de-uso/rascunhos/Novo_Modelo.gaphor)
+Entrega: [`docs/entregas/03-casos-de-uso/CasosDeUso_CoreERP.drawio`](docs/entregas/03-casos-de-uso/CasosDeUso_CoreERP.drawio), com um PNG por página em [`png/`](docs/entregas/03-casos-de-uso/png/)
+Rascunhos (versões anteriores): [`rascunhos/Diagrama_CasosDeUso.drawio`](diagramas/03-casos-de-uso/rascunhos/Diagrama_CasosDeUso.drawio), [`rascunhos/CasosDeUso_por_modulo.drawio`](diagramas/03-casos-de-uso/rascunhos/CasosDeUso_por_modulo.drawio) e [`rascunhos/Novo_Modelo.gaphor`](diagramas/03-casos-de-uso/rascunhos/Novo_Modelo.gaphor)
 
-**Diagnóstico:** o diagrama principal tem páginas para **Pedidos**, **Estoque** e **Administração** (+ uma "Página-4" vazia), com `<<include>>` e `<<extend>>`. Faltam os módulos de Financeiro, Pagamentos, Logística, Fiscal/Contábil, RH/DP, Relatórios/Dashboards e Compras guiadas (D1).
+**Diagnóstico:** feito a partir do escopo vigente (módulos, RF e RN), sem usar as telas do protótipo. São 14 páginas: visão geral dos módulos e uma página por módulo (o M05 em duas partes), com 82 casos de uso numerados de UC01 a UC82 para a matriz de rastreabilidade (item 10). As associações são setas ator → caso de uso, as linhas são ortogonais e alinhadas à grade, e casos de outro módulo aparecem em cinza tracejado com o módulo de origem.
 
-- [ ] Cobrir todos os módulos (M01 a M12 do escopo); usar o rascunho por módulo como ponto de partida
-- [ ] Remover o caso **"Calculo de rota"**: roteirização automática está **fora do escopo** (seção 1.3)
-- [ ] No Gaphor, o ator **"Gateway Pagamento"** contradiz o escopo (pagamento online está fora desta versão); remover ou marcar como futuro
-- [ ] Revisar o ator **"Cliente"**: nesta versão quem registra o pedido é o operador (catálogo web é melhoria futura)
-- [ ] Padronizar os nomes dos atores com o item 2 (Proprietário, Operacional, Administrativo, Super Admin, conforme RN01)
-- [ ] Apagar a "Página-4" vazia
-- [ ] Decidir qual versão é a oficial e mover as outras para `rascunhos/`
-- [ ] Exportar PNG/SVG de cada página para o documento
+- [x] Cobrir todos os módulos (M01 a M12 do escopo)
+- [x] Remover o caso **"Calculo de rota"**: roteirização automática está **fora do escopo** (seção 1.3)
+- [x] Sem o ator **"Gateway Pagamento"**: pagamento online está fora desta versão (o Gaphor antigo ficou só como rascunho)
+- [x] Sem o ator **"Cliente"**: nesta versão quem registra o pedido é o operador (catálogo web é melhoria futura)
+- [x] Atores padronizados conforme a RN01 (Operacional, Administrativo, Super Admin), com generalização entre eles, mais os externos SEFAZ e impressora térmica
+- [x] "Página-4" vazia descartada junto com a versão antiga
+- [x] Versão oficial definida; as outras foram para `rascunhos/`
+- [x] Exportar PNG de cada página para o documento
 
 ### 4. Requisitos (RF, RNF, RN, Restrições)
 
