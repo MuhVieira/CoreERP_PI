@@ -63,7 +63,8 @@ CoreERP_PI/
 │   └── entregas/                   ← TUDO o que vai para o professor, uma pasta por item
 │       ├── 01-bpmn/                ← item 1 · BPMN AS-IS (.bpmn + .svg)
 │       ├── 02-stakeholders/        ← item 2 · Levantamento de stakeholders (.pdf + .docx)
-│       └── 05-matriz-poder/        ← item 5 · Matriz Expectativa × Poder (.pdf + .docx)
+│       ├── 05-matriz-poder/        ← item 5 · Matriz Expectativa × Poder (.pdf + .docx)
+│       └── 06-priorizacao/         ← item 6 · Priorização MoSCoW + Valor × Esforço (.pdf + .docx)
 └── diagramas/                      ← diagramas ainda em elaboração
     ├── 03-casos-de-uso/            ← item 3 · Casos de uso (.drawio)
     │   └── rascunhos/              ← versões alternativas / em estudo

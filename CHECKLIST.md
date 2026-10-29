@@ -17,7 +17,7 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 | 3 | Diagrama de Casos de Uso | Sem. 4 | Parcial | ⚠️ Cobre 3 módulos de ~10 |
 | 4 | Requisitos (RF, RNF, RN, Restrições) | Sem. 5 | Parcial | ✅ Atende ao mínimo (21 RF · 8 RNF · 11 RN · 5 restrições); ajustes pontuais |
 | 5 | Matriz de Poder × Interesse | Sem. 6 Ter | Parcial | ✅ Documento pronto em `docs/entregas/05-matriz-poder/` |
-| 6 | Priorização (MoSCoW + Valor-Esforço) | Sem. 6 Qua | Parcial | ❌ Não encontrado |
+| 6 | Priorização (MoSCoW + Valor-Esforço) | Sem. 6 Qua | Parcial | ✅ Documento pronto em `docs/entregas/06-priorizacao/` |
 | 7 | Gerenciamento de Requisitos | Sem. 12 · 20-21/10 | Final | ❌ Não iniciado (material já existe) |
 | 8 | Diagrama de Sequência (UML) | Sem. 13 · 27-28/10 | Final | ❌ Não iniciado |
 | 9 | Diagrama de Atividades (UML) | Sem. 14 · 03-04/11 | Final | ❌ Não iniciado |
@@ -104,13 +104,15 @@ Entrega: [`docs/entregas/05-matriz-poder/Matriz_Expectativa_x_Poder_CoreERP_G02.
 
 ### 6. Priorização (MoSCoW + Valor × Esforço)
 
-**Diagnóstico:** não encontrada.
+Entrega: [`docs/entregas/06-priorizacao/Priorizacao_de_Requisitos_CoreERP_G02.pdf`](docs/entregas/06-priorizacao/Priorizacao_de_Requisitos_CoreERP_G02.pdf) (editável: [`.docx`](docs/entregas/06-priorizacao/Priorizacao_de_Requisitos_CoreERP_G02.docx)), concluído em 28/10/2026.
 
-- [ ] Classificar **todos os RF** em Must / Should / Could / Won't. Ponto de partida: a seção 5.2 do escopo vigente já separa **Essenciais** (RF01 a RF07, RF10 a RF14, RF16, RF17 e RF19) e **Complementares** (RF08, RF09, RF15, RF18, RF20 e RF21); o catálogo web (item 1.5) entra como Won't nesta versão
-- [ ] Atribuir **Valor** e **Esforço** (ex.: escala 1 a 5) a cada RF
-- [ ] Montar a matriz Valor × Esforço (Quick wins · Grandes apostas · Preenchimento · Evitar)
-- [ ] Justificar em 1 linha as prioridades dos diferenciais (RF13 = D1, RF14 = D2)
-- [ ] Conferir se MoSCoW e Valor × Esforço são coerentes entre si
+**Diagnóstico:** os 21 RF foram classificados em 15 Must, 4 Should e 2 Could (Quadro 1), com 10 itens Won't tirados dos itens 1.3 e 1.5 do escopo (Quadro 2). Os RNF e as RN herdam a prioridade dos RF a que se aplicam (Quadro 3). Na matriz Valor × Esforço (Quadro 4 e Figura 1), ficaram 11 ganhos rápidos, 3 grandes apostas, 6 de preenchimento e 1 em "Evitar" (RF09). As notas são estimativa da equipe e precisam ser validadas com Lucas (R06).
+
+- [x] Classificar **todos os RF** em Must / Should / Could / Won't. Ponto de partida: a seção 5.2 do escopo vigente já separa **Essenciais** (RF01 a RF07, RF10 a RF14, RF16, RF17 e RF19) e **Complementares** (RF08, RF09, RF15, RF18, RF20 e RF21); o catálogo web (item 1.5) entra como Won't nesta versão
+- [x] Atribuir **Valor** e **Esforço** (ex.: escala 1 a 5) a cada RF
+- [x] Montar a matriz Valor × Esforço (Quick wins · Grandes apostas · Preenchimento · Evitar)
+- [x] Justificar em 1 linha as prioridades dos diferenciais (RF13 = D1, RF14 = D2)
+- [x] Conferir se MoSCoW e Valor × Esforço são coerentes entre si
 
 ### Documento único da Parcial
 
