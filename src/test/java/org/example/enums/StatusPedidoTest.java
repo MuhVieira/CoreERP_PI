@@ -58,4 +58,18 @@ class StatusPedidoTest {
             assertFalse(StatusPedido.CANCELADO.podeIrPara(destino));
         }
     }
+
+    @Test
+    void concluidoECanceladoSaoFinais() {
+        assertTrue(StatusPedido.CONCLUIDO.isFinal());
+        assertTrue(StatusPedido.CANCELADO.isFinal());
+    }
+
+    @Test
+    void statusDoMeioDoFluxoNaoSaoFinais() {
+        assertFalse(StatusPedido.AGUARDANDO_PAGAMENTO.isFinal());
+        assertFalse(StatusPedido.EM_PRODUCAO.isFinal());
+        assertFalse(StatusPedido.PRONTO.isFinal());
+        assertFalse(StatusPedido.EM_ROTA.isFinal());
+    }
 }

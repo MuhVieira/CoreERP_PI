@@ -17,4 +17,11 @@ public enum StatusPedido {
             case CONCLUIDO, CANCELADO -> false;
         };
     }
+
+    public boolean isFinal() {
+        return switch (this) {
+            case CONCLUIDO, CANCELADO -> true;
+            default -> false;
+        };
+    }
 }
