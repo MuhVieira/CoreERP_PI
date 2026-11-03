@@ -1,7 +1,7 @@
-package org.example.client.model.dao;
+package org.example.dao;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
-import org.example.client.model.Cliente;
+import org.example.model.Cliente;
 import java.util.List;
 
 public class ClienteHibernateDAO implements ClienteDAO {
@@ -41,6 +41,38 @@ public class ClienteHibernateDAO implements ClienteDAO {
     }
 
     public void deletar (int idCliente) {
+        try {
+            entityManager.getTransaction().begin();
+            Cliente cliente = entityManager.find(Cliente.class, idCliente);
+            if (cliente != null) {
+                entityManager.remove(cliente);
+            }
+            entityManager.getTransaction().commit();
+        } catch (Exception e) {
+            if (entityManager.getTransaction().isActive()) {
+                entityManager.getTransaction().rollback();
+            }
+            throw new RuntimeException("Erro ao deletar o cliente do banco: " + e.getMessage(), e);
+        }
+    }
 
+    public Cliente buscarPorId (int idCliente) {
+        return entityManager.find(Cliente.class, idCliente); //.find() só funciona quando é chave primária
+    }
+
+    public Cliente buscarPorDocumento (String cpfCnpj) {
+        String jpql = "SELECT c FROM Cliente c WHERE c.documento = :doc";
+        TypedQuery<Cliente> query = entityManager.createQuery(jpql, Cliente.class);
+        query.setParameter("doc", cpfCnpj);
+        try {
+            return query.getSingleResult();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public List<Cliente> listarTodos() {
+        String jpql = "SELECT c FROM Cliente c";
+        return entityManager.createQuery(jpql, Cliente.class).getResultList();
     }
 }
