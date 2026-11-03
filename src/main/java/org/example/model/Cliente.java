@@ -9,7 +9,7 @@ public class Cliente {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_cliente")
+    @Column(name = "id_cliente") //usamos o "name =" apenas nas colunas que têm um nome diferente das colunas do banco de dados. Se o nome for igual, não precisa do "name ="
     private int idCliente;
 
     @Column(nullable = false, length = 255)
@@ -42,11 +42,11 @@ public class Cliente {
         this.telefones = telefones;
     }
 
-    public int getIdCliente() {
+    public int getIdCliente() { //getters somente retornam as informações existentes no momento
         return idCliente;
     }
 
-    public void setIdCliente(int idCliente) {
+    public void setIdCliente(int idCliente) { //setters precisam ter os parâmetros definidos
         this.idCliente = idCliente;
     }
 

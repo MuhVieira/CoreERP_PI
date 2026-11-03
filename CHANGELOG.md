@@ -20,6 +20,8 @@ Reorganização dos pacotes do projeto que estavam desorganizados.
 
 Finalização dos métodos do ClienteHibernateDAO.
 
-Criação do arquivo Endereco.java no pacote model
+Criação do arquivo Endereco.java no pacote model.
 
 Ajuste no mapeamento do arquivo Cliente.java, adicionando o a coluna "endereço".
+
+Criação do arquivo ClienteService. Ele centraliza as regras de negócio do módulo dos clientes.
