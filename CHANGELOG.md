@@ -19,3 +19,7 @@ Criação do arquivo ClienteHibernateDAO. Nele estão os métodos criados no Cli
 Reorganização dos pacotes do projeto que estavam desorganizados.
 
 Finalização dos métodos do ClienteHibernateDAO.
+
+Criação do arquivo Endereco.java no pacote model
+
+Ajuste no mapeamento do arquivo Cliente.java, adicionando o a coluna "endereço".

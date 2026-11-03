@@ -61,7 +61,7 @@ public class ClienteHibernateDAO implements ClienteDAO {
     }
 
     public Cliente buscarPorDocumento (String cpfCnpj) {
-        String jpql = "SELECT c FROM Cliente c WHERE c.documento = :doc";
+        String jpql = "SELECT c FROM Cliente c WHERE c.cpfCnpj = :doc";
         TypedQuery<Cliente> query = entityManager.createQuery(jpql, Cliente.class);
         query.setParameter("doc", cpfCnpj);
         try {
