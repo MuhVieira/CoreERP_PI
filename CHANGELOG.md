@@ -38,7 +38,21 @@
 >- Adicionando tipagem para Hibernate JPA
 ---
 
-## 02/11/26 Lucasa Neves
+## 02/11/26 Lucas Neves
 
 >- Tipando "PedidoDAO" seguindo a mesma estrutura do Murilo
+---
+
+## 03/11/26 Lucas Neves
+
+>- Arquivos temporários do draw.io (`.$pedidos-m05.drawio.bkp` e `.dtmp`) removidos do git e adicionados ao `.gitignore`;
+>- Novo enum `FormaEntrega` (RETIRADA, ENTREGA) e `TipoPedido` corrigido para BALCAO e ENCOMENDA, conforme o diagrama de classes: o tipo diz se o pedido é feito na hora ou agendado, e a forma diz como ele sai da loja;
+>- `Pedido`: o status passa a ser privado, sem setter, e todo pedido novo começa em AGUARDANDO_PAGAMENTO. A mudança de status vai ser feita só pelos métodos `avancarPara()` e `cancelar()` (próxima etapa);
+>- `Pedido`: `endereco` e `observacoes` podem ser nulos (pedido de retirada não tem endereço), coluna `forma_entrega` adicionada e `idCliente` provisório até o `Cliente` do Murilo ficar pronto;
+>- `Pedido`: lista de itens, `addItem`/`removeItem` e `getItems`/`setItems` comentados até o `ItemPedido` estar pronto;
+>- `ItemPedido` movido de `produtos.model` para `pedido.model`, porque o item faz parte do pedido (composição). Da Dupla 2 fica só o `Produto`;
+>- Testes de DAO vazios (`PedidoTestDAO` e `PedidoHibernateTestDAO`) removidos. O teste do DAO fica para quando o banco estiver configurado;
+>- `StatusPedido.podeIrPara(destino)`: diz se a transição de status é permitida, seguindo o fluxo do item 5.5 (AGUARDANDO_PAGAMENTO → EM_PRODUCAO → PRONTO → EM_ROTA/CONCLUIDO, com cancelamento até EM_ROTA);
+>- `StatusPedido.isFinal()`: CONCLUIDO e CANCELADO são estados finais;
+>- `StatusPedidoTest` em `src/test/java/org/example/enums` com 8 testes, um para cada linha do fluxo de status e para os estados finais. `mvn test` passando.
 ---
