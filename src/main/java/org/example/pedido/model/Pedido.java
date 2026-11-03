@@ -7,14 +7,49 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+//
+@Entity
+@Table(name = "pedidos")
+
 public class Pedido {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_pedido")
     private int idPedido;
+
+    @Column(name = "data_hora_pedido", nullable = false)
     private LocalDateTime dataHoraPedido;
+
+    @Enumerated (EnumType.STRING)
+    @Column(name = "tipo_pedido", nullable = false)
     private TipoPedido tipoPedido;
+
+    @Column(name = "endereco", nullable = false)
     private String endereco;
+
+    @Enumerated (EnumType.STRING)
+    @Column(name = "status_pedido", nullable = false)
     private StatusPedido statusPedido;
-    private List<ItemPedido> items=new ArrayList<>();
+
+    @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<ItemPedido> itens=new ArrayList<>();
+
+    @Column(name = "observacoes", nullable = false)
     private String observacoes;
+
+//---------------------------------------------------------------------------------------------------------------------------------------------------
+
+    public Pedido() {}
+
+    public void addItem(ItemPedido item){
+        itens.add (item);
+//      itens.set ;
+    }
+
+    public void removeItem(ItemPedido item) {
+        itens.remove(item);
+//      itens.set ;
+    }
 
     public int getIdPedido() {
         return idPedido;
@@ -71,6 +106,4 @@ public class Pedido {
     public void setObservacoes(String observacoes) {
         this.observacoes = observacoes;
     }
-
-    public Pedido() {}
 }

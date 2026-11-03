@@ -33,4 +33,5 @@
 ## 02/11/26 Lucas Neves
 
 >- Adicionando Getters e Setters para a Classe pedidos
+>- Adicionando tipagem para Hibernate JPA
 ---
