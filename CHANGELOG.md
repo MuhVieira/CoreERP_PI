@@ -23,3 +23,14 @@
 >
 >**Justificativa da simulação:** a classe ClienteHibernateDAO declara "implements ClienteDAO", e a interface funciona como um contrato: a classe precisa ter todos os métodos dela. Faltavam três métodos e o deletar estava vazio, então o projeto não compilava, e o Maven não rodava nada (nem os testes do módulo de Pedidos). Como o Murilo estava offline, os métodos foram completados para destravar o desenvolvimento. O salvar e o atualizar não foram alterados, e a transação continua dentro do DAO para seguir o padrão do Murilo. É uma versão provisória, marcada no código com o comentário "[SIMULAÇÃO - Lucas, 02/11/2026]": o Murilo pode substituir pela versão dele, e no merge vale a versão dele.
 ---
+## 02/11/26 Lucas Neves
+
+>- Adicionando enum's de pedidos
+>- Vale considerar que o 'ItemPedido' é uma lista dependente de produtos, Gustavo deve criar uma lista com todos os produtos no diretório 'produtos.model'
+>- Tipagem da classe pedidos -- Em desenvolvimento.
+---
+
+## 02/11/26 Lucas Neves
+
+>- Adicionando Getters e Setters para a Classe pedidos
+---
