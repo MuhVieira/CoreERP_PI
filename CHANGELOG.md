@@ -13,3 +13,9 @@ Arquivo ClienteEmMemoriaDAO excluído. Este arquivo fazia os métodos de Cliente
 Alterações no arquivo pom.xml para conectar com o banco de dados PostgreSQL.
 
 Criação do arquivo ClienteHibernateDAO. Nele estão os métodos criados no ClienteDAO (Salvar, Atualizar, Deletar, etc...).
+
+03/11/26: Murilo
+
+Reorganização dos pacotes do projeto que estavam desorganizados.
+
+Finalização dos métodos do ClienteHibernateDAO.
