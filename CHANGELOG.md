@@ -33,5 +33,12 @@
 ## 02/11/26 Lucas Neves
 
 >- Adicionando Getters e Setters para a Classe pedidos
+>- Adicionando Constructor vazio para Estanciar objetos
+>- Acesso à arrays -- Manipulação de lista
 >- Adicionando tipagem para Hibernate JPA
+---
+
+## 02/11/26 Lucasa Neves
+
+>- Tipando "PedidoDAO" seguindo a mesma estrutura do Murilo
 ---

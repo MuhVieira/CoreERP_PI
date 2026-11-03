@@ -38,8 +38,11 @@ public class Pedido {
     private String observacoes;
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
+//Constructor vazio --  Estanciar um objeto <e.g. pedido = new Pedido()>
 
     public Pedido() {}
+
+//---------------------------------------------------------------------------------------------------------------------------------------------------
 
     public void addItem(ItemPedido item){
         itens.add (item);
@@ -50,6 +53,8 @@ public class Pedido {
         itens.remove(item);
 //      itens.set ;
     }
+
+//---------------------------------------------------------------------------------------------------------------------------------------------------
 
     public int getIdPedido() {
         return idPedido;
@@ -92,11 +97,12 @@ public class Pedido {
     }
 
     public List<ItemPedido> getItems() {
-        return items;
+//      return items;
+        return null;
     }
 
     public void setItems(List<ItemPedido> items) {
-        this.items = items;
+//      this.items = items;
     }
 
     public String getObservacoes() {
