@@ -36,4 +36,5 @@ build/
 .vscode/
 
 ### Mac OS ###
-.DS_Store.$*.drawio.*
+.DS_Store
+.$*.drawio.*
