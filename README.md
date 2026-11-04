@@ -60,6 +60,11 @@ CoreERP_PI/
 │   ├── requisitos/
 │   │   ├── Requisitos_CoreERP-RevisaoMarlon.pdf       ← entrevista + revisão do professor (numeração antiga)
 │   │   └── versoes-anteriores/
+│   ├── atividades/                 ← atividades avulsas de aula (fora do Capítulo II)
+│   │   ├── enunciados/             ← PDFs/guias recebidos do professor
+│   │   └── entregas/               ← o que o grupo entrega, uma pasta por atividade (AAAA-MM-DD-nome)
+│   │       ├── 2026-11-03-gerenciamento-requisitos-parte1/
+│   │       └── 2026-11-04-gerenciamento-requisitos-parte2/
 │   └── entregas/                   ← TUDO o que vai para o professor, uma pasta por item
 │       ├── 01-bpmn/                ← item 1 · BPMN AS-IS (.bpmn + .svg)
 │       ├── 02-stakeholders/        ← item 2 · Levantamento de stakeholders (.pdf + .docx)
