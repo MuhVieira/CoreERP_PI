@@ -63,7 +63,9 @@ CoreERP_PI/
 │   ├── atividades/                 ← atividades avulsas de aula (fora do Capítulo II)
 │   │   ├── enunciados/             ← PDFs/guias recebidos do professor
 │   │   └── entregas/               ← o que o grupo entrega, uma pasta por atividade (AAAA-MM-DD-nome)
-│   │       └── 2026-11-04-gerenciamento-requisitos-parte2/
+│   │       ├── 2026-10-21-diagramas-atividades/          ← oficina · diagramas de atividades (UC27 e UC33)
+│   │       ├── 2026-10-28-sequencia-matriz/              ← diagramas de sequência + matriz de rastreabilidade
+│   │       └── 2026-11-04-gerenciamento-requisitos-parte2/  ← baseline, pedidos de mudança e impacto
 │   └── entregas/                   ← TUDO o que vai para o professor, uma pasta por item
 │       ├── 01-bpmn/                ← item 1 · BPMN AS-IS (.bpmn + .svg)
 │       ├── 02-stakeholders/        ← item 2 · Levantamento de stakeholders (.pdf + .docx)
@@ -78,6 +80,14 @@ CoreERP_PI/
     ├── extra-classes/              ← diagrama de classes (pedido do Prof. Marlon, matéria do Prof. Furgeri)
     └── wbs/                        ← EAP / WBS do projeto
 ```
+
+As atividades de aula não são entregas do Capítulo II, mas o conteúdo delas serve de base para os itens da Final:
+
+| Atividade | Data | Base para |
+|-----------|------|-----------|
+| [Oficina · diagramas de atividades](docs/atividades/entregas/2026-10-21-diagramas-atividades/) | 21/10/2026 | Item 9 (Registrar pedido e Concluir pedido) |
+| [Sequência + matriz de rastreabilidade](docs/atividades/entregas/2026-10-28-sequencia-matriz/) | 27-28/10/2026 | Itens 8 e 10 (mesmos dois casos de uso, com casos de teste) |
+| [Gerenciamento de requisitos · parte 2](docs/atividades/entregas/2026-11-04-gerenciamento-requisitos-parte2/) | 04/11/2026 | Item 7 (baseline v1.0 → v1.1 e pedidos de mudança) |
 
 O prefixo numérico das pastas (em `diagramas/` e em `docs/entregas/`) corresponde ao número do item no guia de entrega. Quando um item fica pronto, os arquivos dele saem de `diagramas/` e vão para `docs/entregas/NN-nome/`, que é a única pasta a exportar e postar no ambiente de tarefas.
 

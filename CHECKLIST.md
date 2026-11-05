@@ -6,7 +6,7 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 > **Organização:** tudo o que for entregue ao professor fica em [`docs/entregas/`](docs/entregas/), numa pasta por item (`01-bpmn/`, `02-stakeholders/`, …). A pasta `diagramas/` guarda só o que ainda está em elaboração; quando um item fica pronto, os arquivos dele vão para `docs/entregas/`.
 
 > **Atenção:** no guia, o ✅ da coluna "Status" indica que a **aula** daquele item já aconteceu, não que o grupo já entregou.
-> O "Diagnóstico" de cada item abaixo foi feito a partir do que existe neste repositório em **24/10/2026** e revisado em **28/10/2026** para o escopo vigente, [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf). Os IDs de requisitos citados aqui seguem a numeração desse escopo.
+> O "Diagnóstico" de cada item abaixo foi feito a partir do que existe neste repositório em **24/10/2026** e revisado em **28/10/2026** para o escopo vigente (itens 7 a 10 atualizados em **05/11/2026** com as atividades de aula), [`docs/escopo/Grupo 02 - Escopo e Prototipagem Sabor E Magia.pdf`](docs/escopo/Grupo%2002%20-%20Escopo%20e%20Prototipagem%20Sabor%20E%20Magia.pdf). Os IDs de requisitos citados aqui seguem a numeração desse escopo.
 
 ## Resumo
 
@@ -18,10 +18,10 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 | 4 | Requisitos (RF, RNF, RN, Restrições) | Sem. 5 | Parcial | ✅ Atende ao mínimo (21 RF · 8 RNF · 11 RN · 5 restrições); ajustes pontuais |
 | 5 | Matriz de Poder × Interesse | Sem. 6 Ter | Parcial | ✅ Documento pronto em `docs/entregas/05-matriz-poder/` |
 | 6 | Priorização (MoSCoW + Valor-Esforço) | Sem. 6 Qua | Parcial | ✅ Documento pronto em `docs/entregas/06-priorizacao/` |
-| 7 | Gerenciamento de Requisitos | Sem. 12 · 20-21/10 | Final | ❌ Não iniciado (material já existe) |
-| 8 | Diagrama de Sequência (UML) | Sem. 13 · 27-28/10 | Final | ❌ Não iniciado |
-| 9 | Diagrama de Atividades (UML) | Sem. 14 · 03-04/11 | Final | ❌ Não iniciado |
-| 10 | Matriz de Rastreabilidade | Sem. 15 Ter · 10/11 | Final | ❌ Não iniciado |
+| 7 | Gerenciamento de Requisitos | Sem. 12 · 20-21/10 | Final | ⚠️ Atividade de 04/11 feita (baseline v1.0 → v1.1, 2 pedidos de mudança); falta o texto do item |
+| 8 | Diagrama de Sequência (UML) | Sem. 13 · 27-28/10 | Final | ⚠️ 2 diagramas prontos (UC27 e UC33) na atividade de 28/10; falta o fluxo de produção e levar para `docs/entregas/` |
+| 9 | Diagrama de Atividades (UML) | Sem. 14 · 03-04/11 | Final | ⚠️ 2 diagramas prontos (UC27 e UC33) na oficina de 21/10; falta o fluxo de produção e entrega |
+| 10 | Matriz de Rastreabilidade | Sem. 15 Ter · 10/11 | Final | ⚠️ Matriz do UC27 e do UC33 (9 linhas, CT01 a CT12) na atividade de 28/10; falta cobrir os demais RF |
 | 11 | Definição do Sistema a partir dos Requisitos | Sem. 15 Qua · 11/11 | Final | ⚠️ Base pronta (seção 1.3 do escopo) |
 | — | Diagrama de Classes (extra) | — | Final | ❌ Não iniciado |
 
@@ -157,35 +157,64 @@ Mudanças já identificadas entre a v1 e a v3:
 - RNF03 (HTTPS) e RNF07 (desempenho do catálogo) → removidos
 - Novos: RF17 (RH/DP), RF18 (Fiscal e contábil), RNF11 (atualização de regras fiscais), RN11 (registro de pagamentos)
 
+Atividade de aula de 04/11/2026 (parte 2, aplicada ao PI): [`docs/atividades/entregas/2026-11-04-gerenciamento-requisitos-parte2/`](docs/atividades/entregas/2026-11-04-gerenciamento-requisitos-parte2/)
+- Contém a baseline v1.0, com RF01 a RF21 e RN01 a RN11 aprovados em 28/10.
+- Registra dois pedidos de mudança, cada um com análise de impacto em requisitos, casos de uso, atividades, sequência e testes:
+  - PI-PM-01 (catálogo por link, pedido do Lucas): adiado, classificado como Won't.
+  - PI-PM-02 (observação por item impressa na comanda, pedido da Leonor): aprovado, classificado como Should.
+- O PI-PM-02 gerou a baseline v1.1.
+- Os pedidos estão registrados na planilha [`Registro_Pedidos_de_Mudanca_CoreERP.xlsx`](docs/atividades/entregas/2026-11-04-gerenciamento-requisitos-parte2/Registro_Pedidos_de_Mudanca_CoreERP.xlsx).
+
 Checklist:
 
-- [ ] Definir o padrão de identificação e versionamento (ID, versão, status: Proposto / Aprovado / Implementado / Removido)
-- [ ] Montar o **histórico de mudanças** (tabela: data, requisito, mudança, motivo, quem solicitou, quem aprovou) com as mudanças acima
-- [ ] Descrever o **processo de controle de mudanças** (como uma mudança é solicitada, analisada quanto ao impacto, aprovada e comunicada)
-- [ ] Indicar a ferramenta usada (este repositório Git, planilha, etc.)
+- [ ] Definir o padrão de identificação e versionamento (ID, versão, status: Proposto / Aprovado / Implementado / Removido). A atividade de 04/11 já usa IDs de pedido (PI-PM-01, PI-PM-02) e versões de baseline (v1.0, v1.1); falta o status de cada requisito
+- [ ] Montar o **histórico de mudanças** (tabela: data, requisito, mudança, motivo, quem solicitou, quem aprovou) com as mudanças acima. A atividade de 04/11 tem só v1.0 → v1.1; faltam as mudanças entre a v1 e a v4
+- [x] Registrar pedidos de mudança com quem pediu, poder, MoSCoW, impacto e decisão justificada (PI-PM-01 e PI-PM-02, atividade de 04/11)
+- [ ] Descrever o **processo de controle de mudanças** (como uma mudança é solicitada, analisada quanto ao impacto, aprovada e comunicada). Base: os 6 passos da atividade de 04/11 (registrar → ver quem decide → analisar impacto → priorizar → decidir → atualizar baseline)
+- [x] Indicar a ferramenta usada: planilha de registro de pedidos de mudança, mais o histórico deste repositório Git
 - [ ] Explicar a origem de cada requisito (Entrevista × Proposta da equipe), como já era feito na v1
 
 ### 8. Diagrama de Sequência (UML)
 
-- [ ] Escolher os fluxos (sugestão: 2 ou 3 dos mais importantes)
-  - [ ] Registrar pedido com sinal: verificação de "grande encomenda" (RN02) e cálculo do saldo (RN04)
+Atividade de aula de 27-28/10/2026: [`docs/atividades/entregas/2026-10-28-sequencia-matriz/`](docs/atividades/entregas/2026-10-28-sequencia-matriz/)
+- Diagramas: `Sequencia01_RegistrarPedido` (UC27) e `Sequencia02_ConcluirPedido` (UC33), em `.drawio` e `.jpg`.
+- Documento preenchido: [`ES2_Atividade_Sequencia_Matriz_CoreERP_G02.docx`](docs/atividades/entregas/2026-10-28-sequencia-matriz/ES2_Atividade_Sequencia_Matriz_CoreERP_G02.docx), com a descrição dos dois casos de uso, os participantes e as tabelas de mensagens.
+
+- [x] Escolher os fluxos (sugestão: 2 ou 3 dos mais importantes)
+  - [x] Registrar pedido com sinal: verificação de "grande encomenda" (RN02) no Sequencia01 e cálculo do saldo (RN04) no Sequencia02, com exceção autorizada pelo Administrativo
   - [ ] Pedido entra em produção: baixa de estoque pela ficha técnica (RN03), alerta de estoque insuficiente (RN10) e impressão da comanda (RF10)
   - [ ] Opcional: gerar lista de compras guiada por pedidos futuros (D1 / RF13)
-- [ ] Usar lifelines coerentes com os casos de uso (ator → telas → controladores/serviços → entidades)
-- [ ] Mostrar mensagens síncronas/assíncronas, retornos e fragmentos `alt`/`opt`/`loop` quando houver decisão
-- [ ] Elaborar em `diagramas/08-sequencia/`, exportar PNG/SVG e, quando pronto, mover para `docs/entregas/08-sequencia/`
+- [x] Usar lifelines coerentes com os casos de uso (atores → `:TelaPedido` → `:ControlePedido` → `:BancoDeDados`)
+- [x] Mostrar mensagens síncronas/assíncronas, retornos e fragmentos `alt`/`opt`/`loop` quando houver decisão (`alt` e `opt`, inclusive aninhados; ainda sem `loop`)
+- [ ] Levar os diagramas prontos para `docs/entregas/08-sequencia/` (hoje estão na pasta da atividade)
 
 ### 9. Diagrama de Atividades (UML)
 
+Oficina de 21/10/2026: [`docs/atividades/entregas/2026-10-21-diagramas-atividades/`](docs/atividades/entregas/2026-10-21-diagramas-atividades/) (`.drawio` e `.jpg`)
+
+| Diagrama | Caso de uso | Raias | Decisões |
+|----------|-------------|-------|----------|
+| `Atividades01_RegistrarPedido` | UC27 | Cliente, Operacional, Sistema CoreERP | Cliente cadastrado? · Item personalizado? · Dia com capacidade disponível? · Aceitar outra data? · Grande encomenda? |
+| `Atividades02_ConcluirPedido` | UC33 | Cliente, Operacional, Administrativo, Sistema CoreERP | Saldo zerado? · Pagar o saldo agora? · Autorizar exceção? |
+
+Os dois diagramas são as duas pontas do pedido. Ainda falta o meio do fluxo: produção, estoque e entrega.
+
+- [x] Diagramas de atividades do registro (UC27) e da conclusão (UC33) do pedido, com raias, decisões, nó inicial e nós finais
 - [ ] Modelar o fluxo do pedido com **raias (swimlanes) por responsável**: Atendimento, Cozinha/Produção, Estoque, Financeiro, Entrega (o BPMN TO-BE removido do item 1 serve de base; recupere com `git show 885982d:diagramas/01-bpmn/sabor_e_magia_pedido.bpmn`)
-- [ ] Incluir decisões (grande encomenda? estoque suficiente? entrega ou retirada? cliente quer NF?), fork/join se houver paralelismo, nó inicial e final
-- [ ] Coerência com o fluxo de status: Aguardando Pagamento/Aprovação → Em Produção → Pronto → Em Rota → Concluído
-- [ ] Elaborar em `diagramas/09-atividades/`, exportar PNG/SVG e, quando pronto, mover para `docs/entregas/09-atividades/`
+- [ ] Incluir as decisões que faltam (estoque suficiente? entrega ou retirada? cliente quer NF?) e fork/join se houver paralelismo; "grande encomenda?" já está no Atividades01
+- [ ] Coerência com o fluxo de status: Aguardando Pagamento/Aprovação → Em Produção → Pronto → Em Rota → Concluído (hoje só as pontas "Aguardando Pagamento/Aprovação" e "Concluído" aparecem)
+- [ ] Levar os diagramas prontos para `docs/entregas/09-atividades/` (hoje estão na pasta da oficina)
 
 ### 10. Matriz de Rastreabilidade
 
-- [ ] Tabela com uma linha por requisito (RF e RN, e RNF quando fizer sentido)
-- [ ] Colunas: Requisito · Origem (stakeholder/entrevista) · Caso de Uso · Diagrama de Sequência · Diagrama de Atividades · Tela do protótipo · Prioridade (MoSCoW)
+Primeira versão: seções 9 a 11 do documento da [atividade de 28/10](docs/atividades/entregas/2026-10-28-sequencia-matriz/ES2_Atividade_Sequencia_Matriz_CoreERP_G02.docx).
+- **Matriz:** 9 linhas para o UC27 e o UC33 (RF11, RF01, RF12, RF07 duas vezes, RF06, RF04, RF18 e RF09). Colunas: RF · RN · Caso de uso · Atividades · Sequência · Teste.
+- **Casos de teste:** CT01 a CT12, um por guarda.
+- **Análise de impacto:** mudança de exemplo "pedido acima de R$ 500 precisa de aprovação do Administrativo".
+
+- [x] Matriz e casos de teste dos dois casos de uso diagramados (UC27 e UC33)
+- [ ] Tabela com uma linha por requisito (RF e RN, e RNF quando fizer sentido); hoje cobre 8 dos 21 RF
+- [ ] Colunas: Requisito · Origem (stakeholder/entrevista) · Caso de Uso · Diagrama de Sequência · Diagrama de Atividades · Tela do protótipo · Prioridade (MoSCoW); faltam Origem, Tela e Prioridade
 - [ ] Nenhum requisito sem diagrama e nenhum caso de uso sem requisito (verificar os dois sentidos)
 - [ ] Atualizar depois de qualquer mudança feita no item 7
 
