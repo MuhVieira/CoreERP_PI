@@ -2,7 +2,7 @@
 
 Repositório da disciplina de **Banco de Dados I** referente ao **Projeto Interdisciplinar (PI)** do 3º semestre de Análise e Desenvolvimento de Sistemas da **FATEC Indaiatuba "Dr. Archimedes Lammoglia"**.
 
-> Em BD I o PI vai **do MER ao banco físico no MySQL**, em duas entregas: **E1 · Parcial** (modelagem) e **E2 · Final** (banco funcionando, dados, consultas e relatório). O PI não entra direto na média, mas os erros de modelagem dele aparecem nas provas P1 e P2.
+> Em BD I o PI vai **do MER ao banco físico**, em duas entregas: **E1 · Parcial** (modelagem) e **E2 · Final** (banco funcionando, dados, consultas e relatório). O PI não entra direto na média, mas os erros de modelagem dele aparecem nas provas P1 e P2.
 >
 > 👉 Para acompanhar o que falta entregar, veja o **[CHECKLIST.md](CHECKLIST.md)**.
 
@@ -14,9 +14,9 @@ O **CoreERP** é uma plataforma de gestão empresarial (ERP desktop de retaguard
 
 **Empresa real (cliente piloto):** Sabor e Magia — confeitaria em que hoje os pedidos chegam por WhatsApp e são anotados em caderno, o estoque é controlado "de cabeça" e o cardápio é distribuído em PDF.
 
-**SGBD:** **MySQL**, como exige o guia (dump exportado pelo MySQL Workbench na E2).
+**SGBD:** **PostgreSQL**, banco `sabor_magia`, o mesmo que a aplicação Java já usa (`jdbc:postgresql://localhost:5432/sabor_magia` no `persistence.xml` das branches de código).
 
-> ⚠️ A aplicação Java das branches de código (`persistence.xml` e `pom.xml`) está configurada para **PostgreSQL** (`jdbc:postgresql://localhost:5432/sabor_magia`). O grupo precisa decidir se migra a aplicação para MySQL ou se mantém os dois.
+> ℹ️ O guia do professor cita MySQL (DDL, dump pelo MySQL Workbench). O grupo decidiu usar **PostgreSQL** para que o banco do PI de BD I seja o mesmo da aplicação. Onde o guia fala em MySQL, este repositório usa o equivalente no PostgreSQL (`psql`, pgAdmin e `pg_dump`).
 
 ---
 
@@ -50,7 +50,7 @@ CoreERP_PI/
 │   ├── 02-logico/
 │   │   ├── Logico_ERPCore.brM3         ← modelo lógico relacional (brModelo 3)
 │   │   └── Logico_ERPCore.png          ← imagem do modelo lógico
-│   └── 03-fisico/                  ← scripts SQL do MySQL (DDL, DML e consultas)
+│   └── 03-fisico/                  ← scripts SQL do PostgreSQL (DDL, DML e consultas)
 └── entregas/                       ← TUDO o que vai para o professor, uma pasta por entrega
     ├── E1/                         ← E1 · Parcial · MER, documentação e .brM3
     └── E2/                         ← E2 · Final · relatório, .sql completo e dump
@@ -67,7 +67,7 @@ O que ainda está sendo feito fica em `modelagem/`. Quando a versão de uma entr
 | E1 | `Conceitual_ERPCore.brM3` | Arquivo do brModelo |
 | E2 | `E2_Grupo02_Final.pdf` | Relatório final (contexto, decisões de modelagem, dificuldades e soluções) |
 | E2 | `E2_Grupo02_BD.sql` | DDL + DML + consultas num único arquivo |
-| E2 | dump do MySQL Workbench | Banco completo exportado |
+| E2 | `E2_Grupo02_dump.sql` | Banco completo exportado com `pg_dump` (no guia: dump do MySQL Workbench) |
 
 ---
 
@@ -101,7 +101,7 @@ Os ajustes que o modelo ainda precisa para atender ao guia (tipos, atributos der
 | Extensão | Ferramenta |
 |----------|------------|
 | `.brM3` | [brModelo 3](https://github.com/chcandido/brModelo) (requer Java) |
-| `.sql` | MySQL 8 + [MySQL Workbench](https://dev.mysql.com/downloads/workbench/) |
+| `.sql` | [PostgreSQL](https://www.postgresql.org/download/) (`psql`) + [pgAdmin](https://www.pgadmin.org) ou [DBeaver](https://dbeaver.io) |
 | `.pdf` / `.png` | Qualquer leitor de PDF / visualizador de imagens |
 
 ---
@@ -111,7 +111,7 @@ Os ajustes que o modelo ainda precisa para atender ao guia (tipos, atributos der
 | Marco | Quando | Conteúdo |
 |-------|--------|----------|
 | E1 · Parcial | Semana 10 · 09/10 | MER conceitual + dicionário de dados + modelo lógico relacional + normalização + identificação do PI. |
-| E2 · Final | **Semana 18 · 04/12** | Documentação revisada + banco físico no MySQL + dados de teste + consultas SQL + relatório final. |
+| E2 · Final | **Semana 18 · 04/12** | Documentação revisada + banco físico no PostgreSQL + dados de teste + consultas SQL + relatório final. |
 
 Envio pelo **Teams, antes da aula**.
 

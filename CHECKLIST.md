@@ -5,6 +5,8 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 
 > **Organização:** o que está em elaboração fica em [`modelagem/`](modelagem/) (`01-conceitual/`, `02-logico/`, `03-fisico/`). O que vai para o professor, com o nome de arquivo pedido pelo guia, fica em [`entregas/E1/`](entregas/E1/) e [`entregas/E2/`](entregas/E2/).
 
+> **SGBD:** o guia cita MySQL, mas o grupo decidiu usar **PostgreSQL** (o mesmo banco `sabor_magia` da aplicação Java). Nos itens abaixo, onde o guia diz MySQL, vale o equivalente no PostgreSQL.
+
 > **Atenção:** o "Diagnóstico" de cada item foi feito a partir do que existe neste repositório em **05/11/2026**. A E1 era para **09/10**; se ela já foi enviada por fora do repositório, coloque os arquivos enviados em `entregas/E1/` e marque os itens.
 
 ## Resumo
@@ -19,7 +21,7 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 | E2.1 | Documentação completa revisada | 04/12 | ❌ Depende da E1 + DDL |
 | E2.2 | Script DML — dados de teste | 04/12 | ❌ Não iniciado |
 | E2.3 | Consultas SQL — DQL | 04/12 | ❌ Não iniciado |
-| E2.4 | Banco funcionando no MySQL | 04/12 | ❌ Não iniciado (a aplicação Java está em PostgreSQL) |
+| E2.4 | Banco funcionando (PostgreSQL) | 04/12 | ❌ Não iniciado (a aplicação Java já aponta para o banco `sabor_magia`) |
 | E2.5 | Normalização documentada | 04/12 | ❌ Revisão da E1.4 |
 | E2.6 | Relatório final | 04/12 | ❌ Não iniciado |
 
@@ -87,7 +89,7 @@ O guia pede: tabelas com colunas, PKs e FKs derivadas do MER; todos os relaciona
   - [ ] `Cliente.fk_id_endereco` e `Endereco.fk_id_cliente` apontam um para o outro; um cliente tem vários endereços, então fica só `Endereco.fk_id_cliente`
   - [ ] `Setor.fk_Funcionario_id_funcionario` e `Funcionario.fk_id_setor` também são circulares; fica `Funcionario.fk_id_setor` (se o setor tiver um responsável, renomear para `fk_id_responsavel`)
   - [ ] `Pedido.fk_id_endereço` tem `ç`: renomear para `fk_id_endereco` (sem acento nos nomes do banco)
-- [ ] Renomear `Telefone` e `telefone` para `Telefone_Cliente` e `Telefone_Funcionario`: no MySQL do Windows os nomes de tabela não diferenciam maiúsculas, e as duas colidem
+- [ ] Renomear `Telefone` e `telefone` para `Telefone_Cliente` e `Telefone_Funcionario`: o PostgreSQL converte nomes sem aspas para minúsculas, então as duas viram a mesma tabela `telefone`
 - [ ] Exportar de novo a imagem depois dos ajustes
 
 ### 4. Normalização documentada
@@ -112,7 +114,7 @@ Arquivos a enviar (em `entregas/E2/`):
 
 - [ ] `E2_Grupo02_Final.pdf` — relatório final
 - [ ] `E2_Grupo02_BD.sql` — DDL + DML + consultas num único arquivo
-- [ ] Dump do banco exportado pelo MySQL Workbench
+- [ ] `E2_Grupo02_dump.sql` — dump do banco exportado com `pg_dump` (no guia: MySQL Workbench)
 
 ### 1. Documentação completa revisada
 
@@ -122,9 +124,11 @@ Arquivos a enviar (em `entregas/E2/`):
 
 Pasta: [`modelagem/03-fisico/`](modelagem/03-fisico/). O guia pede o DDL "entregue e executado" na E2.
 
-- [ ] `CREATE TABLE` para MySQL a partir do modelo lógico revisado
+- [ ] `CREATE DATABASE sabor_magia` (o mesmo nome do `persistence.xml` da aplicação)
+- [ ] `CREATE TABLE` para PostgreSQL a partir do modelo lógico revisado (chaves com `GENERATED ALWAYS AS IDENTITY` ou `SERIAL`, valores em `NUMERIC(10,2)`/`DECIMAL(10,2)`)
+- [ ] Nomes de tabelas e colunas em minúsculas e sem acento, para não precisar de aspas no PostgreSQL
 - [ ] FKs declaradas com `FOREIGN KEY ... REFERENCES`
-- [ ] Rodar o script sem erros no MySQL
+- [ ] Rodar o script sem erros no PostgreSQL (`psql -d sabor_magia -f E2_Grupo02_BD.sql`)
 
 ### 2. Script DML — dados de teste
 
@@ -142,12 +146,14 @@ No mínimo **5 `SELECT`**, cobrindo:
 - [ ] `ORDER BY`
 - [ ] Subconsulta ou função de agregação (ex.: valor total do pedido calculado com `SUM`, já que deixa de ser coluna)
 
-### 4. Banco funcionando no MySQL
+### 4. Banco funcionando (PostgreSQL)
 
-- [ ] Decidir com o grupo o SGBD da aplicação Java (hoje em PostgreSQL) para não manter dois bancos diferentes
-- [ ] Export completo (`.sql` dump) com DDL + dados
-- [ ] Evidência das consultas rodando (print ou resultado exportado)
-- [ ] Testar o dump do zero numa instalação limpa do MySQL
+No guia: "Banco funcionando no MySQL". Usamos PostgreSQL.
+
+- [ ] Confirmar com o Prof. Marlon que a entrega em PostgreSQL é aceita, já que o guia cita MySQL
+- [ ] Export completo com DDL + dados: `pg_dump -U postgres -d sabor_magia -f E2_Grupo02_dump.sql`
+- [ ] Evidência das consultas rodando (print do pgAdmin/DBeaver ou resultado exportado)
+- [ ] Testar o dump do zero num banco vazio: `createdb sabor_magia_teste` e depois `psql -d sabor_magia_teste -f E2_Grupo02_dump.sql`
 
 ### 5. Normalização documentada
 
@@ -165,13 +171,15 @@ Documento único com:
 
 ## Checklist do guia antes de entregar
 
+Onde o guia diz MySQL, vale PostgreSQL.
+
 - [ ] O modelo lógico derivou corretamente todos os relacionamentos N:N em tabela associativa?
 - [ ] Todos os atributos derivados foram removidos do modelo lógico?
-- [ ] O DDL roda sem erros no MySQL?
+- [ ] O DDL roda sem erros no PostgreSQL?
 - [ ] As FKs estão declaradas com `FOREIGN KEY`?
 - [ ] Os tipos de dados são adequados (`DECIMAL` para valores, `DATE` para datas, `CHAR` para CPF)?
 - [ ] Os `INSERT INTO` têm dados realistas (não `'teste1'`, `'aaa'`, `'000'`)?
 - [ ] As 5 consultas incluem pelo menos um `JOIN`?
-- [ ] O dump exportado roda do zero em uma instalação limpa do MySQL?
+- [ ] O dump exportado roda do zero em uma instalação limpa do PostgreSQL?
 - [ ] A normalização documenta a forma normal de cada tabela?
 - [ ] O relatório explica as decisões de modelagem (não só repete o diagrama)?
