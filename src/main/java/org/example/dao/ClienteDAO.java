@@ -1,5 +1,5 @@
-package org.example.client.model.dao;
-import org.example.client.model.Cliente;
+package org.example.dao;
+import org.example.model.Cliente;
 import java.util.List;
 
 public interface ClienteDAO {
@@ -8,5 +8,5 @@ public interface ClienteDAO {
     void deletar(int idCliente);
     Cliente buscarPorId(int idCliente);
     Cliente buscarPorDocumento(String cpfCnpj);
-    List<Cliente> listartodos();
+    List<Cliente> listarTodos();
 }

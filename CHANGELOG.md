@@ -56,3 +56,11 @@
 >- `StatusPedido.isFinal()`: CONCLUIDO e CANCELADO são estados finais;
 >- `StatusPedidoTest` em `src/test/java/org/example/enums` com 8 testes, um para cada linha do fluxo de status e para os estados finais. `mvn test` passando.
 ---
+## 03/11/26: Murilo
+
+>- Reorganização dos pacotes do projeto que estavam desorganizados;
+>- Finalização dos métodos do ClienteHibernateDAO;
+>- Criação do arquivo Endereco.java no pacote model;
+>- Ajuste no mapeamento do Cliente.java, adicionando a coluna "endereço";
+>- Criação do ClienteService, que centraliza as regras de negócio do módulo de clientes.
+---
