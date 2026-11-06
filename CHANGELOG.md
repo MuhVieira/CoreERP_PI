@@ -13,3 +13,7 @@ Arquivo ClienteEmMemoriaDAO excluído. Este arquivo fazia os métodos de Cliente
 Alterações no arquivo pom.xml para conectar com o banco de dados PostgreSQL.
 
 Criação do arquivo ClienteHibernateDAO. Nele estão os métodos criados no ClienteDAO (Salvar, Atualizar, Deletar, etc...).
+
+06/11/26: Lucas Neves
+
+Projeto versionado para o Java 25: no pom.xml, maven.compiler.source/target 26 trocados por maven.compiler.release 25, e no IntelliJ (.idea/misc.xml) SDK ms-25 com nível de linguagem JDK_25.
