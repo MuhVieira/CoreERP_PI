@@ -17,3 +17,7 @@ Criação do arquivo ClienteHibernateDAO. Nele estão os métodos criados no Cli
 06/11/26: Lucas Neves
 
 Projeto versionado para o Java 25: no pom.xml, maven.compiler.source/target 26 trocados por maven.compiler.release 25, e no IntelliJ (.idea/misc.xml) SDK ms-25 com nível de linguagem JDK_25.
+
+README.md: pré-requisitos com JDK 25 e Maven, e tutorial de como clonar o repositório e entrar na branch develop_THP.
+
+Criação do CHECKLIST.md com o plano da Dupla 3 (Guilherme e Thiago): introdução com os módulos (base técnica, M01, M12, M08 e M02) e a comunicação com as outras duplas, checklist de desenvolvimento por fase, conclusão com o que é esperado e um anexo sobre o JUnit 6.1.3 e o Surefire 3.6.1 (motivo, versões e como colocar no projeto).

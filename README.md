@@ -13,13 +13,67 @@ A branch `main` é exclusiva para o projeto finalizado.
 
 Antes de começar, certifique-se de ter instalado em sua máquina:
 - Git
+- **JDK 25** (a versão do Java combinada pelo grupo em 02/11/2026)
+- **Maven 3.9** ou mais novo (o IntelliJ já traz um embutido)
 - Uma IDE ou editor de código (ex: IntelliJ IDEA, VS Code)
 - Conta no GitHub com acesso ao repositório do grupo
 
-Para verificar se o Git está instalado, abra o terminal e execute:
+Para verificar se estão instalados, abra o terminal e execute:
 ```bash
 git --version
+java -version
+mvn -v
 ```
+
+O `java -version` precisa mostrar **25**. Se aparecer outra versão, instale o JDK 25 antes de continuar.
+
+---
+
+## 🚀 Tutorial rápido — Clonar o repositório e entrar na branch `develop_THP`
+
+Este é o caminho mais curto para quem vai trabalhar na branch `develop_THP` (Dupla 3: Guilherme e Thiago). Os passos 1 a 6, mais abaixo, explicam cada comando com mais detalhes.
+
+**1. Clone o repositório** (só na primeira vez):
+```bash
+git clone https://github.com/MuhVieira/CoreERP_PI.git
+cd CoreERP_PI
+```
+
+**2. Veja as branches que existem no GitHub:**
+```bash
+git fetch origin
+git branch -a
+```
+Na lista deve aparecer `remotes/origin/develop_THP`.
+
+**3. Entre na branch `develop_THP`:**
+```bash
+git switch develop_THP
+```
+Como a branch já existe no GitHub, o Git cria a sua cópia local e já a liga com a `origin/develop_THP`. Se o seu Git for antigo e não tiver `switch`, use:
+```bash
+git checkout -b develop_THP origin/develop_THP
+```
+
+**4. Confira se deu certo:**
+```bash
+git branch
+git status
+```
+O `git branch` deve mostrar `* develop_THP`, e o `git status` deve mostrar `Your branch is up to date with 'origin/develop_THP'`.
+
+**5. Abra no IntelliJ:**
+1. `File > Open` e escolha a pasta `CoreERP_PI` (a pasta que tem o `pom.xml`). Se o IntelliJ perguntar, abra como projeto **Maven**.
+2. `File > Project Structure > Project`: em **SDK**, escolha o seu **JDK 25**, e em **Language level**, escolha **25**.
+3. Se o IntelliJ mostrar "SDK not found", é só escolher o JDK 25 da sua máquina. O nome do SDK muda de um computador para outro, então **não precisa commitar** a mudança que isso causa no `.idea/misc.xml`.
+
+**6. Antes de cada sessão de trabalho, atualize a branch:**
+```bash
+git switch develop_THP
+git pull
+```
+
+> **Atenção:** o desenvolvimento da Dupla 3 é feito na `develop_THP`. Não crie outra branch pessoal nem faça commit na `main`. O que a dupla precisa fazer está no [`CHECKLIST.md`](CHECKLIST.md).
 
 ---
 
@@ -181,6 +235,7 @@ git push origin main
 | **Ver branch atual** | `git branch` |
 | **Criar e mudar de branch** | `git checkout -b nome-branch` |
 | **Mudar para uma branch existente** | `git checkout nome-branch` |
+| **Entrar numa branch que já está no GitHub** | `git switch develop_THP` |
 | **Atualizar com a main** | `git pull origin main` |
 | **Adicionar arquivos ao stage** | `git add .` |
 | **Fazer commit** | `git commit -m "mensagem"` |
