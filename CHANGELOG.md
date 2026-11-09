@@ -71,3 +71,9 @@
 >
 >A versão provisória permite desenvolver produtos, ficha técnica e cálculo de custo sem esperar versão final. Quando o definitivo chegar, o pacote `provisorio` é apagado e os imports são trocados.
 ---
+## 09/11/26: Jefferson
+
+>- Criação do pacote `produto.model` com a classe `Produto` (id, nome e preço unitário de venda), seguindo a tabela `Produto` do modelo lógico;
+>- As anotações do Hibernate ficam para a etapa de mapeamento com o banco, depois que a ficha técnica e o `Insumo` definitivo estiverem prontos;
+>- Os campos `quantidade` e `data_validade` da tabela `Produto` não foram incluídos: como os produtos são feitos sob encomenda, estoque e validade pertencem ao insumo. A confirmar .
+---
