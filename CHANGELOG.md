@@ -77,3 +77,10 @@
 >- As anotações do Hibernate ficam para a etapa de mapeamento com o banco, depois que a ficha técnica e o `Insumo` definitivo estiverem prontos;
 >- Os campos `quantidade` e `data_validade` da tabela `Produto` não foram incluídos: como os produtos são feitos sob encomenda, estoque e validade pertencem ao insumo. A confirmar .
 ---
+## 09/11/26: Jefferson
+
+>- Criação da classe `ItemReceita` (ficha técnica), seguindo a tabela `Receita_Contem` do modelo lógico: o insumo e a quantidade usada em uma unidade do produto, na unidade de medida do insumo;
+>- `Produto`: lista de itens da ficha técnica, com `adicionarItemReceita`, `removerItemReceita` e `getItensReceita` (somente leitura, para que a ficha técnica só mude pelos métodos do produto);
+>- Cálculo do custo (UC16): `ItemReceita.calcularCusto()` (quantidade × custo unitário do insumo) e `Produto.calcularCusto()` (soma dos itens). O `subtotal` da tabela `Receita_Contem` é calculado, e não guardado, por ser um atributo derivado;
+>- `ProdutoTest` em `src/test/java/org/example/produto/model` com 5 testes: produto sem ficha técnica, custo de um item, soma dos itens, remoção de item e lista somente leitura. `mvn test` passando.
+---
