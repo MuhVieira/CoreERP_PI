@@ -64,3 +64,10 @@
 >- Ajuste no mapeamento do Cliente.java, adicionando a coluna "endereço";
 >- Criação do ClienteService, que centraliza as regras de negócio do módulo de clientes.
 ---
+## 08/11/26: Jefferson
+
+>- Criação do pacote `provisorio` com a classe `Insumo`: versão provisória do insumo, só com os campos usados pela parte de produtos e fichas técnicas (id, nome, unidade de medida, quantidade em estoque e custo unitário), seguindo a tabela `Insumo` do modelo lógico;
+>- Quantidade e custo em `BigDecimal`, para evitar os erros de arredondamento do `double`;
+>
+>A versão provisória permite desenvolver produtos, ficha técnica e cálculo de custo sem esperar versão final. Quando o definitivo chegar, o pacote `provisorio` é apagado e os imports são trocados.
+---
