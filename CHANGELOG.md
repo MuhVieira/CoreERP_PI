@@ -90,3 +90,11 @@
 >- Criação do `ProdutoEmMemoriaDAO`, que guarda os produtos na memória, com id gerado em sequência como no banco. Permite desenvolver e testar as regras de produto sem depender do banco; a implementação com Hibernate entra quando o banco estiver configurado;
 >- `ProdutoEmMemoriaDAOTest` com 6 testes (geração de id, buscas, atualização, atualização de produto inexistente e exclusão). `mvn test` passando.
 ---
+## 10/11/26: Jefferson
+
+>- Criação do `ProdutoService` em `produto.service`, com as regras do cadastro de produtos e fichas técnicas (UC15, UC16 e UC17): nome obrigatório e sem repetir, preço maior que zero, e itens da ficha técnica com insumo informado, quantidade maior que zero e sem insumo repetido;
+>- O produto pode ser cadastrado sem ficha técnica: o cadastro do produto e do preço é do Administrativo (UC17) e a ficha técnica é do Operacional (UC15), em momentos diferentes;
+>- Erros seguem o padrão do `ClienteService`: `IllegalArgumentException` para dado inválido e `IllegalStateException` para conflito (nome repetido), com mensagens para o usuário;
+>- `calcularCusto(idProduto)` para outros módulos consultarem o custo pelo id (ex.: lucro do pedido, RN05);
+>- `ProdutoServiceTest` com 10 testes, um para cada regra. `mvn test` passando.
+---
