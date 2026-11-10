@@ -84,3 +84,9 @@
 >- Cálculo do custo (UC16): `ItemReceita.calcularCusto()` (quantidade × custo unitário do insumo) e `Produto.calcularCusto()` (soma dos itens). O `subtotal` da tabela `Receita_Contem` é calculado, e não guardado, por ser um atributo derivado;
 >- `ProdutoTest` em `src/test/java/org/example/produto/model` com 5 testes: produto sem ficha técnica, custo de um item, soma dos itens, remoção de item e lista somente leitura. `mvn test` passando.
 ---
+## 10/11/26: Jefferson
+
+>- Criação da interface `ProdutoDAO` em `produto.dao`, seguindo o padrão do `ClienteDAO` (salvar, atualizar, deletar, buscar por id, buscar por nome e listar);
+>- Criação do `ProdutoEmMemoriaDAO`, que guarda os produtos na memória, com id gerado em sequência como no banco. Permite desenvolver e testar as regras de produto sem depender do banco; a implementação com Hibernate entra quando o banco estiver configurado;
+>- `ProdutoEmMemoriaDAOTest` com 6 testes (geração de id, buscas, atualização, atualização de produto inexistente e exclusão). `mvn test` passando.
+---
