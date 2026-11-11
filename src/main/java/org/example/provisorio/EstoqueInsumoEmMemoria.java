@@ -60,4 +60,15 @@ public class EstoqueInsumoEmMemoria implements EstoqueInsumoService {
         }
         return doPedido;
     }
+
+    @Override
+    public void reclassificarComoPerda(int idPedido) {
+        for (int i = 0; i < movimentacoes.size(); i++) {
+            MovimentacaoEstoque m = movimentacoes.get(i);
+            if (m.idPedido() == idPedido && m.motivo() == MotivoMovimentacao.PRODUCAO) {
+                movimentacoes.set(i, new MovimentacaoEstoque(m.idInsumo(), m.quantidade(),
+                        MotivoMovimentacao.PERDA, m.idPedido(), m.dataHora()));
+            }
+        }
+    }
 }

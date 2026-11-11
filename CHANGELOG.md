@@ -105,3 +105,13 @@
 >- Implementação provisória `EstoqueInsumoEmMemoria`, o `record` `MovimentacaoEstoque` (insumo, quantidade, motivo, pedido e data/hora) e o `enum` `MotivoMovimentacao` (`PRODUCAO` e `PERDA`);
 >- `EstoqueInsumoEmMemoriaTest` com 7 testes, que também servem de referência para o comportamento esperado da versão definitiva. `mvn test` passando.
 ---
+
+## 11/11/26: Jefferson
+
+>- Criação do pacote `producao` com o `BaixaEstoqueService`: cálculo do consumo de insumos de um pedido pela ficha técnica (quantidade da ficha × quantidade do produto, somando insumos repetidos), alerta de estoque insuficiente (UC19, RN10), baixa do estoque ao entrar em produção (UC18, RN03) e registro de perda no cancelamento depois da produção (RN08);
+>- A baixa não bloqueia por falta de estoque: a tela chama `verificarFaltas`, mostra o alerta e só depois da confirmação chama `baixarEstoque`. A baixa confere todos os insumos antes de descontar qualquer um e recusa um pedido que já teve baixa;
+>- No cancelamento, o estoque não volta: as saídas do pedido passam de `PRODUCAO` para `PERDA` (nova operação `reclassificarComoPerda` no contrato provisório) e o método devolve o valor perdido;
+>- Entrada no formato `ItemProducao` (produto + quantidade), para não depender da classe `Pedido`: a parte de pedidos converte os itens dela nesse formato;
+>- Pendente: personalização dos itens (RN07, remover ou adicionar ingrediente), que depende de como a parte de pedidos vai guardar as personalizações;
+>- `BaixaEstoqueServiceTest` com 10 testes e mais 1 teste no `EstoqueInsumoEmMemoriaTest`. `mvn test` passando (47 testes).
+---

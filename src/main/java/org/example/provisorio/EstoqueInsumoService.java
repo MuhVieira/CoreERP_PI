@@ -40,4 +40,13 @@ public interface EstoqueInsumoService {
      * @return as movimentações do pedido, na ordem em que foram registradas
      */
     List<MovimentacaoEstoque> listarSaidasDoPedido(int idPedido);
+
+    /**
+     * Marca como perda todas as saídas de produção de um pedido, sem mexer no
+     * estoque (os insumos já saíram na produção). Usado quando um pedido é
+     * cancelado depois de entrar em produção (RN08).
+     *
+     * @param idPedido o identificador do pedido cancelado
+     */
+    void reclassificarComoPerda(int idPedido);
 }

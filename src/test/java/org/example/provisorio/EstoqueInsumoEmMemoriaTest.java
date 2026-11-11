@@ -80,4 +80,16 @@ class EstoqueInsumoEmMemoriaTest {
         assertThrows(IllegalArgumentException.class,
                 () -> estoque.registrarSaida(1, new BigDecimal("-5"), MotivoMovimentacao.PRODUCAO, 10));
     }
+
+    @Test
+    void reclassificarComoPerdaTrocaOMotivoSemMexerNoEstoque() {
+        estoque.registrarSaida(1, new BigDecimal("300"), MotivoMovimentacao.PRODUCAO, 10);
+        estoque.registrarSaida(1, new BigDecimal("100"), MotivoMovimentacao.PRODUCAO, 11);
+
+        estoque.reclassificarComoPerda(10);
+
+        assertEquals(MotivoMovimentacao.PERDA, estoque.listarSaidasDoPedido(10).get(0).motivo());
+        assertEquals(MotivoMovimentacao.PRODUCAO, estoque.listarSaidasDoPedido(11).get(0).motivo());
+        assertValor("600", estoque.buscarInsumo(1).getQuantidadeEstoque());
+    }
 }
