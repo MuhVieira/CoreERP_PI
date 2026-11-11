@@ -98,3 +98,10 @@
 >- `calcularCusto(idProduto)` para outros módulos consultarem o custo pelo id (ex.: lucro do pedido, RN05);
 >- `ProdutoServiceTest` com 10 testes, um para cada regra. `mvn test` passando.
 ---
+## 10/11/26: Jefferson
+
+>- Contrato provisório `EstoqueInsumoService` no pacote `provisorio`, com o que a baixa de estoque precisa da parte de insumos: buscar o insumo, registrar uma saída de estoque e listar as saídas de um pedido;
+>- O contrato permite estoque negativo: pela RN10, a falta de insumo gera alerta e pede confirmação, mas não bloqueia a produção;
+>- Implementação provisória `EstoqueInsumoEmMemoria`, o `record` `MovimentacaoEstoque` (insumo, quantidade, motivo, pedido e data/hora) e o `enum` `MotivoMovimentacao` (`PRODUCAO` e `PERDA`);
+>- `EstoqueInsumoEmMemoriaTest` com 7 testes, que também servem de referência para o comportamento esperado da versão definitiva. `mvn test` passando.
+---
