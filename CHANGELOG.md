@@ -37,3 +37,8 @@ client: design system do protótipo traduzido para Java (pacote visual): Tema co
 client: janela principal com menu lateral filtrado pelo papel do usuário (RN01), cabeçalho de página e tela "em construção" para os módulos ainda sem tela. Cada tela nova é registrada em RegistroDeTelas.
 
 client: tela de login chamando o UsuarioService dentro de SwingWorker. Por enquanto usa o UsuarioServiceProvisorio (usuários de teste no código), que sai quando o login de verdade estiver no Host.
+
+
+12/11/26: Guilherme
+
+Tela do Dashboard (M02 · RF16): mostra faturamento, lucro bruto, gastos gerais e lucro líquido do período escolhido (hoje, esta semana ou este mês), com a fórmula do RN05 proposta no CHECKLIST (lucro bruto = faturamento − insumos; lucro líquido = lucro bruto − taxas − gastos gerais). Tem também os cards do início do dia: pedidos por status com o alerta de pedido bloqueado, o que entra no caixa hoje, o lucro bruto dia a dia do mês e as contas a pagar da semana. Usa dados de exemplo até o DashboardService existir no Host.
