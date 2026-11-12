@@ -21,3 +21,19 @@ Projeto versionado para o Java 25: no pom.xml, maven.compiler.source/target 26 t
 README.md: pré-requisitos com JDK 25 e Maven, e tutorial de como clonar o repositório e entrar na branch develop_THP.
 
 Criação do CHECKLIST.md com o plano da Dupla 3 (Guilherme e Thiago): introdução com os módulos (base técnica, M01, M12, M08 e M02) e a comunicação com as outras duplas, checklist de desenvolvimento por fase, conclusão com o que é esperado e um anexo sobre o JUnit 6.1.3 e o Surefire 3.6.1 (motivo, versões e como colocar no projeto).
+
+11/11/26: Guilherme
+
+Base técnica (fase 1 do CHECKLIST da Dupla 3): estrutura do projeto e janela principal.
+
+Projeto Maven dividido em 3 módulos. O pom.xml da raiz virou o "pom pai": lista os módulos shared, server e client e guarda num lugar só o Java 25 e as versões das bibliotecas, iguais às da develop (Hibernate 6.6.40, PostgreSQL, H2, JUnit 5, Mockito). O Hibernate e o driver do PostgreSQL ficam só no server; o client depende só do shared.
+
+shared: RegraDeNegocioException e o contrato do login: enum Papel (Operacional, Administrativo, Super Admin), UsuarioDTO sem a senha e a interface remota UsuarioService.
+
+server: AppServidor, ponto de entrada do Host (RMI e Hibernate entram na próxima etapa).
+
+client: design system do protótipo traduzido para Java (pacote visual): Tema com cores, fontes Geist, espaçamentos e raios; ícones Lucide; componentes como botão, card, selo de status, tabela, alertas e filtros. FlatLaf 3.6 como tema do Swing.
+
+client: janela principal com menu lateral filtrado pelo papel do usuário (RN01), cabeçalho de página e tela "em construção" para os módulos ainda sem tela. Cada tela nova é registrada em RegistroDeTelas.
+
+client: tela de login chamando o UsuarioService dentro de SwingWorker. Por enquanto usa o UsuarioServiceProvisorio (usuários de teste no código), que sai quando o login de verdade estiver no Host.
