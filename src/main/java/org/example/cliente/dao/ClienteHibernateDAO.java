@@ -1,7 +1,7 @@
-package org.example.dao;
+package org.example.cliente.dao;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
-import org.example.model.Cliente;
+import org.example.cliente.model.Cliente;
 import java.util.List;
 
 public class ClienteHibernateDAO implements ClienteDAO {

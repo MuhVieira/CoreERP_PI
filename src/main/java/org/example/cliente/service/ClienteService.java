@@ -1,6 +1,6 @@
-package org.example.service;
-import org.example.dao.ClienteDAO;
-import org.example.model.Cliente;
+package org.example.cliente.service;
+import org.example.cliente.dao.ClienteDAO;
+import org.example.cliente.model.Cliente;
 import java.util.List;
 
 public class ClienteService {

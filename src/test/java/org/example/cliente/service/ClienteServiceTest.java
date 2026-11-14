@@ -1,12 +1,11 @@
-package org.example;
+package org.example.cliente.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.example.service.ClienteService;
-import org.example.dao.ClienteDAO;
-import org.example.model.Cliente;
+import org.example.cliente.dao.ClienteDAO;
+import org.example.cliente.model.Cliente;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 

@@ -1,5 +1,5 @@
-package org.example.dao;
-import org.example.model.Cliente;
+package org.example.cliente.dao;
+import org.example.cliente.model.Cliente;
 import java.util.List;
 
 public interface ClienteDAO {
