@@ -1,5 +1,6 @@
 package org.example.pedido.model;
 import jakarta.persistence.*;
+import org.example.comum.RegraDeNegocioException;
 import org.example.pedido.enums.FormaEntrega;
 import org.example.pedido.enums.StatusPedido;
 import org.example.pedido.enums.TipoPedido;
@@ -109,9 +110,19 @@ public class Pedido {
     }
 
     public void avancarPara(StatusPedido destino) {
-        if (statusPedido.podeIrPara(destino)) {
-            statusPedido = destino;
+        if (!statusPedido.podeIrPara(destino)) {
+            throw new RegraDeNegocioException(
+                    "Não é possível mudar o pedido de " + statusPedido + " para " + destino + ".");
         }
+        statusPedido = destino;
+    }
+
+    public void cancelar() {
+        if (statusPedido.isFinal()) {
+            throw new RegraDeNegocioException(
+                    "Não é possível cancelar um pedido " + statusPedido + ".");
+        }
+        statusPedido = StatusPedido.CANCELADO;
     }
 
 //  public List<ItemPedido> getItems() {
