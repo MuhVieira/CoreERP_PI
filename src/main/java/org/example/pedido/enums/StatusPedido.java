@@ -1,4 +1,4 @@
-package org.example.enums;
+package org.example.pedido.enums;
 
 public enum StatusPedido {
     AGUARDANDO_PAGAMENTO,

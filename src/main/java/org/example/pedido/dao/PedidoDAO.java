@@ -1,4 +1,4 @@
-package org.example.pedido.model.dao;
+package org.example.pedido.dao;
 import org.example.pedido.model.Pedido;
 import java.util.List;
 

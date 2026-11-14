@@ -1,4 +1,4 @@
-package org.example.enums;
+package org.example.pedido.enums;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

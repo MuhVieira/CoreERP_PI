@@ -1,11 +1,11 @@
 package org.example.pedido.model;
 import jakarta.persistence.*;
-import org.example.enums.TipoPedido;
-import org.example.enums.StatusPedido;
-import org.example.enums.FormaEntrega;
+import org.example.pedido.enums.FormaEntrega;
+import org.example.pedido.enums.StatusPedido;
+import org.example.pedido.enums.TipoPedido;
 
 import java.time.LocalDateTime;
-//  import java.util.ArrayList;  -- Usado quando ItemPedido estiver pronto
+//  import java.util.ArrayList;-- Usado quando ItemPedido estiver pronto
 
 
 //
