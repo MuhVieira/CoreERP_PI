@@ -108,6 +108,12 @@ public class Pedido {
         return statusPedido;
     }
 
+    public void avancarPara(StatusPedido destino) {
+        if (statusPedido.podeIrPara(destino)) {
+            statusPedido = destino;
+        }
+    }
+
 //  public List<ItemPedido> getItems() {
 //      return items;
 //  }
