@@ -1,4 +1,4 @@
-package org.example.model;
+package org.example.insumo.enums;
 
 /**
  * Motivo de uma saída de insumo pedida pela parte de produtos (contrato do

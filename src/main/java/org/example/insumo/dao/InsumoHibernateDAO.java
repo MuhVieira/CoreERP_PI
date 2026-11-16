@@ -1,8 +1,8 @@
-package org.example.dao;
+package org.example.insumo.dao;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import org.example.model.Insumo;
+import org.example.insumo.model.Insumo;
 
 import java.util.List;
 

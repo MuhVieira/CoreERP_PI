@@ -1,6 +1,6 @@
-package org.example.dao;
+package org.example.insumo.dao;
 
-import org.example.model.Insumo;
+import org.example.insumo.model.Insumo;
 
 import java.util.List;
 

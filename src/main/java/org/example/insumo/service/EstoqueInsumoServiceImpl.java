@@ -1,15 +1,15 @@
-package org.example.service;
+package org.example.insumo.service;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
-import org.example.dao.InsumoDAO;
-import org.example.dao.InsumoHibernateDAO;
-import org.example.dao.MovimentacaoEstoqueDAO;
-import org.example.dao.MovimentacaoEstoqueHibernateDAO;
-import org.example.model.Insumo;
-import org.example.model.MotivoMovimentacao;
-import org.example.model.MovimentacaoEstoque;
-import org.example.model.TipoMovimentacao;
+import org.example.insumo.dao.InsumoDAO;
+import org.example.insumo.dao.InsumoHibernateDAO;
+import org.example.insumo.dao.MovimentacaoEstoqueDAO;
+import org.example.insumo.dao.MovimentacaoEstoqueHibernateDAO;
+import org.example.insumo.model.Insumo;
+import org.example.insumo.enums.MotivoMovimentacao;
+import org.example.insumo.model.MovimentacaoEstoque;
+import org.example.insumo.enums.TipoMovimentacao;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

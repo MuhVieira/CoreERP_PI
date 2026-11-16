@@ -1,4 +1,4 @@
-package org.example.model;
+package org.example.insumo.enums;
 
 /**
  * Tipo de uma movimentação de estoque. É o valor gravado na coluna {@code tipo}

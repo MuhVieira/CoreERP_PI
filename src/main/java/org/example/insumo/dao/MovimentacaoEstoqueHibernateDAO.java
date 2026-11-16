@@ -1,8 +1,8 @@
-package org.example.dao;
+package org.example.insumo.dao;
 
 import jakarta.persistence.EntityManager;
-import org.example.model.MovimentacaoEstoque;
-import org.example.model.TipoMovimentacao;
+import org.example.insumo.model.MovimentacaoEstoque;
+import org.example.insumo.enums.TipoMovimentacao;
 
 import java.util.List;
 

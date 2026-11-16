@@ -1,5 +1,7 @@
-package org.example.model;
+package org.example.insumo.model;
 
+import org.example.insumo.enums.MotivoMovimentacao;
+import org.example.insumo.enums.TipoMovimentacao;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;

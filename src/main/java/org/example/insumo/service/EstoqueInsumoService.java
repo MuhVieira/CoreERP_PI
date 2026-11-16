@@ -1,9 +1,9 @@
-package org.example.service;
+package org.example.insumo.service;
 
-import org.example.model.Insumo;
-import org.example.model.MotivoMovimentacao;
-import org.example.model.MovimentacaoEstoque;
-import org.example.model.TipoMovimentacao;
+import org.example.insumo.model.Insumo;
+import org.example.insumo.enums.MotivoMovimentacao;
+import org.example.insumo.model.MovimentacaoEstoque;
+import org.example.insumo.enums.TipoMovimentacao;
 
 import java.math.BigDecimal;
 import java.util.List;

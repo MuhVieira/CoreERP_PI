@@ -1,6 +1,6 @@
-package org.example.dao;
+package org.example.insumo.dao;
 
-import org.example.model.MovimentacaoEstoque;
+import org.example.insumo.model.MovimentacaoEstoque;
 
 import java.util.List;
 
