@@ -4,6 +4,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
@@ -72,12 +73,25 @@ public class CabecalhoPagina extends JPanel {
      * @param acao      botão da ação principal, ou {@code null} se a página não tiver
      */
     public void mostrar(String grupo, String pagina, String descricao, JButton acao) {
-        caminho.setText(grupo + "  ›  " + pagina);
-        titulo.setText(pagina);
+        mostrar(grupo + "  ›  " + pagina, pagina, descricao, acao);
+    }
+
+    /**
+     * Mostra os textos da página atual, com caminho e título livres
+     * (ex.: caminho "Operação › Pedidos › Novo pedido" e título "Novo pedido").
+     *
+     * @param caminhoCompleto o breadcrumb já montado
+     * @param textoTitulo     o título grande
+     * @param descricao       frase curta abaixo do título
+     * @param direita         o que vai à direita (um botão, os passos...), ou {@code null}
+     */
+    public void mostrar(String caminhoCompleto, String textoTitulo, String descricao, JComponent direita) {
+        caminho.setText(caminhoCompleto);
+        titulo.setText(textoTitulo);
         subtitulo.setText(descricao);
         areaAcao.removeAll();
-        if (acao != null) {
-            areaAcao.add(acao);
+        if (direita != null) {
+            areaAcao.add(direita);
         }
         revalidate();
         repaint();

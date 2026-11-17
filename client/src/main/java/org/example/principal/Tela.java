@@ -1,5 +1,7 @@
 package org.example.principal;
 
+import javax.swing.JComponent;
+
 /**
  * O que toda tela de módulo pode oferecer à janela principal.
  *
@@ -29,6 +31,55 @@ public interface Tela {
      */
     default String subtitulo() {
         return null;
+    }
+
+    /**
+     * Título grande do cabeçalho. Por padrão, o nome do módulo; uma tela com partes
+     * internas troca (ex.: "Novo pedido" dentro de Pedidos).
+     *
+     * @return o título, ou {@code null} para usar o nome do módulo
+     */
+    default String titulo() {
+        return null;
+    }
+
+    /**
+     * Parte a mais no caminho do cabeçalho (ex.: "Novo pedido" vira
+     * "Operação › Pedidos › Novo pedido").
+     *
+     * @return o trecho a mais, ou {@code null} para nenhum
+     */
+    default String caminho() {
+        return null;
+    }
+
+    /**
+     * O que vai à direita do cabeçalho no lugar do botão de ação (ex.: os passos do
+     * novo pedido). Por padrão, o botão de ação do módulo.
+     *
+     * @return o componente, ou {@code null} para usar o botão de ação
+     */
+    default JComponent direitaDoCabecalho() {
+        return null;
+    }
+
+    /**
+     * Se o botão de ação do cabeçalho aparece agora (ex.: "Novo pedido" some
+     * quando o usuário já está fazendo um novo pedido).
+     *
+     * @return {@code true} para mostrar o botão
+     */
+    default boolean mostrarAcaoPrincipal() {
+        return true;
+    }
+
+    /**
+     * A janela principal entrega aqui uma ação que redesenha o cabeçalho. A tela guarda
+     * e chama quando muda de parte (lista, novo, detalhe).
+     *
+     * @param atualizar a ação que redesenha o cabeçalho
+     */
+    default void conectarCabecalho(Runnable atualizar) {
     }
 
     /** Chamado sempre que a tela é aberta pelo menu (bom lugar para recarregar os dados). */

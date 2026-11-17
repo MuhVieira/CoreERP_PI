@@ -29,6 +29,7 @@ public class AreaLogada extends JPanel {
     private final CardLayout pilha = new CardLayout();
     private final JPanel conteudo = new JPanel(pilha);
     private final Map<Modulo, JComponent> telasCriadas = new EnumMap<>(Modulo.class);
+    private Modulo moduloAberto;
 
     /**
      * Monta a área para o usuário logado e abre o primeiro módulo que ele pode ver.
@@ -68,26 +69,45 @@ public class AreaLogada extends JPanel {
         JComponent tela = telasCriadas.computeIfAbsent(modulo, m -> {
             JComponent nova = RegistroDeTelas.criar(m);
             conteudo.add(nova, m.name());
+            if (nova instanceof Tela t) {
+                // a tela avisa quando muda de parte (ex.: lista → novo pedido)
+                t.conectarCabecalho(() -> {
+                    if (moduloAberto == m) {
+                        atualizarCabecalho(m, nova);
+                    }
+                });
+            }
             return nova;
         });
-
-        Botao acao = null;
-        if (modulo.getAcaoPrincipal() != null) {
-            acao = new Botao(modulo.getAcaoPrincipal(), Icone.PLUS, Botao.Estilo.PRIMARIO);
-            if (tela instanceof Tela t) {
-                acao.addActionListener(e -> t.acaoPrincipal());
-            }
-        }
-        String subtitulo = modulo.getDescricao();
-        if (tela instanceof Tela t && t.subtitulo() != null) {
-            subtitulo = t.subtitulo();
-        }
-        cabecalho.mostrar(modulo.getGrupo().getRotulo(), modulo.getRotulo(), subtitulo, acao);
+        moduloAberto = modulo;
         barraLateral.marcarAtivo(modulo);
         pilha.show(conteudo, modulo.name());
 
         if (tela instanceof Tela t) {
             t.aoAbrir();
         }
+        atualizarCabecalho(modulo, tela);
+    }
+
+    /** Monta o cabeçalho com o que a tela aberta pede (título, caminho, botão ou passos). */
+    private void atualizarCabecalho(Modulo modulo, JComponent tela) {
+        Tela t = tela instanceof Tela comoTela ? comoTela : null;
+
+        String caminho = modulo.getGrupo().getRotulo() + "  ›  " + modulo.getRotulo();
+        if (t != null && t.caminho() != null) {
+            caminho += "  ›  " + t.caminho();
+        }
+        String titulo = t != null && t.titulo() != null ? t.titulo() : modulo.getRotulo();
+        String subtitulo = t != null && t.subtitulo() != null ? t.subtitulo() : modulo.getDescricao();
+
+        JComponent direita = t != null ? t.direitaDoCabecalho() : null;
+        if (direita == null && modulo.getAcaoPrincipal() != null && (t == null || t.mostrarAcaoPrincipal())) {
+            Botao acao = new Botao(modulo.getAcaoPrincipal(), Icone.PLUS, Botao.Estilo.PRIMARIO);
+            if (t != null) {
+                acao.addActionListener(e -> t.acaoPrincipal());
+            }
+            direita = acao;
+        }
+        cabecalho.mostrar(caminho, titulo, subtitulo, direita);
     }
 }

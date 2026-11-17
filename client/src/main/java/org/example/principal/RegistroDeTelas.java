@@ -26,6 +26,7 @@ public final class RegistroDeTelas {
         // As telas entram aqui, uma linha por tela.
         TELAS.put(Modulo.DASHBOARD, org.example.dashboard.TelaDashboard::new);
         TELAS.put(Modulo.FINANCEIRO, org.example.financeiro.TelaFinanceiro::new);
+        TELAS.put(Modulo.PEDIDOS, org.example.pedido.TelaPedidos::new);
     }
 
     private RegistroDeTelas() {
