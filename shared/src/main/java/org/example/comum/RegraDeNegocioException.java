@@ -10,7 +10,7 @@ package org.example.comum;
  *
  * <p>Fica no módulo {@code shared} porque os dois lados precisam conhecê-la.</p>
  */
-public class RegraDeNegocioException extends Exception {
+public class RegraDeNegocioException extends RuntimeException {
 
     private static final long serialVersionUID = 1L;
 
