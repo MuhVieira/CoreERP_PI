@@ -59,3 +59,5 @@ Tela da Cozinha (front da Dupla 1, com dados de exemplo): quadro com as colunas 
 Tela de Clientes (front da Dupla 1, com dados de exemplo): lista com busca por nome ou telefone, filtros de recorrentes e de restrição alimentar, ordenação por último pedido, nome ou total gasto, e selos de Recorrente (3 ou mais pedidos em 12 meses, RN09) e da restrição de cada cliente.
 
 Tela de Produtos e Fichas (front da Dupla 2, com dados de exemplo): catálogo com preço, custo pela ficha técnica e margem, filtro por categoria e alerta dos produtos com margem abaixo do mínimo (55%).
+
+Tela de Estoque (front da Dupla 2, com dados de exemplo): saldos de insumos e embalagens com consumo previsto pelos pedidos dos próximos 7 dias, situação (ruptura prevista, acabando ou ok) e alerta de ruptura; aba de movimentações com entradas, saídas pela ficha (RN03), perdas e ajustes.
