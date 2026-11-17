@@ -57,3 +57,5 @@ Tela de Configurações (M12 e M01 · RF14, RF17), com quatro abas. Regras de ne
 Tela da Cozinha (front da Dupla 1, com dados de exemplo): quadro com as colunas A produzir, Em produção e Pronto, ordenado pela hora de entrega, com as comandas atrasadas em vermelho no topo. Restrição alimentar aparece em faixa forte na comanda (RN07). Os botões movem a comanda entre as colunas e permitem voltar uma etapa; a impressão da comanda fica em tela/PDF no MVP.
 
 Tela de Clientes (front da Dupla 1, com dados de exemplo): lista com busca por nome ou telefone, filtros de recorrentes e de restrição alimentar, ordenação por último pedido, nome ou total gasto, e selos de Recorrente (3 ou mais pedidos em 12 meses, RN09) e da restrição de cada cliente.
+
+Tela de Produtos e Fichas (front da Dupla 2, com dados de exemplo): catálogo com preço, custo pela ficha técnica e margem, filtro por categoria e alerta dos produtos com margem abaixo do mínimo (55%).
