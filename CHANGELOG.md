@@ -64,3 +64,54 @@
 >- Ajuste no mapeamento do Cliente.java, adicionando a coluna "endereço";
 >- Criação do ClienteService, que centraliza as regras de negócio do módulo de clientes.
 ---
+## 08/11/26: Jefferson
+
+>- Criação do pacote `provisorio` com a classe `Insumo`: versão provisória do insumo, só com os campos usados pela parte de produtos e fichas técnicas (id, nome, unidade de medida, quantidade em estoque e custo unitário), seguindo a tabela `Insumo` do modelo lógico;
+>- Quantidade e custo em `BigDecimal`, para evitar os erros de arredondamento do `double`;
+>
+>A versão provisória permite desenvolver produtos, ficha técnica e cálculo de custo sem esperar versão final. Quando o definitivo chegar, o pacote `provisorio` é apagado e os imports são trocados.
+---
+## 09/11/26: Jefferson
+
+>- Criação do pacote `produto.model` com a classe `Produto` (id, nome e preço unitário de venda), seguindo a tabela `Produto` do modelo lógico;
+>- As anotações do Hibernate ficam para a etapa de mapeamento com o banco, depois que a ficha técnica e o `Insumo` definitivo estiverem prontos;
+>- Os campos `quantidade` e `data_validade` da tabela `Produto` não foram incluídos: como os produtos são feitos sob encomenda, estoque e validade pertencem ao insumo. A confirmar .
+---
+## 09/11/26: Jefferson
+
+>- Criação da classe `ItemReceita` (ficha técnica), seguindo a tabela `Receita_Contem` do modelo lógico: o insumo e a quantidade usada em uma unidade do produto, na unidade de medida do insumo;
+>- `Produto`: lista de itens da ficha técnica, com `adicionarItemReceita`, `removerItemReceita` e `getItensReceita` (somente leitura, para que a ficha técnica só mude pelos métodos do produto);
+>- Cálculo do custo (UC16): `ItemReceita.calcularCusto()` (quantidade × custo unitário do insumo) e `Produto.calcularCusto()` (soma dos itens). O `subtotal` da tabela `Receita_Contem` é calculado, e não guardado, por ser um atributo derivado;
+>- `ProdutoTest` em `src/test/java/org/example/produto/model` com 5 testes: produto sem ficha técnica, custo de um item, soma dos itens, remoção de item e lista somente leitura. `mvn test` passando.
+---
+## 10/11/26: Jefferson
+
+>- Criação da interface `ProdutoDAO` em `produto.dao`, seguindo o padrão do `ClienteDAO` (salvar, atualizar, deletar, buscar por id, buscar por nome e listar);
+>- Criação do `ProdutoEmMemoriaDAO`, que guarda os produtos na memória, com id gerado em sequência como no banco. Permite desenvolver e testar as regras de produto sem depender do banco; a implementação com Hibernate entra quando o banco estiver configurado;
+>- `ProdutoEmMemoriaDAOTest` com 6 testes (geração de id, buscas, atualização, atualização de produto inexistente e exclusão). `mvn test` passando.
+---
+## 10/11/26: Jefferson
+
+>- Criação do `ProdutoService` em `produto.service`, com as regras do cadastro de produtos e fichas técnicas (UC15, UC16 e UC17): nome obrigatório e sem repetir, preço maior que zero, e itens da ficha técnica com insumo informado, quantidade maior que zero e sem insumo repetido;
+>- O produto pode ser cadastrado sem ficha técnica: o cadastro do produto e do preço é do Administrativo (UC17) e a ficha técnica é do Operacional (UC15), em momentos diferentes;
+>- Erros seguem o padrão do `ClienteService`: `IllegalArgumentException` para dado inválido e `IllegalStateException` para conflito (nome repetido), com mensagens para o usuário;
+>- `calcularCusto(idProduto)` para outros módulos consultarem o custo pelo id (ex.: lucro do pedido, RN05);
+>- `ProdutoServiceTest` com 10 testes, um para cada regra. `mvn test` passando.
+---
+## 10/11/26: Jefferson
+
+>- Contrato provisório `EstoqueInsumoService` no pacote `provisorio`, com o que a baixa de estoque precisa da parte de insumos: buscar o insumo, registrar uma saída de estoque e listar as saídas de um pedido;
+>- O contrato permite estoque negativo: pela RN10, a falta de insumo gera alerta e pede confirmação, mas não bloqueia a produção;
+>- Implementação provisória `EstoqueInsumoEmMemoria`, o `record` `MovimentacaoEstoque` (insumo, quantidade, motivo, pedido e data/hora) e o `enum` `MotivoMovimentacao` (`PRODUCAO` e `PERDA`);
+>- `EstoqueInsumoEmMemoriaTest` com 7 testes, que também servem de referência para o comportamento esperado da versão definitiva. `mvn test` passando.
+---
+
+## 11/11/26: Jefferson
+
+>- Criação do pacote `producao` com o `BaixaEstoqueService`: cálculo do consumo de insumos de um pedido pela ficha técnica (quantidade da ficha × quantidade do produto, somando insumos repetidos), alerta de estoque insuficiente (UC19, RN10), baixa do estoque ao entrar em produção (UC18, RN03) e registro de perda no cancelamento depois da produção (RN08);
+>- A baixa não bloqueia por falta de estoque: a tela chama `verificarFaltas`, mostra o alerta e só depois da confirmação chama `baixarEstoque`. A baixa confere todos os insumos antes de descontar qualquer um e recusa um pedido que já teve baixa;
+>- No cancelamento, o estoque não volta: as saídas do pedido passam de `PRODUCAO` para `PERDA` (nova operação `reclassificarComoPerda` no contrato provisório) e o método devolve o valor perdido;
+>- Entrada no formato `ItemProducao` (produto + quantidade), para não depender da classe `Pedido`: a parte de pedidos converte os itens dela nesse formato;
+>- Pendente: personalização dos itens (RN07, remover ou adicionar ingrediente), que depende de como a parte de pedidos vai guardar as personalizações;
+>- `BaixaEstoqueServiceTest` com 10 testes e mais 1 teste no `EstoqueInsumoEmMemoriaTest`. `mvn test` passando (47 testes).
+---
