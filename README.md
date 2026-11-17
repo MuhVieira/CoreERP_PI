@@ -1,257 +1,300 @@
-# 📚 Projeto Interdisciplinar — Guia de Configuração do Repositório
+# CoreERP — Sabor e Magia
 
-Leia este guia completamente antes de começar a trabalhar no projeto.
+ERP desktop da confeitaria **Sabor e Magia**, feito como Projeto Interdisciplinar (POO, Engenharia de Software 2 e Banco de Dados). Roda na rede local da loja, em 3 máquinas:
 
-## ⚠️ AVISO IMPORTANTE
+```
+ Estação (client)               Host (server)                      Banco
+ telas Swing          ── RMI ─► services, regras e DAOs  ── JPA ─► PostgreSQL
+                                Hibernate
+```
 
-A branch `main` é exclusiva para o projeto finalizado. 
-**NÃO faça commits diretamente na `main`.** Cada membro do grupo deve criar sua própria branch com seu nome antes de começar a desenvolver qualquer funcionalidade ou alteração. Todo o desenvolvimento deve acontecer na branch individual. A `main` só receberá o código quando o projeto estiver concluído e aprovado por todos do grupo.
+- **client**: só as telas. Chama o Host pela rede e não acessa o banco.
+- **server**: regras de negócio, Hibernate e o servidor RMI. É o único que fala com o banco.
+- **shared**: o que passa pela rede entre os dois: DTOs, interfaces remotas e a `RegraDeNegocioException`.
+
+A versão atual está nas [tags do repositório](https://github.com/MuhVieira/CoreERP_PI/tags), e o que mudou em cada uma está no [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
-## 📋 Pré-requisitos
+## Sumário
 
-Antes de começar, certifique-se de ter instalado em sua máquina:
+1. [Estrutura do projeto](#1-estrutura-do-projeto)
+2. [Pré-requisitos](#2-pré-requisitos)
+3. [Primeira vez: clonar e entrar na sua branch](#3-primeira-vez-clonar-e-entrar-na-sua-branch)
+4. [Rodar o projeto](#4-rodar-o-projeto)
+5. [Branches e regras do grupo](#5-branches-e-regras-do-grupo)
+6. [Dia a dia: do código ao commit](#6-dia-a-dia-do-código-ao-commit)
+7. [Commits e versões (SemVer)](#7-commits-e-versões-semver)
+8. [Lançar uma versão (integrador)](#8-lançar-uma-versão-integrador)
+9. [Problemas comuns](#9-problemas-comuns)
+
+---
+
+## 1. Estrutura do projeto
+
+Projeto Maven com 3 módulos. O `pom.xml` da raiz é o pom pai: guarda o Java 25 e as versões das bibliotecas para todos.
+
+```
+CoreERP_PI/
+├── pom.xml          pom pai (módulos, Java 25, versões)
+├── shared/          DTOs, interfaces remotas, RegraDeNegocioException
+├── server/          entidades, DAOs, services, testes, persistence.xml
+│   └── src/main/java/coreerp/servidor/AppServidor.java
+├── client/          telas Swing (design system no pacote visual)
+│   └── src/main/java/coreerp/principal/AppCliente.java
+└── CHANGELOG.md
+```
+
+Os pacotes são organizados **por módulo do sistema**, com as camadas dentro:
+
+```
+coreerp.pedido.model     entidades
+coreerp.pedido.dao       acesso ao banco
+coreerp.pedido.service   regras de negócio
+coreerp.pedido.enums     enums do módulo
+```
+
+Os testes ficam em `server/src/test/java`, no mesmo pacote da classe testada.
+
+O pacote raiz é `coreerp`. Classe nova vai sempre em `coreerp.<módulo>.<camada>`, nunca direto no `coreerp` nem em `org.example`.
+
+---
+
+## 2. Pré-requisitos
+
 - Git
-- **JDK 25** (a versão do Java combinada pelo grupo em 02/11/2026)
+- **JDK 25**
 - **Maven 3.9** ou mais novo (o IntelliJ já traz um embutido)
-- Uma IDE ou editor de código (ex: IntelliJ IDEA, VS Code)
-- Conta no GitHub com acesso ao repositório do grupo
+- IntelliJ IDEA (ou outra IDE com suporte a Maven)
+- PostgreSQL, quando for testar com o banco (os scripts estão na branch `DataBase`)
 
-Para verificar se estão instalados, abra o terminal e execute:
+Confira no terminal:
+
 ```bash
 git --version
 java -version
 mvn -v
 ```
 
-O `java -version` precisa mostrar **25**. Se aparecer outra versão, instale o JDK 25 antes de continuar.
+O `java -version` e o `mvn -v` precisam mostrar **25**.
 
 ---
 
-## 🚀 Tutorial rápido — Clonar o repositório e entrar na branch `develop_THP`
+## 3. Primeira vez: clonar e entrar na sua branch
 
-Este é o caminho mais curto para quem vai trabalhar na branch `develop_THP` (Dupla 3: Guilherme e Thiago). Os passos 1 a 6, mais abaixo, explicam cada comando com mais detalhes.
+**1. Configure seu nome e e-mail no Git** (os mesmos da sua conta do GitHub):
 
-**1. Clone o repositório** (só na primeira vez):
+```bash
+git config --global user.name 'Seu Nome Completo'
+git config --global user.email 'seu-email@exemplo.com'
+```
+
+**2. Clone o repositório:**
+
 ```bash
 git clone https://github.com/MuhVieira/CoreERP_PI.git
 cd CoreERP_PI
 ```
 
-**2. Veja as branches que existem no GitHub:**
-```bash
-git fetch origin
-git branch -a
-```
-Na lista deve aparecer `remotes/origin/develop_THP`.
+**3. Entre na sua branch** (a lista está na [seção 5](#5-branches-e-regras-do-grupo)):
 
-**3. Entre na branch `develop_THP`:**
 ```bash
-git switch develop_THP
-```
-Como a branch já existe no GitHub, o Git cria a sua cópia local e já a liga com a `origin/develop_THP`. Se o seu Git for antigo e não tiver `switch`, use:
-```bash
-git checkout -b develop_THP origin/develop_THP
+git switch develop-SeuNome
+git status -sb
 ```
 
-**4. Confira se deu certo:**
+O `git status -sb` deve mostrar `## develop-SeuNome...origin/develop-SeuNome`.
+
+**4. Abra no IntelliJ:**
+
+1. `File > Open` e escolha a pasta `CoreERP_PI` (a que tem o `pom.xml` pai). Abra como projeto **Maven**.
+2. `File > Project Structure > Project`: **SDK** = seu JDK 25 e **Language level** = 25.
+3. Na aba **Maven** (lateral direita), clique em **Reload All Maven Projects**. Devem aparecer os módulos `shared`, `server` e `client`.
+
+> Se o IntelliJ mostrar "SDK not found", escolha o JDK 25 da sua máquina. Essa troca altera o `.idea/misc.xml`, e **não precisa ser commitada**.
+
+---
+
+## 4. Rodar o projeto
+
+**Compilar e rodar os testes** (na pasta raiz):
+
 ```bash
-git branch
+mvn clean test
+```
+
+Precisa terminar em `BUILD SUCCESS`. Se aparecer `Tests run: 0`, os testes não rodaram (veja a [seção 9](#9-problemas-comuns)).
+
+**Abrir o sistema** pelo IntelliJ, com o botão ▶ ao lado do método `main`:
+
+| O quê | Classe |
+| :--- | :--- |
+| Host (server) | `server/.../coreerp/servidor/AppServidor.java` |
+| Estação (client) | `client/.../coreerp/principal/AppCliente.java` |
+
+---
+
+## 5. Branches e regras do grupo
+
+| Branch | Quem | Para quê |
+| :--- | :--- | :--- |
+| `main` | Lucas (integrador) | Código integrado e versionado. É onde ficam as tags. |
+| `develop-LucasNeves` | Lucas | M05 Pedidos |
+| `develop-MuriloVieira` | Murilo | M04 Clientes, M06 Pagamentos |
+| `develop-JeffersonLima` | Jefferson | M03 Produtos e fichas técnicas, produção |
+| `develop-GustavoMedeiros` | Gustavo | M03 Estoque de insumos |
+| `develop-GuilhermeCarvalho` | Guilherme | Base técnica, telas, M01 Acesso, M12 Parâmetros, M08 Financeiro, M02 Dashboard |
+| `develop-ThiagoVaz` | Thiago | Fornecedores |
+| `ES2` | — | Entregas de Engenharia de Software 2 |
+| `DataBase` | Gustavo | Entregas de Banco de Dados (modelos e scripts) |
+
+**Regras:**
+
+- Cada um trabalha **só na própria branch**.
+- **Ninguém dá push direto na `main`.** Quando a sua parte estiver pronta, avise o integrador ou abra um Pull Request para a `main`.
+- **Só o integrador cria tags** de versão.
+- `ES2` e `DataBase` não têm o código Java: **não faça merge delas** nas branches de código, nem o contrário.
+- Antes de começar a trabalhar e depois de cada versão nova, traga a `main` para a sua branch (passo 1 da próxima seção).
+
+---
+
+## 6. Dia a dia: do código ao commit
+
+**1. Atualize sua branch com a `main`:**
+
+```bash
+git switch develop-SeuNome && git fetch origin && git merge origin/main
+```
+
+Se der conflito, o Git mostra os arquivos. Resolva no IntelliJ, depois rode `git add` nos arquivos resolvidos e `git commit --no-edit`.
+
+**2. Faça uma mudança pequena** (uma coisa por commit).
+
+**3. Rode os testes:**
+
+```bash
+mvn clean test
+```
+
+Só faça commit com `BUILD SUCCESS`.
+
+**4. Escreva no `CHANGELOG.md`**, no **fim** do arquivo:
+
+```markdown
+## 18/11/26: Seu Nome — [Não lançado]
+
+>- feat: cadastro de pagamento com sinal mínimo (RN02)
+>- fix: total do pedido arredondado para 2 casas
+---
+```
+
+O `[Não lançado]` vira o número da versão quando o integrador lançar.
+
+**5. Adicione os arquivos e confira:**
+
+```bash
+git add caminho/do/Arquivo.java CHANGELOG.md
 git status
 ```
-O `git branch` deve mostrar `* develop_THP`, e o `git status` deve mostrar `Your branch is up to date with 'origin/develop_THP'`.
 
-**5. Abra no IntelliJ:**
-1. `File > Open` e escolha a pasta `CoreERP_PI` (a pasta que tem o `pom.xml`). Se o IntelliJ perguntar, abra como projeto **Maven**.
-2. `File > Project Structure > Project`: em **SDK**, escolha o seu **JDK 25**, e em **Language level**, escolha **25**.
-3. Se o IntelliJ mostrar "SDK not found", é só escolher o JDK 25 da sua máquina. O nome do SDK muda de um computador para outro, então **não precisa commitar** a mudança que isso causa no `.idea/misc.xml`.
+Não pode entrar nada de `target/` nem de `docs/`.
 
-**6. Antes de cada sessão de trabalho, atualize a branch:**
+**6. Faça o commit e envie:**
+
 ```bash
-git switch develop_THP
-git pull
+git commit -m 'feat: cadastro de pagamento com sinal mínimo' && git push
 ```
 
-> **Atenção:** o desenvolvimento da Dupla 3 é feito na `develop_THP`. Não crie outra branch pessoal nem faça commit na `main`. O que a dupla precisa fazer está no [`CHECKLIST.md`](CHECKLIST.md).
+> Use **aspas simples** na mensagem. Com aspas duplas, um `!` (como em `feat!:`) faz o terminal falhar sem avisar direito.
 
 ---
 
-## 🔗 Passo 1 — Clonar o Repositório Remoto
+## 7. Commits e versões (SemVer)
 
-Clone o repositório para a sua máquina local. Substitua `<URL_DO_REPOSITORIO>` pela URL real do repositório do grupo (disponível no GitHub, botão verde "Code").
+O projeto segue o [Versionamento Semântico](https://semver.org/lang/pt-BR/): versão `MAJOR.MINOR.PATCH`. O tipo do commit indica qual número sobe:
 
-```bash
-git clone <URL_DO_REPOSITORIO>
-```
-
-Exemplo:
-```bash
-git clone https://github.com/seu-grupo/CoreERP_PI.git
-```
-
-Após o clone, entre na pasta do projeto:
-```bash
-cd CoreERP_PI
-```
-
----
-
-## ⚙️ Passo 2 — Configurar seu Usuário Git (se ainda não configurou)
-
-Antes de fazer qualquer commit, configure seu nome e e-mail (use os mesmos da sua conta GitHub):
-
-```bash
-git config --global user.name "Seu Nome Completo"
-git config --global user.email "seu-email@exemplo.com"
-```
-
----
-
-## 🌿 Passo 3 — Criar sua Branch Pessoal
-
-Cada membro do grupo obrigatoriamente deve criar uma branch com seu próprio nome. Isso garante que o trabalho de cada pessoa fique separado e organizado.
-
-```bash
-git checkout -b nome-do-membro
-```
+| Prefixo | Quando usar | Versão |
+| :--- | :--- | :--- |
+| `feat:` | Funcionalidade nova | MINOR (4.0.0 → 4.1.0) |
+| `fix:` | Correção de erro | PATCH (4.1.0 → 4.1.1) |
+| `feat!:` ou `fix!:` | Quebra o que já existia: muda pacote, assinatura pública, estrutura do projeto ou do banco | MAJOR (4.1.1 → 5.0.0) |
+| `docs:` `test:` `refactor:` `chore:` | Documentação, testes, reorganização sem mudar o comportamento, configuração | Não gera versão sozinho |
 
 Exemplos:
-```bash
-git checkout -b joao-silva
-git checkout -b maria-oliveira
-git checkout -b pedro-souza
-```
-
-> **Dica:** Use letras minúsculas e hífens no lugar de espaços. Evite acentos e caracteres especiais.
-
-Para confirmar em qual branch você está:
-```bash
-git branch
-```
-*(A branch com `*` na frente é a branch ativa no momento).*
-
----
-
-## 📤 Passo 4 — Publicar sua Branch no Repositório Remoto
-
-Após criar sua branch local, publique-a no GitHub para que os demais membros do grupo possam visualizá-lá:
 
 ```bash
-git push -u origin nome-do-membro
-```
-
-Exemplo:
-```bash
-git push -u origin joao-silva
-```
-O parâmetro `-u` configura o rastreamento automático. Nos próximos *pushes*, basta usar apenas `git push`.
-
----
-
-## 💻 Passo 5 — Fluxo de Trabalho do Dia a Dia
-
-Sempre que for trabalhar no projeto, siga este fluxo:
-
-1. **Certifique-se de estar na sua branch:**
-   ```bash
-   git checkout nome-do-membro
-   ```
-
-2. **Atualize sua branch com as mudanças da `main` (faça isso regularmente):**
-   ```bash
-   git pull origin main
-   ```
-
-3. Faça suas alterações nos arquivos normalmente no IntelliJ.
-
-4. **Adicione os arquivos alterados ao stage:**
-   ```bash
-   # Adicionar todos os arquivos modificados
-   git add .
-   
-   # Ou adicionar um arquivo específico
-   git add caminho/do/arquivo.java
-   ```
-
-5. **Faça o commit com uma mensagem descritiva:**
-   ```bash
-   git commit -m "Descrição clara do que foi feito"
-   ```
-   *Exemplos de boas mensagens de commit:*
-   - `git commit -m "Adiciona entidade Cliente no model"`
-   - `git commit -m "Implementa ClienteEmMemoriaDAO"`
-   - `git commit -m "Corrige validação de CPF no service"`
-
-6. **Envie suas alterações para o GitHub:**
-   ```bash
-   git push
-   ```
-
----
-
-## 🔄 Passo 6 — Sincronizar com o Código Base da `main`
-
-Caso novos arquivos ou atualizações sejam adicionados à `main`, siga os passos abaixo para trazer essas mudanças para sua branch:
-
-1. Certifique-se de estar na sua branch:
-   ```bash
-   git checkout nome-do-membro
-   ```
-2. Busque as atualizações remotas:
-   ```bash
-   git fetch origin
-   ```
-3. Integre as mudanças da `main` na sua branch:
-   ```bash
-   git merge origin/main
-   ```
-   *Se houver conflitos, o Git indicará os arquivos. Resolva os conflitos no editor, salve os arquivos e então:*
-   ```bash
-   git add .
-   git commit -m "Resolve conflitos com a main"
-   ```
-
----
-
-## 🚀 Push do Código Base da `main` (Responsável pelo Grupo)
-
-Para enviar o código base inicial criado no IntelliJ para a branch `main`:
-
-```bash
-git checkout main
-git add .
-git commit -m "Adiciona código base inicial do projeto ERP"
-git push origin main
+git commit -m 'feat: Pedido calcula o total a partir dos itens'
+git commit -m 'fix: cancelamento bloqueado depois de EM_ROTA'
+git commit -m 'feat!: Cliente passa a usar o telefone como identificador'
+git commit -m 'docs: atualiza o README'
 ```
 
 ---
 
-## 📌 Resumo dos Comandos Principais
+## 8. Lançar uma versão (integrador)
 
-| Ação | Comando |
-| :--- | :--- |
-| **Clonar repositório** | `git clone <URL>` |
-| **Ver branch atual** | `git branch` |
-| **Criar e mudar de branch** | `git checkout -b nome-branch` |
-| **Mudar para uma branch existente** | `git checkout nome-branch` |
-| **Entrar numa branch que já está no GitHub** | `git switch develop_THP` |
-| **Atualizar com a main** | `git pull origin main` |
-| **Adicionar arquivos ao stage** | `git add .` |
-| **Fazer commit** | `git commit -m "mensagem"` |
-| **Enviar para o GitHub** | `git push` |
-| **Publicar branch nova** | `git push -u origin nome-branch` |
+Feito só pelo integrador, na `main`.
+
+**1. Traga a branch do colega e teste:**
+
+```bash
+git switch main && git pull && git merge --no-edit origin/develop-Fulano && mvn clean test
+```
+
+**2. Veja o que entrou desde a última tag e decida o número:**
+
+```bash
+git log --oneline $(git describe --tags --abbrev=0)..HEAD
+```
+
+Tem `!` → MAJOR. Tem `feat` → MINOR. Só `fix` → PATCH. Só `docs`/`test`/`refactor`/`chore` → sem versão nova (basta o `git push`).
+
+**3. Troque a versão nos 4 poms** (exemplo de 4.0.0 para 4.1.0):
+
+```bash
+V_ANT=4.0.0; V_NOVA=4.1.0; sed -i "s#<version>$V_ANT</version>#<version>$V_NOVA</version>#" pom.xml shared/pom.xml server/pom.xml client/pom.xml && git diff --stat
+```
+
+No `CHANGELOG.md`, troque os `[Não lançado]` por `v4.1.0`.
+
+**4. Commit, tag anotada e push:**
+
+```bash
+mvn clean test && git commit -am 'chore: versão 4.1.0' && git tag -a v4.1.0 -m 'v4.1.0 - resumo do que entrou' && git push origin main v4.1.0
+```
+
+**5. Avise o grupo** para rodar o passo 1 da [seção 6](#6-dia-a-dia-do-código-ao-commit).
+
+Tag errada se apaga com `git tag -d vX.Y.Z` e `git push origin --delete vX.Y.Z`.
 
 ---
 
-## ❓ Dúvidas Frequentes
+## 9. Problemas comuns
 
-- **Posso fazer commit direto na `main`?** Não. A `main` é reservada para a versão final do projeto. Todo desenvolvimento deve ser feito na sua branch pessoal.
-- **Perdi minha branch local, e agora?** Se a branch já foi publicada no GitHub, recupere-a com:
-  ```bash
-  git checkout -b nome-do-membro origin/nome-do-membro
-  ```
-- **Como ver todas as branches do projeto?**
-  ```bash
-  git branch -a
-  ```
+**Minha branch tinha outro nome** (`develop`, `develop_JFML`, `DevelopGDM`, `develop_THP`, `feat/supplier-model-struc`). As branches foram renomeadas no GitHub. Atualize a cópia local trocando `NOME_ANTIGO` e `develop-SeuNome`:
+
+```bash
+git fetch origin --prune && git branch -m NOME_ANTIGO develop-SeuNome && git branch -u origin/develop-SeuNome develop-SeuNome && git switch develop-SeuNome && git remote set-head origin -a && git status -sb
+```
+
+Se aparecer "not found" no `git branch -m`, rode só `git switch develop-SeuNome`.
+
+**A pasta `src/` da raiz sumiu depois do merge da `main`.** É esperado: desde a v4.0.0 o código fica em `server/src/`, `client/src/` e `shared/src/`. Recarregue o Maven no IntelliJ.
+
+**Depois do merge da `main`, um arquivo meu ficou em `org/example`.** Desde a v5.0.0 o pacote raiz é `coreerp`. O Git move sozinho os arquivos que já existiam na `main`, mas um arquivo que **só você** criou pode ficar na pasta antiga (o Git avisa com `CONFLICT (file location)`). Mova o arquivo para a pasta equivalente em `coreerp/` com `git mv`, troque `org.example` por `coreerp` no `package` e nos `import`, e rode `mvn clean test`.
+
+**O Git diz que uma tag já existe ou aponta para outro commit.**
+
+```bash
+git fetch origin --tags --force
+```
+
+**`Tests run: 0` no `mvn clean test`.** Confira se você rodou o comando na pasta raiz (a do pom pai) e se os testes estão em `server/src/test/java`, com o nome terminando em `Test`.
+
+**Perdi minha branch local.** Se ela está no GitHub:
+
+```bash
+git fetch origin && git switch develop-SeuNome
+```
+
+**Ver todas as branches:** `git branch -a`.

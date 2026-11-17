@@ -166,3 +166,11 @@ Tela de Produtos e Fichas (front da Dupla 2, com dados de exemplo): catálogo co
 Tela de Estoque (front da Dupla 2, com dados de exemplo): saldos de insumos e embalagens com consumo previsto pelos pedidos dos próximos 7 dias, situação (ruptura prevista, acabando ou ok) e alerta de ruptura; aba de movimentações com entradas, saídas pela ficha (RN03), perdas e ajustes.
 
 Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com contato, prazo de reposição, o que cada um fornece, compras no mês e situação (ativo ou inativo).
+
+
+## 17/11/26: Lucas Neves — [Não lançado]
+
+>- refactor!: pacote raiz `org.example` trocado por `coreerp` em shared, server e client (pastas movidas com `git mv`, `package`/`import`, `groupId` dos 4 poms e `persistence.xml`). Todo `import org.example...` passa a ser `import coreerp...`. 74 testes passando.
+>- docs: README reescrito para a estrutura multi-módulo (branches por integrante, tutorial de commit, SemVer e lançamento de versão, problemas comuns).
+>- docs: `CHECKLIST.md` da Dupla 3 removido da `main` (continua no histórico: `git show v4.0.0:CHECKLIST.md`).
+---
