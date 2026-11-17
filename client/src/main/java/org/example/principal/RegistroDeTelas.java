@@ -32,6 +32,7 @@ public final class RegistroDeTelas {
         TELAS.put(Modulo.CLIENTES, org.example.cliente.TelaClientes::new);
         TELAS.put(Modulo.PRODUTOS, org.example.produto.TelaProdutos::new);
         TELAS.put(Modulo.ESTOQUE, org.example.estoque.TelaEstoque::new);
+        TELAS.put(Modulo.FORNECEDORES, org.example.fornecedor.TelaFornecedores::new);
     }
 
     private RegistroDeTelas() {

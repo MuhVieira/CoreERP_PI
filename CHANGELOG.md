@@ -61,3 +61,5 @@ Tela de Clientes (front da Dupla 1, com dados de exemplo): lista com busca por n
 Tela de Produtos e Fichas (front da Dupla 2, com dados de exemplo): catálogo com preço, custo pela ficha técnica e margem, filtro por categoria e alerta dos produtos com margem abaixo do mínimo (55%).
 
 Tela de Estoque (front da Dupla 2, com dados de exemplo): saldos de insumos e embalagens com consumo previsto pelos pedidos dos próximos 7 dias, situação (ruptura prevista, acabando ou ok) e alerta de ruptura; aba de movimentações com entradas, saídas pela ficha (RN03), perdas e ajustes.
+
+Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com contato, prazo de reposição, o que cada um fornece, compras no mês e situação (ativo ou inativo).
