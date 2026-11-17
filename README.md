@@ -1,16 +1,21 @@
 # CoreERP — Sabor e Magia
 
-ERP desktop da confeitaria **Sabor e Magia**, feito como Projeto Interdisciplinar (POO, Engenharia de Software 2 e Banco de Dados). Roda na rede local da loja, em 3 máquinas:
+ERP desktop da confeitaria **Sabor e Magia**, feito como Projeto Interdisciplinar (POO, Engenharia de Software 2 e Banco de Dados). Roda só na rede local da loja, sem internet, em **3 máquinas: 1 servidor e 2 estações**:
 
 ```
- Estação (client)               Host (server)                      Banco
- telas Swing          ── RMI ─► services, regras e DAOs  ── JPA ─► PostgreSQL
-                                Hibernate
+ Estação 1 · balcão e gestão ──┐
+   AppCliente (client)         │  pedidos, cadastros ──►   Servidor
+                               ├─────────── RMI ────────    AppServidor (server)
+ Estação 2 · cozinha ──────────┘  ◄── avisos de mudança      services, regras, DAOs
+   AppCliente (client)                                         │ Hibernate (localhost)
+                                                               ▼
+                                                             PostgreSQL (mesma máquina)
 ```
 
-- **client**: só as telas. Chama o Host pela rede e não acessa o banco.
-- **server**: regras de negócio, Hibernate e o servidor RMI. É o único que fala com o banco.
-- **shared**: o que passa pela rede entre os dois: DTOs, interfaces remotas e a `RegraDeNegocioException`.
+- **client** (nas 2 estações): troca as telas e mostra os campos de cada papel, manda ao servidor o que o usuário digitou e recebe do servidor os avisos de mudança. Por exemplo, um pedido aprovado no balcão aparece na tela da cozinha sem ninguém recarregar. Não acessa o banco.
+- **server** (no servidor): é o único caminho para os dados. Recebe as chamadas das estações, aplica as regras de negócio, grava no PostgreSQL e avisa as estações interessadas quando algo muda.
+- **shared**: o contrato entre os dois, ou seja, o que passa pela rede: interfaces remotas, DTOs, a interface de aviso das estações e a `RegraDeNegocioException`.
+- **PostgreSQL**: roda na mesma máquina do servidor, e só o `AppServidor` conecta nele (`localhost:5432`).
 
 A versão atual está nas [tags do repositório](https://github.com/MuhVieira/CoreERP_PI/tags), e o que mudou em cada uma está no [`CHANGELOG.md`](CHANGELOG.md).
 
