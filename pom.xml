@@ -19,7 +19,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>org.example</groupId>
+    <groupId>coreerp</groupId>
     <artifactId>CoreERP_PI</artifactId>
     <version>4.0.0</version>
     <packaging>pom</packaging>
@@ -51,7 +51,7 @@
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>org.example</groupId>
+                <groupId>coreerp</groupId>
                 <artifactId>shared</artifactId>
                 <version>${project.version}</version>
             </dependency>

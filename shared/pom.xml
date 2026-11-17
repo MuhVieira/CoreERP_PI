@@ -10,7 +10,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>org.example</groupId>
+        <groupId>coreerp</groupId>
         <artifactId>CoreERP_PI</artifactId>
         <version>4.0.0</version>
     </parent>
