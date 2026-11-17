@@ -2,7 +2,7 @@ package coreerp.login;
 
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.usuario.UsuarioDTO;
-import coreerp.usuario.UsuarioService;
+import coreerp.usuario.UsuarioRemoto;
 import coreerp.visual.Botao;
 import coreerp.visual.Campos;
 import coreerp.visual.PainelGradiente;
@@ -35,12 +35,12 @@ import java.util.function.Consumer;
  * O protótipo não tinha esta tela, então ela segue o design system: cores, fontes,
  * campos de 38px, botão primário com verbo e erro que diz o que fazer.</p>
  *
- * <p>A conferência da senha é feita pelo {@link UsuarioService}, dentro de um
- * {@link SwingWorker}: assim a tela não congela enquanto espera a resposta do Host.</p>
+ * <p>A conferência da senha é feita pelo {@link UsuarioRemoto}, dentro de um
+ * {@link SwingWorker}: assim a tela não congela enquanto espera a resposta do servidor.</p>
  */
 public class TelaLogin extends JPanel {
 
-    private final UsuarioService usuarioService;
+    private final UsuarioRemoto usuarioRemoto;
     private final Consumer<UsuarioDTO> aoEntrar;
 
     private final JTextField campoUsuario = Campos.estilizar(new JTextField(), "ex.: lucas");
@@ -51,12 +51,12 @@ public class TelaLogin extends JPanel {
     /**
      * Cria a tela de login.
      *
-     * @param usuarioService quem confere o usuário e a senha
+     * @param usuarioRemoto  quem confere o usuário e a senha
      * @param aoEntrar       o que fazer depois que o login der certo (recebe o usuário)
      */
-    public TelaLogin(UsuarioService usuarioService, Consumer<UsuarioDTO> aoEntrar) {
+    public TelaLogin(UsuarioRemoto usuarioRemoto, Consumer<UsuarioDTO> aoEntrar) {
         super(new BorderLayout());
-        this.usuarioService = usuarioService;
+        this.usuarioRemoto = usuarioRemoto;
         this.aoEntrar = aoEntrar;
 
         add(criarPainelMarca(), BorderLayout.WEST);
@@ -178,7 +178,7 @@ public class TelaLogin extends JPanel {
             @Override
             protected UsuarioDTO doInBackground() throws Exception {
                 try {
-                    return usuarioService.entrar(login, senha);
+                    return usuarioRemoto.entrar(login, senha);
                 } finally {
                     Arrays.fill(senha, '\0'); // apaga a senha da memória
                 }

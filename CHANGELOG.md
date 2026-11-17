@@ -174,3 +174,13 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 >- docs: README reescrito para a estrutura multi-módulo (branches por integrante, tutorial de commit, SemVer e lançamento de versão, problemas comuns).
 >- docs: `CHECKLIST.md` da Dupla 3 removido da `main` (continua no histórico: `git show v4.0.0:CHECKLIST.md`).
 ---
+
+## 17/11/26: Lucas Neves — [Não lançado]
+
+>- feat!: `UsuarioService` (shared) renomeado para `UsuarioRemoto`. Os contratos de rede passam a seguir o padrão `XxxRemoto` no `shared` + `XxxRemotoImpl` no `server`, no pacote `remoto` do módulo.
+>- feat: base técnica, passo 1 (login pela rede): o `AppServidor` cria o registro RMI na porta 1099 e publica os módulos pelo `ServidorRmi`. A classe `Rede` (shared) guarda as portas e os nomes no registro e descobre o IP da rede local.
+>- feat: a estação busca o login no servidor pelo RMI (`ConexaoHost` + `RemotoSobDemanda`), com o IP em `-Dcoreerp.servidor`. Ela abre mesmo com o servidor desligado e volta a funcionar sozinha quando ele reinicia.
+>- refactor: `UsuarioServiceProvisorio` saiu do client e virou `UsuarioRemotoProvisorio` no server (mesmos usuários de teste).
+>- test: 14 testes novos, com RMI de verdade em porta livre (88 no total).
+>- docs: README com "Como as máquinas conversam", "Ligar o seu módulo na rede", rodar em mais de uma máquina e problemas de rede.
+---
