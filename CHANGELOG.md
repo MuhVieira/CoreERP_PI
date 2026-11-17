@@ -42,3 +42,8 @@ client: tela de login chamando o UsuarioService dentro de SwingWorker. Por enqua
 12/11/26: Guilherme
 
 Tela do Dashboard (M02 · RF16): mostra faturamento, lucro bruto, gastos gerais e lucro líquido do período escolhido (hoje, esta semana ou este mês), com a fórmula do RN05 proposta no CHECKLIST (lucro bruto = faturamento − insumos; lucro líquido = lucro bruto − taxas − gastos gerais). Tem também os cards do início do dia: pedidos por status com o alerta de pedido bloqueado, o que entra no caixa hoje, o lucro bruto dia a dia do mês e as contas a pagar da semana. Usa dados de exemplo até o DashboardService existir no Host.
+
+
+16/11/26: Guilherme
+
+Tela do Financeiro (M08 · RF03, RF04, RF05), com três abas. Contas a pagar e a receber: alerta de lançamentos sem categoria e sem comprovante, indicadores (a pagar, a receber, atrasados e pago no mês, calculados a partir da própria lista), filtros por tipo, situação e categoria, e o botão "Marcar pago" / "Marcar recebido" que atualiza os números na hora. Fluxo de caixa: entradas e saídas por semana, realizado e previsto, com o menor saldo previsto e a reserva mínima. Lucro por pedido: receita menos taxa da forma de pagamento, insumos pela ficha, entrega e imposto estimado. Usa dados de exemplo até os services de contas a pagar e a receber existirem no Host.
