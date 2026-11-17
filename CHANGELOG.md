@@ -168,7 +168,7 @@ Tela de Estoque (front da Dupla 2, com dados de exemplo): saldos de insumos e em
 Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com contato, prazo de reposição, o que cada um fornece, compras no mês e situação (ativo ou inativo).
 
 
-## 17/11/26: Lucas Neves — [Não lançado]
+## 17/11/26: Lucas Neves — v5.0.0
 
 >- refactor!: pacote raiz `org.example` trocado por `coreerp` em shared, server e client (pastas movidas com `git mv`, `package`/`import`, `groupId` dos 4 poms e `persistence.xml`). Todo `import org.example...` passa a ser `import coreerp...`. 74 testes passando.
 >- docs: README reescrito para a estrutura multi-módulo (branches por integrante, tutorial de commit, SemVer e lançamento de versão, problemas comuns).
