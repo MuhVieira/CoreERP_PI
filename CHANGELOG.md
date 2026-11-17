@@ -182,5 +182,6 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 >- feat: a estação busca o login no servidor pelo RMI (`ConexaoHost` + `RemotoSobDemanda`), com o IP em `-Dcoreerp.servidor`. Ela abre mesmo com o servidor desligado e volta a funcionar sozinha quando ele reinicia.
 >- refactor: `UsuarioServiceProvisorio` saiu do client e virou `UsuarioRemotoProvisorio` no server (mesmos usuários de teste).
 >- test: 14 testes novos, com RMI de verdade em porta livre (88 no total).
->- docs: README com "Como as máquinas conversam", "Ligar o seu módulo na rede", rodar em mais de uma máquina e problemas de rede.
+>- chore: removidos os 9 pacotes vazios do `shared` (só com `.gitkeep`). O pacote de cada módulo é criado junto com o primeiro contrato dele. Os pacotes vazios do `server` continuam marcando o lugar de cada módulo.
+>- docs: README com o que vai em cada módulo Maven, "Como as máquinas conversam", "Ligar o seu módulo na rede", rodar em mais de uma máquina e problemas de rede.
 ---

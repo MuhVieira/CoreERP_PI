@@ -62,6 +62,16 @@ coreerp.pedido.remoto    o que a estação chama pela rede (XxxRemotoImpl)
 
 Os testes ficam em `server/src/test/java` e `client/src/test/java`, no mesmo pacote da classe testada.
 
+Os três módulos Maven **não** têm os mesmos pacotes. O nome se repete (`coreerp.pedido` pode existir nos três), mas cada um só tem o que faz:
+
+| Módulo | Organizado por | Tem | Nunca tem |
+| :--- | :--- | :--- | :--- |
+| `server` | módulo do sistema, com as camadas dentro | entidades, DAOs, services, `remoto`, enums internos | telas |
+| `shared` | só os módulos que **passam pela rede**, sem subpastas | `XxxDTO`, `XxxRemoto` e os enums que a tela precisa ver (ex.: status do pedido) | entidade, DAO, service, Hibernate |
+| `client` | tela ou área do menu | telas, `principal` (janela e conexão) e `visual` (design system) | `model`, `dao`, `service`, banco |
+
+Um pacote só é criado no `shared` junto com o primeiro contrato do módulo. Por exemplo, `producao` não tem pacote no `shared`, porque só o `PedidoService` chama esse código, dentro do servidor. Não crie `module-info.java`: o mesmo pacote em dois módulos Maven só funciona sem ele.
+
 O pacote raiz é `coreerp`. Classe nova vai sempre em `coreerp.<módulo>.<camada>`, nunca direto no `coreerp` nem em `org.example`.
 
 ### Como as máquinas conversam (base técnica)
