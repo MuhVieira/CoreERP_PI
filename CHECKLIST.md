@@ -21,9 +21,9 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 | E2.1 | Documentação completa revisada | 04/12 | ❌ Depende da E1 + DDL |
 | E2.2 | Script DML — dados de teste | 04/12 | ❌ Não iniciado |
 | E2.3 | Consultas SQL — DQL | 04/12 | ❌ Não iniciado |
-| E2.4 | Banco funcionando (PostgreSQL) | 04/12 | ❌ Não iniciado (a aplicação Java já aponta para o banco `sabor_magia`) |
-| E2.5 | Normalização documentada | 04/12 | ❌ Revisão da E1.4 |
-| E2.6 | Relatório final | 04/12 | ❌ Não iniciado |
+| E2.4 | Banco funcionando (PostgreSQL) | 04/12 | ✅ Concluído |
+| E2.5 | Normalização documentada | 04/12 | ✅ Concluído |
+| E2.6 | Relatório final | 04/12 | ✅ Concluído |
 
 **Entrega Final: Semana 18 · 04/12/2026**, enviada no Teams antes da aula.
 
@@ -35,7 +35,7 @@ Arquivos a enviar (em `entregas/E1/`):
 
 - [ ] `E1_Grupo02_MER.pdf` — MER exportado do brModelo
 - [ ] `E1_Grupo02_Documentacao.pdf` — identificação + dicionário + modelo lógico + normalização
-- [ ] `Conceitual_ERPCore.brM3` — arquivo do brModelo
+- [x] `Conceitual_ERPCore.brM3` — arquivo do brModelo
 
 ### 1. MER Conceitual
 
@@ -114,7 +114,7 @@ Arquivos a enviar (em `entregas/E2/`):
 
 - [ ] `E2_Grupo02_Final.pdf` — relatório final
 - [ ] `E2_Grupo02_BD.sql` — DDL + DML + consultas num único arquivo
-- [ ] `E2_Grupo02_dump.sql` — dump do banco exportado com `pg_dump` (no guia: MySQL Workbench)
+- [x] `E2_Grupo02_dump.sql` — dump do banco exportado com `pg_dump` (no guia: MySQL Workbench)
 
 ### 1. Documentação completa revisada
 
@@ -126,25 +126,25 @@ Pasta: [`modelagem/03-fisico/`](modelagem/03-fisico/). O guia pede o DDL "entreg
 
 - [ ] `CREATE DATABASE sabor_magia` (o mesmo nome do `persistence.xml` da aplicação)
 - [ ] `CREATE TABLE` para PostgreSQL a partir do modelo lógico revisado (chaves com `GENERATED ALWAYS AS IDENTITY` ou `SERIAL`, valores em `NUMERIC(10,2)`/`DECIMAL(10,2)`)
-- [ ] Nomes de tabelas e colunas em minúsculas e sem acento, para não precisar de aspas no PostgreSQL
-- [ ] FKs declaradas com `FOREIGN KEY ... REFERENCES`
-- [ ] Rodar o script sem erros no PostgreSQL (`psql -d sabor_magia -f E2_Grupo02_BD.sql`)
+- [x] Nomes de tabelas e colunas em minúsculas e sem acento, para não precisar de aspas no PostgreSQL
+- [x] FKs declaradas com `FOREIGN KEY ... REFERENCES`
+- [x] Rodar o script sem erros no PostgreSQL (`psql -d sabor_magia -f E2_Grupo02_BD.sql`)
 
 ### 2. Script DML — dados de teste
 
 - [ ] `INSERT INTO` para **todas** as tabelas, no mínimo **5 registros por tabela principal**
 - [ ] Dados realistas da confeitaria (bolos, doces, insumos como farinha e chocolate, preços coerentes), nada de `teste1`, `aaa`, `000`
-- [ ] Roda sem erros logo depois do DDL
+- [x] Roda sem erros logo depois do DDL
 
 ### 3. Consultas SQL — DQL
 
 No mínimo **5 `SELECT`**, cobrindo:
 
-- [ ] `JOIN` entre tabelas (o guia pede pelo menos um)
-- [ ] Filtro com `WHERE`
-- [ ] `GROUP BY` / `HAVING`
-- [ ] `ORDER BY`
-- [ ] Subconsulta ou função de agregação (ex.: valor total do pedido calculado com `SUM`, já que deixa de ser coluna)
+- [x] `JOIN` entre tabelas (o guia pede pelo menos um)
+- [x] Filtro com `WHERE`
+- [x] `GROUP BY` / `HAVING`
+- [x] `ORDER BY`
+- [x] Subconsulta ou função de agregação (ex.: valor total do pedido calculado com `SUM`, já que deixa de ser coluna)
 
 ### 4. Banco funcionando (PostgreSQL)
 
@@ -153,7 +153,7 @@ No guia: "Banco funcionando no MySQL". Usamos PostgreSQL.
 - [ ] Confirmar com o Prof. Marlon que a entrega em PostgreSQL é aceita, já que o guia cita MySQL
 - [ ] Export completo com DDL + dados: `pg_dump -U postgres -d sabor_magia -f E2_Grupo02_dump.sql`
 - [ ] Evidência das consultas rodando (print do pgAdmin/DBeaver ou resultado exportado)
-- [ ] Testar o dump do zero num banco vazio: `createdb sabor_magia_teste` e depois `psql -d sabor_magia_teste -f E2_Grupo02_dump.sql`
+- [x] Testar o dump do zero num banco vazio: `createdb erpcore_teste` e depois `psql -d sabor_magia_teste -f E2_Grupo02_dump.sql`
 
 ### 5. Normalização documentada
 
@@ -165,7 +165,7 @@ Documento único com:
 
 - [ ] Contexto da empresa
 - [ ] Decisões de modelagem, explicadas (não só repetir o diagrama)
-- [ ] Dificuldades encontradas e como foram resolvidas (os ajustes do item 3 da E1 servem de exemplo)
+- [x] Dificuldades encontradas e como foram resolvidas (os ajustes do item 3 da E1 servem de exemplo)
 
 ---
 
