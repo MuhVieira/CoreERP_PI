@@ -19,10 +19,10 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 | E1.4 | Normalização documentada | 09/10 | ❌ Não está no repositório |
 | E1.5 | Identificação do PI | 09/10 | ❌ Não está no repositório (o conteúdo existe no escopo da branch `ES2`) |
 | E2.1 | Documentação completa revisada | 04/12 | ❌ Depende da E1 + DDL |
-| E2.2 | Script DML — dados de teste | 04/12 | ❌ Não iniciado |
-| E2.3 | Consultas SQL — DQL | 04/12 | ❌ Não iniciado |
+| E2.2 | Script DML — dados de teste | 04/12 | ✅ Concluído |
+| E2.3 | Consultas SQL — DQL | 04/12 | ✅ Concluído |
 | E2.4 | Banco funcionando (PostgreSQL) | 04/12 | ✅ Concluído |
-| E2.5 | Normalização documentada | 04/12 | ✅ Concluído |
+| E2.5 | Normalização documentada | 04/12 | ❌ Revisão da E1.4 |
 | E2.6 | Relatório final | 04/12 | ✅ Concluído |
 
 **Entrega Final: Semana 18 · 04/12/2026**, enviada no Teams antes da aula.
@@ -33,8 +33,8 @@ Marque `[x]` conforme for concluindo (o GitHub mostra o progresso das caixas).
 
 Arquivos a enviar (em `entregas/E1/`):
 
-- [ ] `E1_Grupo02_MER.pdf` — MER exportado do brModelo
-- [ ] `E1_Grupo02_Documentacao.pdf` — identificação + dicionário + modelo lógico + normalização
+- [x] `E1_Grupo02_MER.pdf` — MER exportado do brModelo
+- [x] `E1_Grupo02_Documentacao.pdf` — identificação + dicionário + modelo lógico + normalização
 - [x] `Conceitual_ERPCore.brM3` — arquivo do brModelo
 
 ### 1. MER Conceitual
@@ -112,8 +112,8 @@ O guia pede: grupo, empresa real, problema identificado e escopo do banco (o que
 
 Arquivos a enviar (em `entregas/E2/`):
 
-- [ ] `E2_Grupo02_Final.pdf` — relatório final
-- [ ] `E2_Grupo02_BD.sql` — DDL + DML + consultas num único arquivo
+- [x] `E2_Grupo02_Final.pdf` — relatório final
+- [x] `E2_Grupo02_BD.sql` — DDL + DML + consultas num único arquivo
 - [x] `E2_Grupo02_dump.sql` — dump do banco exportado com `pg_dump` (no guia: MySQL Workbench)
 
 ### 1. Documentação completa revisada
@@ -124,16 +124,16 @@ Arquivos a enviar (em `entregas/E2/`):
 
 Pasta: [`modelagem/03-fisico/`](modelagem/03-fisico/). O guia pede o DDL "entregue e executado" na E2.
 
-- [ ] `CREATE DATABASE sabor_magia` (o mesmo nome do `persistence.xml` da aplicação)
-- [ ] `CREATE TABLE` para PostgreSQL a partir do modelo lógico revisado (chaves com `GENERATED ALWAYS AS IDENTITY` ou `SERIAL`, valores em `NUMERIC(10,2)`/`DECIMAL(10,2)`)
+- [x] `CREATE DATABASE erpcore` (o mesmo nome do `persistence.xml` da aplicação)
+- [x] `CREATE TABLE` para PostgreSQL a partir do modelo lógico revisado (chaves com `GENERATED ALWAYS AS IDENTITY` ou `SERIAL`, valores em `NUMERIC(10,2)`/`DECIMAL(10,2)`)
 - [x] Nomes de tabelas e colunas em minúsculas e sem acento, para não precisar de aspas no PostgreSQL
 - [x] FKs declaradas com `FOREIGN KEY ... REFERENCES`
-- [x] Rodar o script sem erros no PostgreSQL (`psql -d sabor_magia -f E2_Grupo02_BD.sql`)
+- [x] Rodar o script sem erros no PostgreSQL (`psql -d erpcore -f E2_Grupo02_BD.sql`)
 
 ### 2. Script DML — dados de teste
 
-- [ ] `INSERT INTO` para **todas** as tabelas, no mínimo **5 registros por tabela principal**
-- [ ] Dados realistas da confeitaria (bolos, doces, insumos como farinha e chocolate, preços coerentes), nada de `teste1`, `aaa`, `000`
+- [x] `INSERT INTO` para **todas** as tabelas, no mínimo **5 registros por tabela principal**
+- [x] Dados realistas da confeitaria (bolos, doces, insumos como farinha e chocolate, preços coerentes), nada de `teste1`, `aaa`, `000`
 - [x] Roda sem erros logo depois do DDL
 
 ### 3. Consultas SQL — DQL
@@ -151,9 +151,9 @@ No mínimo **5 `SELECT`**, cobrindo:
 No guia: "Banco funcionando no MySQL". Usamos PostgreSQL.
 
 - [ ] Confirmar com o Prof. Marlon que a entrega em PostgreSQL é aceita, já que o guia cita MySQL
-- [ ] Export completo com DDL + dados: `pg_dump -U postgres -d sabor_magia -f E2_Grupo02_dump.sql`
+- [x] Export completo com DDL + dados: `pg_dump -U postgres -d erpcore -f E2_Grupo02_dump.sql`
 - [ ] Evidência das consultas rodando (print do pgAdmin/DBeaver ou resultado exportado)
-- [x] Testar o dump do zero num banco vazio: `createdb erpcore_teste` e depois `psql -d sabor_magia_teste -f E2_Grupo02_dump.sql`
+- [x] Testar o dump do zero num banco vazio: `createdb erpcore_teste` e depois `psql -d erpcore_teste -f E2_Grupo02_dump.sql`
 
 ### 5. Normalização documentada
 
@@ -163,8 +163,8 @@ No guia: "Banco funcionando no MySQL". Usamos PostgreSQL.
 
 Documento único com:
 
-- [ ] Contexto da empresa
-- [ ] Decisões de modelagem, explicadas (não só repetir o diagrama)
+- [x] Contexto da empresa
+- [x] Decisões de modelagem, explicadas (não só repetir o diagrama)
 - [x] Dificuldades encontradas e como foram resolvidas (os ajustes do item 3 da E1 servem de exemplo)
 
 ---
