@@ -1,8 +1,9 @@
 package coreerp.cliente.model;
+
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Endereco")
+@Table(name = "endereco")
 public class Endereco {
 
     @Id
@@ -13,13 +14,19 @@ public class Endereco {
     @Column(nullable = false)
     private int cep;
 
+    @Column(length = 2)
+    private String uf;
+
+    @Column(length = 255)
+    private String cidade;
+
     @Column(length = 255)
     private String bairro;
 
     @Column(nullable = false, length = 255)
     private String rua;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private int numero;
 
     @Column(length = 255)
@@ -28,9 +35,11 @@ public class Endereco {
     public Endereco() {
     }
 
-    public Endereco(int idEndereco, int cep, String bairro, String rua, int numero, String complemento) {
+    public Endereco(int idEndereco, int cep, String uf, String cidade, String bairro, String rua, int numero, String complemento) {
         this.idEndereco = idEndereco;
         this.cep = cep;
+        this.uf = uf;
+        this.cidade = cidade;
         this.bairro = bairro;
         this.rua = rua;
         this.numero = numero;
@@ -51,6 +60,22 @@ public class Endereco {
 
     public void setCep(int cep) {
         this.cep = cep;
+    }
+
+    public String getUf() {
+        return uf;
+    }
+
+    public void setUf(String uf) {
+        this.uf = uf;
+    }
+
+    public String getCidade() {
+        return cidade;
+    }
+
+    public void setCidade(String cidade) {
+        this.cidade = cidade;
     }
 
     public String getBairro() {
@@ -87,6 +112,6 @@ public class Endereco {
 
     @Override
     public String toString() {
-        return "Endereco{" + "idEndereco=" + idEndereco + ", cep=" + cep + ", bairro=" + bairro + '\'' + ", rua=" + rua + '\'' + ", numero=" + numero + ", complemento" + '\'' + '}';
+        return "Endereco{" + "idEndereco=" + idEndereco + ", cep=" + cep + ", uf=" + uf + ", cidade=" + cidade + ", bairro=" + bairro + ", rua=" + rua + ", numero=" + numero + ", complemento=" + complemento + '}';
     }
 }
