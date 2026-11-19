@@ -1,5 +1,4 @@
 package coreerp.cliente.model;
-
 import jakarta.persistence.*;
 
 @Entity

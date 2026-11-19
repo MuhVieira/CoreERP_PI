@@ -9,7 +9,7 @@ public class Cliente {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_cliente") //usamos o "name =" apenas nas colunas que têm um nome diferente das colunas do banco de dados. Se o nome for igual, não precisa do "name ="
+    @Column(name = "id_cliente")
     private int idCliente;
 
     @Column(nullable = false, length = 255)
@@ -22,18 +22,16 @@ public class Cliente {
     private LocalDate dataNascimento;
 
     @ManyToOne(cascade = CascadeType.ALL)
-    @JoinColumn(name = "fk_id_endereco")
+    @JoinColumn(name = "fk_endereço_id_endereço")
     private Endereco endereco;
 
-    @ElementCollection
-    @CollectionTable(name = "Telefone", joinColumns = @JoinColumn(name = "fk_id_cliente"))
-    @Column(name = "telefone")
-    private List<String> telefones;
+    @OneToMany(mappedBy = "cliente", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<TelefoneCliente> telefones;
 
     public Cliente() {
     }
 
-    public Cliente(int idCliente, String nome, String cpfCnpj, LocalDate dataNascimento, Endereco endereco, List<String> telefones) {
+    public Cliente(int idCliente, String nome, String cpfCnpj, LocalDate dataNascimento, Endereco endereco, List<TelefoneCliente> telefones) {
         this.idCliente = idCliente;
         this.nome = nome;
         this.cpfCnpj = cpfCnpj;
@@ -42,11 +40,11 @@ public class Cliente {
         this.telefones = telefones;
     }
 
-    public int getIdCliente() { //getters somente retornam as informações existentes no momento
+    public int getIdCliente() {
         return idCliente;
     }
 
-    public void setIdCliente(int idCliente) { //setters precisam ter os parâmetros definidos
+    public void setIdCliente(int idCliente) {
         this.idCliente = idCliente;
     }
 
@@ -82,11 +80,11 @@ public class Cliente {
         this.endereco = endereco;
     }
 
-    public List<String> getTelefones() {
+    public List<TelefoneCliente> getTelefones() {
         return telefones;
     }
 
-    public void setTelefones(List<String> telefones) {
+    public void setTelefones(List<TelefoneCliente> telefones) {
         this.telefones = telefones;
     }
 
