@@ -1,0 +1,30 @@
+### Backups do design (o Git já guarda o histórico) ###
+*.backup*.figcraft
+
+### Avisos para o grupo (rascunhos, não versionar) ###
+/avisos/
+
+### Documentos pessoais ###
+/docs/
+
+### Python (scripts da logo) ###
+__pycache__/
+*.pyc
+.venv/
+
+### Build e dependências (quando a stack do código for definida) ###
+target/
+build/
+dist/
+node_modules/
+
+### Editores ###
+.idea/
+.vscode/
+*.iml
+*.iws
+
+### Sistema ###
+.DS_Store
+Thumbs.db
+.$*.drawio.*
