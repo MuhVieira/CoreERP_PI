@@ -174,3 +174,24 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 >- docs: README reescrito para a estrutura multi-módulo (branches por integrante, tutorial de commit, SemVer e lançamento de versão, problemas comuns).
 >- docs: `CHECKLIST.md` da Dupla 3 removido da `main` (continua no histórico: `git show v4.0.0:CHECKLIST.md`).
 ---
+
+## 17/11/26: Lucas Neves — v6.0.0
+
+>- feat!: `UsuarioService` (shared) renomeado para `UsuarioRemoto`. Os contratos de rede passam a seguir o padrão `XxxRemoto` no `shared` + `XxxRemotoImpl` no `server`, no pacote `remoto` do módulo.
+>- feat: base técnica, passo 1 (login pela rede): o `AppServidor` cria o registro RMI na porta 1099 e publica os módulos pelo `ServidorRmi`. A classe `Rede` (shared) guarda as portas e os nomes no registro e descobre o IP da rede local.
+>- feat: a estação busca o login no servidor pelo RMI (`ConexaoHost` + `RemotoSobDemanda`), com o IP em `-Dcoreerp.servidor`. Ela abre mesmo com o servidor desligado e volta a funcionar sozinha quando ele reinicia.
+>- refactor: `UsuarioServiceProvisorio` saiu do client e virou `UsuarioRemotoProvisorio` no server (mesmos usuários de teste).
+>- test: 14 testes novos, com RMI de verdade em porta livre (88 no total).
+>- chore: removidos os 9 pacotes vazios do `shared` (só com `.gitkeep`). O pacote de cada módulo é criado junto com o primeiro contrato dele. Os pacotes vazios do `server` continuam marcando o lugar de cada módulo.
+>- docs: README com o que vai em cada módulo Maven, "Como as máquinas conversam", "Ligar o seu módulo na rede", rodar em mais de uma máquina e problemas de rede.
+---
+
+## 17/11/26: Murilo Vieira — v6.0.0
+
+>- feat: `Endereco` com `uf` e `cidade`, tabela `endereco` em minúsculas e `numero` sem `unique`. O construtor completo passa a receber `uf` e `cidade`.
+---
+
+## 17/11/26: Gustavo Medeiros — v6.0.0
+
+>- test: 21 testes do `EstoqueInsumoService` com H2 em memória (109 no total).
+---

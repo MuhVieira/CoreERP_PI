@@ -1,20 +1,20 @@
-package coreerp.login;
+package coreerp.usuario.remoto;
 
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.usuario.Papel;
 import coreerp.usuario.UsuarioDTO;
-import coreerp.usuario.UsuarioService;
+import coreerp.usuario.UsuarioRemoto;
 
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * <b>PROVISÓRIO.</b> Login de mentira, para testar as telas antes do Host ficar pronto.
+ * <b>PROVISÓRIO.</b> Login com usuários fixos, publicado pelo servidor até o M01 ficar pronto.
  *
  * <p>Os usuários e senhas estão escritos aqui no código, o que <b>nunca</b> pode ir
- * para a versão final. Quando o {@code UsuarioService} de verdade estiver rodando no Host
- * (com a senha guardada como hash no banco), esta classe deve ser apagada e o
- * {@code ConexaoHost} passa a buscar o service pelo RMI.</p>
+ * para a versão final. Quando existir o {@code UsuarioRemotoImpl} (conferindo o hash da
+ * senha na tabela {@code funcionario}), esta classe deve ser apagada e o
+ * {@code AppServidor} passa a publicar a implementação nova.</p>
  *
  * <table>
  *   <caption>Usuários de teste</caption>
@@ -25,7 +25,7 @@ import java.util.List;
  *   <tr><td>admin</td><td>admin</td><td>Super Admin</td></tr>
  * </table>
  */
-public class UsuarioServiceProvisorio implements UsuarioService {
+public class UsuarioRemotoProvisorio implements UsuarioRemoto {
 
     private record UsuarioDeTeste(UsuarioDTO dados, String senha) {
     }
@@ -38,21 +38,12 @@ public class UsuarioServiceProvisorio implements UsuarioService {
     );
 
     @Override
-    public UsuarioDTO entrar(String login, char[] senha) throws RegraDeNegocioException {
-        esperarUmPouco(); // imita o tempo da rede, para ver o "Entrando..." funcionando
+    public UsuarioDTO entrar(String login, char[] senha) {
         for (UsuarioDeTeste u : usuarios) {
             if (u.dados().login().equalsIgnoreCase(login) && Arrays.equals(u.senha().toCharArray(), senha)) {
                 return u.dados();
             }
         }
         throw new RegraDeNegocioException("Usuário ou senha inválidos. Confira e tente de novo.");
-    }
-
-    private static void esperarUmPouco() {
-        try {
-            Thread.sleep(400);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 }

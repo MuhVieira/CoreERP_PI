@@ -42,8 +42,8 @@ Projeto Maven com 3 módulos. O `pom.xml` da raiz é o pom pai: guarda o Java 25
 ```
 CoreERP_PI/
 ├── pom.xml          pom pai (módulos, Java 25, versões)
-├── shared/          DTOs, interfaces remotas, RegraDeNegocioException
-├── server/          entidades, DAOs, services, testes, persistence.xml
+├── shared/          contratos de rede (XxxRemoto), DTOs, RegraDeNegocioException, Rede
+├── server/          entidades, DAOs, services, implementações remotas, persistence.xml
 │   └── src/main/java/coreerp/servidor/AppServidor.java
 ├── client/          telas Swing (design system no pacote visual)
 │   └── src/main/java/coreerp/principal/AppCliente.java
@@ -57,11 +57,74 @@ coreerp.pedido.model     entidades
 coreerp.pedido.dao       acesso ao banco
 coreerp.pedido.service   regras de negócio
 coreerp.pedido.enums     enums do módulo
+coreerp.pedido.remoto    o que a estação chama pela rede (XxxRemotoImpl)
 ```
 
-Os testes ficam em `server/src/test/java`, no mesmo pacote da classe testada.
+Os testes ficam em `server/src/test/java` e `client/src/test/java`, no mesmo pacote da classe testada.
+
+Os três módulos Maven **não** têm os mesmos pacotes. O nome se repete (`coreerp.pedido` pode existir nos três), mas cada um só tem o que faz:
+
+| Módulo | Organizado por | Tem | Nunca tem |
+| :--- | :--- | :--- | :--- |
+| `server` | módulo do sistema, com as camadas dentro | entidades, DAOs, services, `remoto`, enums internos | telas |
+| `shared` | só os módulos que **passam pela rede**, sem subpastas | `XxxDTO`, `XxxRemoto` e os enums que a tela precisa ver (ex.: status do pedido) | entidade, DAO, service, Hibernate |
+| `client` | tela ou área do menu | telas, `principal` (janela e conexão) e `visual` (design system) | `model`, `dao`, `service`, banco |
+
+Um pacote só é criado no `shared` junto com o primeiro contrato do módulo. Por exemplo, `producao` não tem pacote no `shared`, porque só o `PedidoService` chama esse código, dentro do servidor. Não crie `module-info.java`: o mesmo pacote em dois módulos Maven só funciona sem ele.
 
 O pacote raiz é `coreerp`. Classe nova vai sempre em `coreerp.<módulo>.<camada>`, nunca direto no `coreerp` nem em `org.example`.
+
+### Como as máquinas conversam (base técnica)
+
+A estação nunca acessa o banco. As telas usam um **contrato** do `shared` (uma interface `XxxRemoto`), e o RMI leva cada chamada até o servidor, que aplica as regras e grava no PostgreSQL. O caminho de uma chamada, com o login como exemplo:
+
+```
+Estação                                     Servidor
+TelaLogin                                   AppServidor (publica os módulos na porta 1099)
+  └ ConexaoHost.usuarios() ──── RMI ────►     └ UsuarioRemotoProvisorio  (depois: UsuarioRemotoImpl → service → DAO → PostgreSQL)
+        .entrar(login, senha)  ◄── UsuarioDTO ou RegraDeNegocioException
+```
+
+Onde fica cada peça:
+
+| Peça | Onde | O que faz |
+| :--- | :--- | :--- |
+| `Rede` | `shared/.../comum/` | Portas (1099 no servidor, 1100 nas estações), nome de cada contrato no registro, IP que a máquina anuncia |
+| `XxxRemoto` + `XxxDTO` | `shared/.../<módulo>/` | O contrato: o que a estação pode pedir e o que volta pela rede |
+| `AppServidor` | `server/.../servidor/` | Liga o servidor e publica um objeto por contrato (`publicarModulos`) |
+| `ServidorRmi` | `server/.../servidor/` | O registro RMI: `publicar(XxxRemoto.class, implementacao)` |
+| `XxxRemotoImpl` | `server/.../<módulo>/remoto/` | Recebe a chamada, converte DTO ↔ entidade e chama o service do módulo |
+| `ConexaoHost` | `client/.../principal/` | Um método por módulo: é aqui que as telas pegam os contratos |
+| `RemotoSobDemanda` | `client/.../principal/` | Procura o servidor na hora da chamada e reconecta se ele for reiniciado |
+
+Andamento da base técnica:
+
+| Passo | O que | Situação |
+| :--- | :--- | :--- |
+| 1 | Login pela rede (ainda sem banco) | ✅ |
+| 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | a fazer |
+| 3 | Avisos do servidor para as estações (callback) | a fazer |
+| 4 | Contratos dos módulos do MVP | a fazer |
+| 5 | `.jar` e scripts para rodar sem o IntelliJ | a fazer |
+
+### Ligar o seu módulo na rede
+
+Exemplo com Pedidos. Troque `Pedido` pelo seu módulo.
+
+1. **DTO no `shared`:** `coreerp.pedido.PedidoDTO`, um `record` que `implements Serializable`, só com tipos simples (`int`, `String`, `BigDecimal`, `LocalDateTime`, enums, outros DTOs). **Nunca** coloque a entidade do Hibernate num DTO.
+2. **Contrato no `shared`:** `coreerp.pedido.PedidoRemoto extends Remote`. Todo método declara `throws RemoteException` e recebe e devolve DTOs. Erro de regra é `RegraDeNegocioException`.
+3. **Implementação no `server`:** `coreerp.pedido.remoto.PedidoRemotoImpl implements PedidoRemoto`. Ela converte DTO ↔ entidade e chama o `PedidoService`. A regra de negócio continua no service.
+4. **Publicar:** uma linha em `AppServidor.publicarModulos`:
+   ```java
+   servidor.publicar(PedidoRemoto.class, new PedidoRemotoImpl(...));
+   ```
+5. **Estação:** um método em `ConexaoHost`:
+   ```java
+   public static PedidoRemoto pedidos() {
+       return remoto(PedidoRemoto.class);
+   }
+   ```
+6. **Tela:** chame `ConexaoHost.pedidos()` dentro de um `SwingWorker` (veja a `TelaLogin`). Mostre a mensagem da `RegraDeNegocioException`. Uma `RemoteException` quer dizer que o servidor está fora do ar.
 
 ---
 
@@ -136,6 +199,35 @@ Precisa terminar em `BUILD SUCCESS`. Se aparecer `Tests run: 0`, os testes não 
 | :--- | :--- |
 | Host (server) | `server/.../coreerp/servidor/AppServidor.java` |
 | Estação (client) | `client/.../coreerp/principal/AppCliente.java` |
+
+**Abra primeiro o `AppServidor`, depois o `AppCliente`.** Numa máquina só, não precisa configurar nada (a estação procura o servidor em `localhost`). O console do servidor mostra:
+
+```
+Servidor do CoreERP no ar.
+  IP:     192.168.0.10
+  Porta:  1099
+  Módulos: UsuarioRemoto
+Nas estações: -Dcoreerp.servidor=192.168.0.10
+```
+
+Enquanto o login de verdade (M01) não fica pronto, o servidor aceita os usuários de teste `lucas`/`1234`, `leonor`/`1234`, `jose`/`1234` e `admin`/`admin`.
+
+**Em máquinas diferentes** (servidor numa, estação em outra, na mesma rede):
+
+1. Na máquina do servidor, libere a porta **1099** (TCP, entrada) no firewall:
+   - Windows (PowerShell como administrador): `netsh advfirewall firewall add rule name="CoreERP servidor" dir=in action=allow protocol=TCP localport=1099`
+   - Linux com ufw: `sudo ufw allow 1099/tcp`
+2. Rode o `AppServidor` e anote o IP que aparece no console.
+3. Na estação, no IntelliJ: **Run > Edit Configurations > AppCliente > Modify options > Add VM options** e coloque `-Dcoreerp.servidor=IP_DO_SERVIDOR`.
+4. Rode o `AppCliente` e faça o login.
+
+As opções aceitas:
+
+| Opção | Onde | Para quê |
+| :--- | :--- | :--- |
+| `-Dcoreerp.servidor=192.168.0.10` | estação | IP do servidor (padrão: `localhost`) |
+| `-Dcoreerp.porta=1099` | os dois | Trocar a porta (tem que ser a mesma nos dois lados) |
+| `-Djava.rmi.server.hostname=192.168.0.10` | servidor | Forçar o IP anunciado, se o descoberto sozinho estiver errado |
 
 ---
 
@@ -294,7 +386,15 @@ Se aparecer "not found" no `git branch -m`, rode só `git switch develop-SeuNome
 git fetch origin --tags --force
 ```
 
-**`Tests run: 0` no `mvn clean test`.** Confira se você rodou o comando na pasta raiz (a do pom pai) e se os testes estão em `server/src/test/java`, com o nome terminando em `Test`.
+**`Tests run: 0` no `mvn clean test`.** Confira se você rodou o comando na pasta raiz (a do pom pai) e se os testes estão em `server/src/test/java` ou `client/src/test/java`, com o nome terminando em `Test`.
+
+**A tela de login diz "Não foi possível falar com o servidor".** Confira, nesta ordem: o `AppServidor` está rodando? O `-Dcoreerp.servidor` da estação tem o IP que o servidor mostrou no console? As duas máquinas estão na mesma rede (`ping IP_DO_SERVIDOR`)? A porta 1099 está liberada no firewall do servidor ([seção 4](#4-rodar-o-projeto))?
+
+**O `AppServidor` não abre: `Port already in use: 1099`.** Já tem um servidor aberto. Pare o anterior no IntelliJ (botão ■ vermelho) e rode de novo.
+
+**O servidor mostra um IP errado** (`127.0.1.1`, ou o IP de Docker, VirtualBox ou VPN). Rode o `AppServidor` com `-Djava.rmi.server.hostname=IP_CERTO` nas VM options, e use esse mesmo IP no `-Dcoreerp.servidor` das estações.
+
+**Erro "O servidor ... não publicou o XxxRemoto".** Falta a linha `servidor.publicar(XxxRemoto.class, ...)` no `AppServidor.publicarModulos` ([Ligar o seu módulo na rede](#ligar-o-seu-módulo-na-rede)).
 
 **Perdi minha branch local.** Se ela está no GitHub:
 

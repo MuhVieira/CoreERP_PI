@@ -1,38 +1,59 @@
 package coreerp.principal;
 
-import coreerp.login.UsuarioServiceProvisorio;
-import coreerp.usuario.UsuarioService;
+import coreerp.comum.Rede;
+import coreerp.usuario.UsuarioRemoto;
+
+import java.rmi.Remote;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Único lugar da estação que sabe de onde vêm os services do Host.
+ * Único lugar da estação que sabe onde está o servidor.
  *
- * <p><b>Hoje:</b> devolve um service provisório, que roda aqui mesmo na estação,
- * para as telas poderem ser feitas antes do Host ficar pronto.</p>
+ * <p>Cada método devolve um contrato do {@code shared} (ex.: {@link UsuarioRemoto}).
+ * As telas chamam os métodos dele como se o objeto estivesse na estação, e o RMI leva a
+ * chamada até o servidor. Um erro de rede chega na tela como {@link java.rmi.RemoteException},
+ * e um erro de regra, como {@link coreerp.comum.RegraDeNegocioException}.</p>
  *
- * <p><b>Próxima etapa (RMI):</b> trocar o corpo dos métodos por uma busca no
- * registro RMI do Host. As telas não mudam nada, porque só conhecem a interface:</p>
+ * <p>O IP do servidor vem de {@code -Dcoreerp.servidor=192.168.0.10}
+ * (sem ela, {@code localhost}, para rodar tudo numa máquina só).</p>
  *
+ * <p>Para ligar um módulo novo, crie um método igual a {@link #usuarios()}:</p>
  * <pre>{@code
- * Registry registro = LocateRegistry.getRegistry(IP_DO_HOST, 1099);
- * return (UsuarioService) registro.lookup("UsuarioService");
+ * public static PedidoRemoto pedidos() {
+ *     return remoto(PedidoRemoto.class);
+ * }
  * }</pre>
  */
 public final class ConexaoHost {
 
-    private static UsuarioService usuarioService;
+    private static final Map<Class<?>, Remote> REMOTOS = new ConcurrentHashMap<>();
 
     private ConexaoHost() {
     }
 
     /**
-     * O service de login (M01).
+     * O login (M01).
      *
-     * @return o service que confere usuário e senha
+     * @return o contrato que confere usuário e senha no servidor
      */
-    public static synchronized UsuarioService usuarios() {
-        if (usuarioService == null) {
-            usuarioService = new UsuarioServiceProvisorio();
-        }
-        return usuarioService;
+    public static UsuarioRemoto usuarios() {
+        return remoto(UsuarioRemoto.class);
+    }
+
+    /**
+     * IP ou nome do servidor, lido de {@value Rede#PROPRIEDADE_SERVIDOR}.
+     *
+     * @return o endereço configurado, ou {@code localhost}
+     */
+    public static String enderecoDoServidor() {
+        String valor = System.getProperty(Rede.PROPRIEDADE_SERVIDOR);
+        return valor == null || valor.isBlank() ? "localhost" : valor.trim();
+    }
+
+    private static <T extends Remote> T remoto(Class<T> contrato) {
+        Remote representante = REMOTOS.computeIfAbsent(contrato,
+                c -> RemotoSobDemanda.criar(contrato, enderecoDoServidor(), Rede.portaDoServidor()));
+        return contrato.cast(representante);
     }
 }
