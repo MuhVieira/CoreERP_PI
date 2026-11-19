@@ -1,6 +1,7 @@
 package coreerp.principal;
 
 import coreerp.comum.Rede;
+import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.usuario.UsuarioRemoto;
 
 import java.rmi.Remote;
@@ -39,6 +40,15 @@ public final class ConexaoHost {
      */
     public static UsuarioRemoto usuarios() {
         return remoto(UsuarioRemoto.class);
+    }
+
+    /**
+     * O Financeiro (M08): contas a pagar, contas a receber e fluxo de caixa.
+     *
+     * @return o contrato do Financeiro no servidor
+     */
+    public static FinanceiroRemoto financeiro() {
+        return remoto(FinanceiroRemoto.class);
     }
 
     /**

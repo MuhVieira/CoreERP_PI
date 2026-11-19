@@ -203,4 +203,6 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 >- feat: Financeiro (M08) no servidor: contas a pagar (lançar, pagar e cancelar com motivo), contas a receber (geradas pelo pedido, recebidas em partes, saldo = total − recebido, RN04) e fluxo de caixa por semana, realizado e previsto (RF03, RF04, RF05). As contas ficam na memória do servidor até o banco ser ligado.
 >- Para a Dupla 1: quando o pedido for aprovado, o `PedidoService` chama `ContaReceberService.gerarParaPedido`; a cada pagamento, o `PagamentoService` chama `registrarRecebimentoDoPedido`.
 >- test: 37 testes do Financeiro (contas, services e fluxo de caixa).
+>- feat: Financeiro pela rede: contrato `FinanceiroRemoto` no `shared`, `FinanceiroRemotoImpl` publicado no `AppServidor` e `ConexaoHost.financeiro()` na estação. O servidor começa com contas de exemplo (`provisorio.FinanceiroDeExemplo`).
+>- test: 4 testes do Financeiro com RMI de verdade. O `ServidorRmiTest` passa a esperar os 2 módulos publicados (`UsuarioRemoto` e `FinanceiroRemoto`).
 ---
