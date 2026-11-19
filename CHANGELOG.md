@@ -199,4 +199,5 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 ## 18/11/26: Guilherme Carvalho — [Não lançado]
 
 >- feat: logo do CoreERP no menu e no login (imagem em `client/src/main/resources/imagens`), login no layout do design do grupo (frase "Tudo no controle.", formulário em cartão, "Primeiro acesso?", servidor da loja e versão do sistema) e ícone no botão Sair. A versão vem do `pom.xml` pelo `versao.properties` (filtering no pom do client).
+>- feat: Estoque mostra a validade de cada insumo (âmbar quando vence em até 7 dias, vermelho se já venceu) e filtra o que vence em até 7 dias. Clientes mostra pessoa física ou empresa com CPF/CNPJ, filtra as empresas e busca por CNPJ.
 ---
