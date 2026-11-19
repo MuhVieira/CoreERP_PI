@@ -2,6 +2,8 @@ package coreerp.principal;
 
 import coreerp.usuario.UsuarioDTO;
 import coreerp.visual.Botao;
+import coreerp.visual.Icone;
+import coreerp.visual.Logo;
 import coreerp.visual.PainelGradiente;
 import coreerp.visual.Tema;
 
@@ -32,7 +34,7 @@ import java.util.function.Consumer;
  * O menu lateral (sidebar) do backoffice, igual ao protótipo.
  *
  * <ul>
- *   <li>topo: a marca "CoreERP" e o nome da loja;</li>
+ *   <li>topo: a logo do CoreERP e o nome da loja;</li>
  *   <li>meio: os módulos, separados nos grupos Operação, Gestão e Sistema.
  *       Só aparecem os módulos que o papel do usuário pode ver (RN01);
  *       grupo sem nenhum item some;</li>
@@ -82,18 +84,18 @@ public class BarraLateral extends PainelGradiente {
     private JComponent criarMarca() {
         JPanel marca = transparente(new JPanel());
         marca.setLayout(new BoxLayout(marca, BoxLayout.Y_AXIS));
-        marca.setBorder(BorderFactory.createEmptyBorder(16, 20, 14, 14)); // altura de 68px no design
+        marca.setBorder(BorderFactory.createEmptyBorder(16, 18, 12, 14));
 
-        JLabel nome = new JLabel("CoreERP");
-        nome.setFont(Tema.fonte(Tema.Peso.NEGRITO, 18f));
-        nome.setForeground(Color.WHITE);
+        JComponent logo = Logo.criar(30);
+        logo.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel loja = new JLabel("Sabor & Magia Confeitaria");
         loja.setFont(Tema.fonte(Tema.Peso.REGULAR, Tema.FS_LEGENDA));
         loja.setForeground(Tema.MARCA_TEXTO_SUAVE);
+        loja.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        marca.add(nome);
-        marca.add(Box.createVerticalStrut(2));
+        marca.add(logo);
+        marca.add(Box.createVerticalStrut(4));
         marca.add(loja);
         return marca;
     }
@@ -162,7 +164,7 @@ public class BarraLateral extends PainelGradiente {
         textos.add(papel);
         textos.add(Box.createVerticalGlue());
 
-        Botao sair = new Botao("Sair", Botao.Estilo.SOBRE_MARCA);
+        Botao sair = new Botao("Sair", Icone.LOG_OUT, Botao.Estilo.SOBRE_MARCA);
         sair.setFont(Tema.fonte(Tema.Peso.MEDIO, Tema.FS_PEQUENO));
         sair.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
         sair.addActionListener(e -> aoSair.run());

@@ -36,4 +36,28 @@
             <artifactId>junit-jupiter</artifactId>
         </dependency>
     </dependencies>
+
+    <build>
+        <!--
+            O versao.properties recebe a versão deste pom (${project.version}) na compilação,
+            para a tela de login mostrar "CoreERP 6.0.0". Só ele passa pelo filtro:
+            fontes e imagens são binárias e estragariam se o Maven tentasse trocar texto nelas.
+        -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>versao.properties</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>versao.properties</exclude>
+                </excludes>
+            </resource>
+        </resources>
+    </build>
 </project>
