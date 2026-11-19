@@ -205,4 +205,5 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 >- test: 37 testes do Financeiro (contas, services e fluxo de caixa).
 >- feat: Financeiro pela rede: contrato `FinanceiroRemoto` no `shared`, `FinanceiroRemotoImpl` publicado no `AppServidor` e `ConexaoHost.financeiro()` na estação. O servidor começa com contas de exemplo (`provisorio.FinanceiroDeExemplo`).
 >- test: 4 testes do Financeiro com RMI de verdade. O `ServidorRmiTest` passa a esperar os 2 módulos publicados (`UsuarioRemoto` e `FinanceiroRemoto`).
+>- feat: tela do Financeiro busca as contas e o fluxo de caixa no servidor: lançar despesa, marcar pago, marcar recebido (inteiro ou em parte) e cancelar com motivo. A aba "Lucro por pedido" continua com dados de exemplo até os Pedidos estarem no servidor.
 ---
