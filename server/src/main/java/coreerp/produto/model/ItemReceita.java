@@ -1,6 +1,6 @@
 package coreerp.produto.model;
 
-import coreerp.provisorio.Insumo;
+import coreerp.insumo.model.Insumo;
 
 import java.math.BigDecimal;
 

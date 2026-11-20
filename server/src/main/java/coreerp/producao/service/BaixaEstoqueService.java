@@ -1,12 +1,12 @@
 package coreerp.producao.service;
 
+import coreerp.insumo.enums.MotivoMovimentacao;
+import coreerp.insumo.model.Insumo;
+import coreerp.insumo.model.MovimentacaoEstoque;
+import coreerp.insumo.service.EstoqueInsumoService;
 import coreerp.producao.model.FaltaInsumo;
 import coreerp.producao.model.ItemProducao;
 import coreerp.produto.model.ItemReceita;
-import coreerp.provisorio.EstoqueInsumoService;
-import coreerp.provisorio.Insumo;
-import coreerp.provisorio.MotivoMovimentacao;
-import coreerp.provisorio.MovimentacaoEstoque;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -19,7 +19,7 @@ import java.util.Map;
  * (UC18 Baixar estoque pela ficha técnica e UC19 Alertar estoque insuficiente).
  *
  * Fluxo esperado quando o pedido vai entrar em "Em Produção" (RN03):
- *   chamar {@link #verificarFaltas(List)};</li>
+ *   chamar {@link #verificarFaltas(List)};
  *   se a lista vier com itens, mostrar o alerta e pedir confirmação (RN10);
  *   com a lista vazia ou com a confirmação, chamar {@link #baixarEstoque(int, List)}.
  * Se o pedido for cancelado depois disso, chamar
@@ -125,8 +125,8 @@ public class BaixaEstoqueService {
         }
         BigDecimal valorPerdido = BigDecimal.ZERO;
         for (MovimentacaoEstoque saida : saidas) {
-            Insumo insumo = buscarInsumoObrigatorio(saida.idInsumo());
-            valorPerdido = valorPerdido.add(saida.quantidade().multiply(insumo.getCustoUnitario()));
+            Insumo insumo = buscarInsumoObrigatorio(saida.getIdInsumo());
+            valorPerdido = valorPerdido.add(saida.getQuantidade().multiply(insumo.getCustoUnitario()));
         }
         estoque.reclassificarComoPerda(idPedido);
         return valorPerdido;
@@ -141,7 +141,7 @@ public class BaixaEstoqueService {
     private List<MovimentacaoEstoque> saidasDeProducao(int idPedido) {
         List<MovimentacaoEstoque> deProducao = new ArrayList<>();
         for (MovimentacaoEstoque saida : estoque.listarSaidasDoPedido(idPedido)) {
-            if (saida.motivo() == MotivoMovimentacao.PRODUCAO) {
+            if (saida.getMotivoMovimentacao() == MotivoMovimentacao.PRODUCAO) {
                 deProducao.add(saida);
             }
         }

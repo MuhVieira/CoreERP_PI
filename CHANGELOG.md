@@ -195,3 +195,10 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 
 >- test: 21 testes do `EstoqueInsumoService` com H2 em memória (109 no total).
 ---
+
+## 20/11/26: Jefferson Lima — [Não lançado]
+
+>- feat!: a ficha técnica (`ItemReceita`) e a baixa de estoque (`BaixaEstoqueService`) passam a usar o `Insumo`, a `MovimentacaoEstoque`, o `MotivoMovimentacao` e o `EstoqueInsumoService` do módulo `insumo`. O pacote `provisorio` foi removido, junto com o `EstoqueInsumoEmMemoriaTest` (o mesmo contrato já é testado no `EstoqueInsumoServiceTest`).
+>- test: `BaixaEstoqueServiceTest` passa a usar o `EstoqueInsumoServiceImpl` com H2 em memória; `ProdutoTest` e `ProdutoServiceTest` montam o `Insumo` pelo construtor do módulo `insumo`.
+>- docs: remove um `</li>` solto no Javadoc do `BaixaEstoqueService`, que fazia o `mvn javadoc:javadoc` falhar.
+---
