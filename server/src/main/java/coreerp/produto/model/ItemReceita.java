@@ -1,6 +1,10 @@
 package coreerp.produto.model;
 
 import coreerp.insumo.model.Insumo;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 
 import java.math.BigDecimal;
 
@@ -8,12 +12,18 @@ import java.math.BigDecimal;
  * Item da ficha técnica de um produto: insumo e a quantidade dele usada
  * para fazer uma unidade do produto (ex.: 300 g de farinha para um bolo).
  *
- * Corresponde à tabela {@code Receita_Contem} do modelo lógico do banco.
+ * Gravado na tabela {@code receita} junto com o produto: o item não tem
+ * identificador próprio e só existe dentro do produto (composição).
  * A quantidade usa a mesma unidade de medida do insumo.
  */
+@Embeddable
 public class ItemReceita {
 
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "id_insumo", nullable = false)
     private Insumo insumo;
+
+    @Column(name = "quantidade_utilizada", nullable = false, precision = 12, scale = 3)
     private BigDecimal quantidadeUtilizada;
 
     /**

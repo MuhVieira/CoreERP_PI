@@ -1,5 +1,16 @@
 package coreerp.produto.model;
 
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Table;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -9,15 +20,29 @@ import java.util.List;
  * Produto vendido pela loja (ex.: bolo, brigadeiro, torta), com o preço de venda
  * e a ficha técnica (os insumos usados para fazer uma unidade do produto).
  *
- * Corresponde à tabela {@code Produto} do modelo lógico do banco. Os itens
- * da ficha técnica correspondem à tabela {@code Receita_Contem}.
+ * Gravado na tabela {@code produto}; os itens da ficha técnica ficam na
+ * tabela {@code receita}. As colunas {@code quantidade} e {@code data_validade}
+ * da tabela não são usadas: o produto é feito sob encomenda, e estoque e
+ * validade pertencem ao insumo.
  */
+@Entity
+@Table(name = "produto")
 public class Produto {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_produto")
     private int idProduto;
+
+    @Column(name = "nome", nullable = false, length = 120)
     private String nome;
+
+    @Column(name = "preco_unitario", nullable = false, precision = 12, scale = 2)
     private BigDecimal precoUnitario;
-    private final List<ItemReceita> itensReceita = new ArrayList<>();
+
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "receita", joinColumns = @JoinColumn(name = "id_produto"))
+    private List<ItemReceita> itensReceita = new ArrayList<>();
 
     /**
      * Construtor vazio, exigido por bibliotecas que montam o objeto sozinhas.

@@ -202,3 +202,10 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 >- test: `BaixaEstoqueServiceTest` passa a usar o `EstoqueInsumoServiceImpl` com H2 em memória; `ProdutoTest` e `ProdutoServiceTest` montam o `Insumo` pelo construtor do módulo `insumo`.
 >- docs: remove um `</li>` solto no Javadoc do `BaixaEstoqueService`, que fazia o `mvn javadoc:javadoc` falhar.
 ---
+
+## 21/11/26: Jefferson Lima — [Não lançado]
+
+>- feat: `Produto` e `ItemReceita` mapeados no Hibernate: o produto na tabela `produto` e a ficha técnica na tabela `receita` (`@ElementCollection` com `ItemReceita` como `@Embeddable`, já que o item só existe dentro do produto). As colunas `quantidade` e `data_validade` da tabela `produto` não são mapeadas.
+>- feat: `ProdutoHibernateDAO`, implementação do `ProdutoDAO` no banco, com um `EntityManager` por operação e transação nas gravações (mesmo padrão do `EstoqueInsumoServiceImpl`). O `ProdutoService` não muda.
+>- test: `ProdutoHibernateDAOTest` com 8 testes em H2 (gravar e reler com a ficha técnica, buscas, atualização, exclusão com a ficha, ordem da listagem e o `ProdutoService` usando o banco).
+---
