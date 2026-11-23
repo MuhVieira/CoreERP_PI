@@ -48,11 +48,11 @@ CoreERP_PI/
 ├── client/          telas Swing (design system no pacote visual)
 │   └── src/main/java/coreerp/principal/AppCliente.java
 ├── banco/           modelagem e scripts do PostgreSQL (vem da branch DataBase, do Gustavo)
-│   └── modelagem/03-fisico/   00_reset, 01_schema, 02_testes, 03_dados, 04_consultas
+│   └── modelagem/03-fisico/   00_reset, 01_schema, 02_testes, 03_dados
 └── CHANGELOG.md
 ```
 
-A pasta `banco/` não é um módulo Maven: o build não usa nada dela. Quem altera o que está dentro é o Gustavo, na branch `DataBase`, e o integrador traz para a `main` ([seção 8](#trazer-a-database-pasta-banco)).
+A pasta `banco/` não é um módulo Maven: o build não usa nada dela. Ela tem só os scripts que preparam o PostgreSQL do servidor (`00_reset` apaga tudo, `01_schema` cria as tabelas, `02_testes` confere as regras do banco e desfaz tudo no fim, `03_dados` carrega os dados de teste). Os modelos conceitual e lógico, as consultas e as entregas de Banco de Dados ficam só na branch `DataBase`. Quem altera os scripts é o Gustavo, na `DataBase`, e o integrador traz para a `main` ([seção 8](#trazer-a-database-pasta-banco)).
 
 Os pacotes são organizados **por módulo do sistema**, com as camadas dentro:
 
@@ -433,7 +433,16 @@ A `DataBase` entra na `main` por um merge de subárvore: o histórico dela fica 
 git switch main && git pull && git fetch origin && git merge --no-edit -Xsubtree=banco origin/DataBase && git show --stat HEAD | tail -5 && mvn clean test -Dcoreerp.banco.testar=true
 ```
 
-Todos os arquivos do `git show --stat` precisam começar com `banco/`. Se o schema mudou, recarregue o banco ([seção 4](#banco-de-dados-postgresql)) antes do `mvn`: o `PersistenciaPostgresTest` mostra qual entidade deixou de bater com as tabelas. A versão segue o passo 2 acima: tabela ou coluna nova é `feat`; tabela ou coluna que some ou muda de nome, e quebra o mapeamento de alguém, é `feat!`.
+Todos os arquivos do `git show --stat` precisam começar com `banco/`.
+
+A `main` só guarda os 4 scripts de `banco/modelagem/03-fisico/` (`00_reset`, `01_schema`, `02_testes` e `03_dados`). Se o Gustavo mexer em algo que não está na `main` (as consultas, os modelos, as entregas), o merge para com `CONFLICT (modify/delete)`. Arquivos novos dele também aparecem em `banco/`. Antes de concluir, tire tudo o que não é um desses 4 scripts e termine o merge:
+
+```bash
+git status --short banco/
+git rm -q CAMINHO_DO_ARQUIVO && git commit --no-edit
+```
+
+Se o schema mudou, recarregue o banco ([seção 4](#banco-de-dados-postgresql)) antes do `mvn`: o `PersistenciaPostgresTest` mostra qual entidade deixou de bater com as tabelas. A versão segue o passo 2 acima: tabela ou coluna nova é `feat`; tabela ou coluna que some ou muda de nome, e quebra o mapeamento de alguém, é `feat!`.
 
 ---
 

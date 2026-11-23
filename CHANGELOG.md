@@ -208,3 +208,9 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- feat: a branch `DataBase` do Gustavo (modelos conceitual e lógico, scripts do PostgreSQL `00_reset` a `04_consultas` e as entregas E1 e E2 de Banco de Dados) entra na `main` pela pasta `banco/`, com um merge de subárvore: o histórico da `DataBase` fica na `main`, e nada fora de `banco/` muda. A branch `DataBase` continua como está.
 >- docs: README com a pasta `banco/` na estrutura, os comandos do schema com `psql -f banco/...`, a regra da `DataBase` na seção 5, como trazer as atualizações dela com `-Xsubtree=banco` (seção 8) e o que fazer se o merge for feito sem a subárvore (seção 9).
 ---
+
+## 23/11/26: Lucas Neves — [Não lançado]
+
+>- chore: a pasta `banco/` fica só com os scripts que preparam o PostgreSQL do servidor (`00_reset`, `01_schema`, `02_testes` e `03_dados`). Saíram as entregas E1 e E2, o guia de BD, os modelos conceitual e lógico, o `04_consultas.sql`, o `banco_erpcore_schema.txt` (cópia do `01_schema.sql`) e o README, o CHECKLIST e o `.gitignore` da `DataBase`. Tudo isso continua na branch `DataBase` e na tag `v7.2.0`.
+>- docs: README com a pasta `banco/` enxuta (seção 1) e como resolver o conflito quando o Gustavo alterar um arquivo que não está na `main` (seção 8).
+---
