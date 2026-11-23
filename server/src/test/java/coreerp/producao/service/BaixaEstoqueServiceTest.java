@@ -1,13 +1,17 @@
 package coreerp.producao.service;
 
+import coreerp.insumo.enums.MotivoMovimentacao;
+import coreerp.insumo.model.Insumo;
+import coreerp.insumo.model.MovimentacaoEstoque;
+import coreerp.insumo.service.EstoqueInsumoService;
+import coreerp.insumo.service.EstoqueInsumoServiceImpl;
 import coreerp.producao.model.FaltaInsumo;
 import coreerp.producao.model.ItemProducao;
 import coreerp.produto.model.ItemReceita;
 import coreerp.produto.model.Produto;
-import coreerp.provisorio.EstoqueInsumoEmMemoria;
-import coreerp.provisorio.Insumo;
-import coreerp.provisorio.MotivoMovimentacao;
-import coreerp.provisorio.MovimentacaoEstoque;
+import org.hibernate.SessionFactory;
+import org.hibernate.cfg.Configuration;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -17,9 +21,14 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Testes da baixa de estoque usando o serviço de estoque de insumos de verdade,
+ * com banco H2 em memória (mesma configuração do EstoqueInsumoServiceTest).
+ */
 class BaixaEstoqueServiceTest {
 
-    private EstoqueInsumoEmMemoria estoque;
+    private SessionFactory sessionFactory;
+    private EstoqueInsumoService estoque;
     private BaixaEstoqueService service;
     private Insumo farinha;
     private Insumo ovo;
@@ -30,15 +39,23 @@ class BaixaEstoqueServiceTest {
 
     @BeforeEach
     void prepararDados() {
-        farinha = new Insumo(1, "Farinha de trigo", "g", new BigDecimal("1000"), new BigDecimal("0.0065"));
-        ovo = new Insumo(2, "Ovo", "un", new BigDecimal("5"), new BigDecimal("0.80"));
-        chocolate = new Insumo(3, "Chocolate em pó", "g", new BigDecimal("500"), new BigDecimal("0.04"));
+        Configuration configuracao = new Configuration();
+        configuracao.addAnnotatedClass(Insumo.class);
+        configuracao.addAnnotatedClass(MovimentacaoEstoque.class);
+        configuracao.setProperty("hibernate.connection.driver_class", "org.h2.Driver");
+        configuracao.setProperty("hibernate.connection.url",
+                "jdbc:h2:mem:baixa_teste_" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
+        configuracao.setProperty("hibernate.connection.username", "sa");
+        configuracao.setProperty("hibernate.connection.password", "");
+        configuracao.setProperty("hibernate.hbm2ddl.auto", "create-drop");
+        sessionFactory = configuracao.buildSessionFactory();
 
-        estoque = new EstoqueInsumoEmMemoria();
-        estoque.adicionarInsumo(farinha);
-        estoque.adicionarInsumo(ovo);
-        estoque.adicionarInsumo(chocolate);
+        estoque = new EstoqueInsumoServiceImpl(sessionFactory);
         service = new BaixaEstoqueService(estoque);
+
+        farinha = novoInsumo("Farinha de trigo", "g", "1000", "0.0065");
+        ovo = novoInsumo("Ovo", "un", "5", "0.80");
+        chocolate = novoInsumo("Chocolate em pó", "g", "500", "0.04");
 
         bolo = new Produto(1, "Bolo simples", new BigDecimal("60.00"));
         bolo.adicionarItemReceita(new ItemReceita(farinha, new BigDecimal("300")));
@@ -50,6 +67,21 @@ class BaixaEstoqueServiceTest {
         torta = new Produto(3, "Torta de limão", new BigDecimal("80.00"));
         torta.adicionarItemReceita(new ItemReceita(farinha, new BigDecimal("200")));
         torta.adicionarItemReceita(new ItemReceita(ovo, new BigDecimal("2")));
+    }
+
+    @AfterEach
+    void encerrar() {
+        sessionFactory.close();
+    }
+
+    private Insumo novoInsumo(String nome, String unidade, String estoqueInicial, String custo) {
+        Insumo insumo = new Insumo(nome, unidade, BigDecimal.ZERO, new BigDecimal(custo));
+        insumo.setQuantidadeEstoque(new BigDecimal(estoqueInicial));
+        return estoque.cadastrarInsumo(insumo);
+    }
+
+    private BigDecimal estoqueDe(Insumo insumo) {
+        return estoque.buscarInsumo(insumo.getIdInsumo()).getQuantidadeEstoque();
     }
 
     private List<ItemProducao> pedidoGrande() {
@@ -65,9 +97,9 @@ class BaixaEstoqueServiceTest {
     void calcularConsumoMultiplicaPelaQuantidadeESomaInsumosRepetidos() {
         Map<Integer, BigDecimal> consumo = service.calcularConsumo(pedidoGrande());
 
-        assertValor("800", consumo.get(1));
-        assertValor("8", consumo.get(2));
-        assertValor("200", consumo.get(3));
+        assertValor("800", consumo.get(farinha.getIdInsumo()));
+        assertValor("8", consumo.get(ovo.getIdInsumo()));
+        assertValor("200", consumo.get(chocolate.getIdInsumo()));
     }
 
     @Test
@@ -84,16 +116,16 @@ class BaixaEstoqueServiceTest {
         assertValor("8", faltas.get(0).necessario());
         assertValor("5", faltas.get(0).disponivel());
         assertValor("3", faltas.get(0).faltante());
-        assertValor("5", ovo.getQuantidadeEstoque());
+        assertValor("5", estoqueDe(ovo));
     }
 
     @Test
     void baixarEstoqueDescontaCadaInsumoMesmoFicandoNegativo() {
         service.baixarEstoque(10, pedidoGrande());
 
-        assertValor("200", farinha.getQuantidadeEstoque());
-        assertValor("-3", ovo.getQuantidadeEstoque());
-        assertValor("300", chocolate.getQuantidadeEstoque());
+        assertValor("200", estoqueDe(farinha));
+        assertValor("-3", estoqueDe(ovo));
+        assertValor("300", estoqueDe(chocolate));
         assertEquals(3, estoque.listarSaidasDoPedido(10).size());
     }
 
@@ -102,18 +134,19 @@ class BaixaEstoqueServiceTest {
         service.baixarEstoque(10, pedidoGrande());
 
         assertThrows(IllegalStateException.class, () -> service.baixarEstoque(10, pedidoGrande()));
-        assertValor("200", farinha.getQuantidadeEstoque());
+        assertValor("200", estoqueDe(farinha));
     }
 
     @Test
     void insumoInexistenteNaoBaixaNada() {
-        Insumo fantasma = new Insumo(99, "Insumo fora do estoque", "g", BigDecimal.ONE, BigDecimal.ONE);
+        Insumo fantasma = new Insumo("Insumo fora do estoque", "g", BigDecimal.ZERO, BigDecimal.ONE);
+        fantasma.setIdInsumo(9999);
         Produto estranho = new Produto(4, "Produto estranho", new BigDecimal("10.00"));
         estranho.adicionarItemReceita(new ItemReceita(fantasma, BigDecimal.ONE));
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.baixarEstoque(10, List.of(new ItemProducao(bolo, 1), new ItemProducao(estranho, 1))));
-        assertValor("1000", farinha.getQuantidadeEstoque());
+        assertValor("1000", estoqueDe(farinha));
         assertTrue(estoque.listarSaidasDoPedido(10).isEmpty());
     }
 
@@ -137,9 +170,9 @@ class BaixaEstoqueServiceTest {
         BigDecimal valorPerdido = service.registrarPerdaPorCancelamento(10);
 
         assertValor("19.60", valorPerdido);
-        assertValor("200", farinha.getQuantidadeEstoque());
+        assertValor("200", estoqueDe(farinha));
         for (MovimentacaoEstoque saida : estoque.listarSaidasDoPedido(10)) {
-            assertEquals(MotivoMovimentacao.PERDA, saida.motivo());
+            assertEquals(MotivoMovimentacao.PERDA, saida.getMotivoMovimentacao());
         }
         assertThrows(IllegalStateException.class, () -> service.baixarEstoque(10, pedidoGrande()));
     }

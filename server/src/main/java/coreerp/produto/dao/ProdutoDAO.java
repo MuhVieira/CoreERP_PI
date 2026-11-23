@@ -9,7 +9,7 @@ import java.util.List;
  *
  * Esta interface diz o que pode ser feito com os produtos guardados,
  * sem dizer onde eles ficam. Cada implementação decide: em memória
- * ({@link ProdutoEmMemoriaDAO}) ou no banco de dados.
+ * ({@link ProdutoEmMemoriaDAO}) ou no banco de dados ({@link ProdutoHibernateDAO}).
  */
 public interface ProdutoDAO {
 

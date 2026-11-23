@@ -207,3 +207,16 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 >- test: 4 testes do Financeiro com RMI de verdade. O `ServidorRmiTest` passa a esperar os 2 módulos publicados (`UsuarioRemoto` e `FinanceiroRemoto`).
 >- feat: tela do Financeiro busca as contas e o fluxo de caixa no servidor: lançar despesa, marcar pago, marcar recebido (inteiro ou em parte) e cancelar com motivo. A aba "Lucro por pedido" continua com dados de exemplo até os Pedidos estarem no servidor.
 ---
+## 20/11/26: Jefferson Lima — [Não lançado]
+
+>- feat!: a ficha técnica (`ItemReceita`) e a baixa de estoque (`BaixaEstoqueService`) passam a usar o `Insumo`, a `MovimentacaoEstoque`, o `MotivoMovimentacao` e o `EstoqueInsumoService` do módulo `insumo`. O pacote `provisorio` foi removido, junto com o `EstoqueInsumoEmMemoriaTest` (o mesmo contrato já é testado no `EstoqueInsumoServiceTest`).
+>- test: `BaixaEstoqueServiceTest` passa a usar o `EstoqueInsumoServiceImpl` com H2 em memória; `ProdutoTest` e `ProdutoServiceTest` montam o `Insumo` pelo construtor do módulo `insumo`.
+>- docs: remove um `</li>` solto no Javadoc do `BaixaEstoqueService`, que fazia o `mvn javadoc:javadoc` falhar.
+---
+
+## 21/11/26: Jefferson Lima — [Não lançado]
+
+>- feat: `Produto` e `ItemReceita` mapeados no Hibernate: o produto na tabela `produto` e a ficha técnica na tabela `receita` (`@ElementCollection` com `ItemReceita` como `@Embeddable`, já que o item só existe dentro do produto). As colunas `quantidade` e `data_validade` da tabela `produto` não são mapeadas.
+>- feat: `ProdutoHibernateDAO`, implementação do `ProdutoDAO` no banco, com um `EntityManager` por operação e transação nas gravações (mesmo padrão do `EstoqueInsumoServiceImpl`). O `ProdutoService` não muda.
+>- test: `ProdutoHibernateDAOTest` com 8 testes em H2 (gravar e reler com a ficha técnica, buscas, atualização, exclusão com a ficha, ordem da listagem e o `ProdutoService` usando o banco).
+---

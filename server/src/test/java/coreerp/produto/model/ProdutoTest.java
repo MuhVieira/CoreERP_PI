@@ -1,6 +1,6 @@
 package coreerp.produto.model;
 
-import coreerp.provisorio.Insumo;
+import coreerp.insumo.model.Insumo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -16,9 +16,15 @@ class ProdutoTest {
 
     @BeforeEach
     void prepararDados() {
-        farinha = new Insumo(1, "Farinha de trigo", "g", new BigDecimal("5000"), new BigDecimal("0.0065"));
-        ovo = new Insumo(2, "Ovo", "un", new BigDecimal("30"), new BigDecimal("0.80"));
+        farinha = insumo(1, "Farinha de trigo", "g", "0.0065");
+        ovo = insumo(2, "Ovo", "un", "0.80");
         bolo = new Produto(1, "Bolo simples", new BigDecimal("60.00"));
+    }
+
+    private static Insumo insumo(int id, String nome, String unidade, String custoUnitario) {
+        Insumo insumo = new Insumo(nome, unidade, BigDecimal.ZERO, new BigDecimal(custoUnitario));
+        insumo.setIdInsumo(id);
+        return insumo;
     }
 
     private static void assertValor(String esperado, BigDecimal obtido) {

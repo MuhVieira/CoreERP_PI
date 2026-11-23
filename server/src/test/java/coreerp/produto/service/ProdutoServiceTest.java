@@ -3,7 +3,7 @@ package coreerp.produto.service;
 import coreerp.produto.dao.ProdutoEmMemoriaDAO;
 import coreerp.produto.model.ItemReceita;
 import coreerp.produto.model.Produto;
-import coreerp.provisorio.Insumo;
+import coreerp.insumo.model.Insumo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -20,8 +20,14 @@ class ProdutoServiceTest {
     @BeforeEach
     void prepararDados() {
         service = new ProdutoService(new ProdutoEmMemoriaDAO());
-        farinha = new Insumo(1, "Farinha de trigo", "g", new BigDecimal("5000"), new BigDecimal("0.0065"));
-        ovo = new Insumo(2, "Ovo", "un", new BigDecimal("30"), new BigDecimal("0.80"));
+        farinha = insumo(1, "Farinha de trigo", "g", "0.0065");
+        ovo = insumo(2, "Ovo", "un", "0.80");
+    }
+
+    private static Insumo insumo(int id, String nome, String unidade, String custoUnitario) {
+        Insumo insumo = new Insumo(nome, unidade, BigDecimal.ZERO, new BigDecimal(custoUnitario));
+        insumo.setIdInsumo(id);
+        return insumo;
     }
 
     private Produto boloComFichaTecnica() {
