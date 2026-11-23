@@ -1,4 +1,5 @@
 package coreerp.cliente.model;
+
 import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.util.List;
@@ -22,7 +23,7 @@ public class Cliente {
     private LocalDate dataNascimento;
 
     @ManyToOne(cascade = CascadeType.ALL)
-    @JoinColumn(name = "fk_endereço_id_endereço")
+    @JoinColumn(name = "fk_endereco_id_endereco")
     private Endereco endereco;
 
     @OneToMany(mappedBy = "cliente", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -90,6 +91,6 @@ public class Cliente {
 
     @Override
     public String toString() {
-        return "Cliente {" + "idCliente=" + idCliente + ", nome='" + nome + '\'' + ", cpfCnpj='" + cpfCnpj + '\'' + ", dataNascimento=" + dataNascimento + ", endereco=" + endereco + ", telefones=" + telefones + '}';
+        return "Cliente {" + "idCliente=" + idCliente + ", nome='" + nome + '\'' + ", cpfCnpj='" + cpfCnpj + '\'' + ", dataNascimento=" + dataNascimento + ", endereco=" + endereco + '}';
     }
 }
