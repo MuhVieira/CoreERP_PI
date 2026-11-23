@@ -213,4 +213,6 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 
 >- chore: a pasta `banco/` fica só com os scripts que preparam o PostgreSQL do servidor (`00_reset`, `01_schema`, `02_testes` e `03_dados`). Saíram as entregas E1 e E2, o guia de BD, os modelos conceitual e lógico, o `04_consultas.sql`, o `banco_erpcore_schema.txt` (cópia do `01_schema.sql`) e o README, o CHECKLIST e o `.gitignore` da `DataBase`. Tudo isso continua na branch `DataBase` e na tag `v7.2.0`.
 >- docs: README com a pasta `banco/` enxuta (seção 1) e como resolver o conflito quando o Gustavo alterar um arquivo que não está na `main` (seção 8).
+>- feat: `Pedido` com itens: `adicionarItem`/`removerItem` (ligam e desligam o item do pedido), `getItens()` sem alteração por fora e `calcularTotal()` (soma dos subtotais com as personalizações, 2 casas). Os itens só mudam em `AGUARDANDO_PAGAMENTO`: depois da baixa de estoque (RN03), o caminho é cancelar com perda (RN08) e registrar outro pedido.
+>- test: 9 testes novos no `PedidoTest` (lista vazia e total `0.00`, total com personalização, item nulo, remover item, item de outro pedido, lista sem alteração e os itens travados em `EM_PRODUCAO`).
 ---

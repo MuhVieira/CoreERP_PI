@@ -5,17 +5,23 @@ import coreerp.pedido.enums.FormaEntrega;
 import coreerp.pedido.enums.StatusPedido;
 import coreerp.pedido.enums.TipoPedido;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
-//  import java.util.ArrayList;-- Usado quando ItemPedido estiver pronto
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
-
-//
 /**
  * Pedido de um cliente da confeitaria (M05).
  *
  * <p>Todo pedido começa em {@link StatusPedido#AGUARDANDO_PAGAMENTO}. Não existe
  * {@code setStatus}: o status só muda por {@link #avancarPara(StatusPedido)} e
  * {@link #cancelar()}, que conferem se a mudança é permitida.</p>
+ *
+ * <p>Os itens só mudam enquanto o pedido está em {@link StatusPedido#AGUARDANDO_PAGAMENTO}:
+ * na entrada em produção o estoque é baixado (RN03), e depois disso o caminho para mudar o
+ * pedido é cancelá-lo, com o registro de perda (RN08), e registrar um novo.</p>
  */
 @Entity
 @Table(name = "pedidos")
@@ -47,14 +53,13 @@ public class Pedido {
     @Column(name = "status_pedido", nullable = false)
     private StatusPedido statusPedido = StatusPedido.AGUARDANDO_PAGAMENTO;
 
-//    @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
-//    private List<ItemPedido> itens=new ArrayList<>();
+    @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    private List<ItemPedido> itens = new ArrayList<>();
 
     @Column(name = "observacoes")
     private String observacoes;
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
-// Construtor vazio: o JPA exige para montar o objeto vindo do banco
 
     /**
      * Cria um pedido vazio, em {@link StatusPedido#AGUARDANDO_PAGAMENTO}. Também é usado pelo
@@ -64,15 +69,68 @@ public class Pedido {
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
 
-//  public void addItem(ItemPedido item){
-//      itens.add (item);
-//      itens.set ;
-//  }
+    /**
+     * Acrescenta um item ao pedido e liga o item a este pedido.
+     *
+     * @param item o item a acrescentar
+     * @throws RegraDeNegocioException se o item for nulo ou se o pedido já saiu de
+     *         {@link StatusPedido#AGUARDANDO_PAGAMENTO}
+     */
+    public void adicionarItem(ItemPedido item) {
+        garantirQueOsItensPodemMudar();
+        if (item == null) {
+            throw new RegraDeNegocioException("O item do pedido não pode ser vazio.");
+        }
+        item.setPedido(this);
+        itens.add(item);
+    }
 
-//  public void removeItem(ItemPedido item) {
-//      itens.remove(item);
-//      itens.set ;
-//  }
+    /**
+     * Tira um item do pedido e desliga o item deste pedido.
+     *
+     * @param item o item a tirar
+     * @throws RegraDeNegocioException se o item não for deste pedido ou se o pedido já saiu de
+     *         {@link StatusPedido#AGUARDANDO_PAGAMENTO}
+     */
+    public void removerItem(ItemPedido item) {
+        garantirQueOsItensPodemMudar();
+        if (!itens.remove(item)) {
+            throw new RegraDeNegocioException("O item informado não faz parte deste pedido.");
+        }
+        item.setPedido(null);
+    }
+
+    /**
+     * Devolve os itens do pedido. Para mudar os itens, use {@link #adicionarItem(ItemPedido)} e
+     * {@link #removerItem(ItemPedido)}.
+     *
+     * @return a lista de itens, que não pode ser alterada
+     */
+    public List<ItemPedido> getItens() {
+        return Collections.unmodifiableList(itens);
+    }
+
+    /**
+     * Calcula o valor do pedido: a soma dos subtotais dos itens, já com as personalizações
+     * (ver {@link ItemPedido#calcularSubtotal()}).
+     *
+     * @return o total, com 2 casas decimais; {@code 0.00} se o pedido não tiver itens
+     */
+    public BigDecimal calcularTotal() {
+        BigDecimal total = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        for (ItemPedido item : itens) {
+            total = total.add(item.calcularSubtotal());
+        }
+        return total;
+    }
+
+    private void garantirQueOsItensPodemMudar() {
+        if (statusPedido != StatusPedido.AGUARDANDO_PAGAMENTO) {
+            throw new RegraDeNegocioException(
+                    "Os itens só podem ser alterados antes da produção. Este pedido está " + statusPedido
+                            + ": cancele o pedido e registre um novo.");
+        }
+    }
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -212,13 +270,6 @@ public class Pedido {
         }
         statusPedido = StatusPedido.CANCELADO;
     }
-
-//  public List<ItemPedido> getItems() {
-//      return items;
-//  }
-//  public void setItems(List<ItemPedido> items) {
-//      this.items = items;
-//  }
 
     /**
      * Devolve as observações do pedido.
