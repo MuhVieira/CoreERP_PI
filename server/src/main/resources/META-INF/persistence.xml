@@ -7,23 +7,16 @@
     <persistence-unit name="SaborMagiaPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
 
-        <class>coreerp.cliente.model.Cliente</class>
+        <class>coreerp.insumo.model.Insumo</class>
+        <class>coreerp.insumo.model.MovimentacaoEstoque</class>
+        <class>coreerp.produto.model.Produto</class>
+        <class>coreerp.produto.model.ItemReceita</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>
             <property name="jakarta.persistence.jdbc.driver" value="org.postgresql.Driver"/>
-
-            <!-- substituir 'localhost' pelo IP da 3ª máquina e 'sabor_magia' pelo nome do banco -->
-            <property name="jakarta.persistence.jdbc.url" value="jdbc:postgresql://localhost:5432/sabor_magia"/>
-
-            <!-- Credenciais de acesso do banco (trocar a senha) -->
-            <property name="jakarta.persistence.jdbc.user" value="postgres"/>
-            <property name="jakarta.persistence.jdbc.password" value="senha"/>
-
-            <!-- Configs do Hibernate para PostgreSQL -->
-            <property name="hibernate.dialect" value="org.hibernate.dialect.PostgreSQLDialect"/>
-            <property name="hibernate.hbm2ddl.auto" value="update"/>
-            <property name="hibernate.show_sql" value="true"/>
-            <property name="hibernate.format_sql" value="true"/>
+            <property name="hibernate.hbm2ddl.auto" value="validate"/>
+            <property name="hibernate.show_sql" value="false"/>
         </properties>
     </persistence-unit>
 

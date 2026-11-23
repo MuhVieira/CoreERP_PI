@@ -93,6 +93,8 @@ Onde fica cada peça:
 | `XxxRemoto` + `XxxDTO` | `shared/.../<módulo>/` | O contrato: o que a estação pode pedir e o que volta pela rede |
 | `AppServidor` | `server/.../servidor/` | Liga o servidor e publica um objeto por contrato (`publicarModulos`) |
 | `ServidorRmi` | `server/.../servidor/` | O registro RMI: `publicar(XxxRemoto.class, implementacao)` |
+| `ConfiguracaoBanco` | `server/.../servidor/` | Endereço, usuário e senha do PostgreSQL, lidos de fora do código (`-D`, variável de ambiente ou padrão) |
+| `Persistencia` | `server/.../servidor/` | Um `EntityManagerFactory` para o servidor inteiro; `consultar` e `executarEmTransacao` abrem um `EntityManager` por chamada |
 | `XxxRemotoImpl` | `server/.../<módulo>/remoto/` | Recebe a chamada, converte DTO ↔ entidade e chama o service do módulo |
 | `ConexaoHost` | `client/.../principal/` | Um método por módulo: é aqui que as telas pegam os contratos |
 | `RemotoSobDemanda` | `client/.../principal/` | Procura o servidor na hora da chamada e reconecta se ele for reiniciado |
@@ -102,7 +104,7 @@ Andamento da base técnica:
 | Passo | O que | Situação |
 | :--- | :--- | :--- |
 | 1 | Login pela rede (ainda sem banco) | ✅ |
-| 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | a fazer |
+| 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | ✅ |
 | 3 | Avisos do servidor para as estações (callback) | a fazer |
 | 4 | Contratos dos módulos do MVP | a fazer |
 | 5 | `.jar` e scripts para rodar sem o IntelliJ | a fazer |
@@ -126,6 +128,21 @@ Exemplo com Pedidos. Troque `Pedido` pelo seu módulo.
    ```
 6. **Tela:** chame `ConexaoHost.pedidos()` dentro de um `SwingWorker` (veja a `TelaLogin`). Mostre a mensagem da `RegraDeNegocioException`. Uma `RemoteException` quer dizer que o servidor está fora do ar.
 
+### Ligar o seu módulo no banco
+
+O banco de referência é o da branch `DataBase` (`modelagem/03-fisico/01_schema.sql`): **o Java se ajusta às tabelas, nunca o contrário**. O servidor usa `hibernate.hbm2ddl.auto=validate`, então o Hibernate só **confere** as tabelas e não cria nem altera nada.
+
+1. **Mapeie a entidade** com os nomes de tabela e coluna do `01_schema.sql` (por exemplo `@Table(name = "pedido")`, `@Column(name = "id_cliente")`).
+2. **Liste a entidade** no `server/src/main/resources/META-INF/persistence.xml`, com uma linha `<class>coreerp.pedido.model.Pedido</class>`. Classe que não está na lista não é usada.
+3. **Use a `Persistencia`** no service: `persistencia.executarEmTransacao(em -> ...)` para gravar e `persistencia.consultar(em -> ...)` para ler. Um service que já recebe um `EntityManagerFactory` (como o `EstoqueInsumoServiceImpl`) recebe `persistencia.fabrica()`. Nunca guarde um `EntityManager` num atributo: o RMI atende cada estação numa thread diferente.
+4. **Confira contra o banco de verdade**, com o PostgreSQL da [seção 4](#banco-de-dados-postgresql) pronto:
+   ```bash
+   mvn clean test -Dcoreerp.banco.testar=true
+   ```
+   O `PersistenciaPostgresTest` falha com `Schema-validation: missing column [...] in table [...]` se o mapeamento não bater com o banco. Sem o `-Dcoreerp.banco.testar=true`, esses testes são pulados (`Skipped`), para quem não tem o PostgreSQL instalado.
+
+Entidades no `persistence.xml` hoje: `Insumo`, `MovimentacaoEstoque`, `Produto` e `ItemReceita`. O `Cliente` (com `Endereco` e `TelefoneCliente`) e o `Pedido` (com `ItemPedido` e `Personalizacao`) entram quando o mapeamento deles bater com o `01_schema.sql`.
+
 ---
 
 ## 2. Pré-requisitos
@@ -134,7 +151,7 @@ Exemplo com Pedidos. Troque `Pedido` pelo seu módulo.
 - **JDK 25**
 - **Maven 3.9** ou mais novo (o IntelliJ já traz um embutido)
 - IntelliJ IDEA (ou outra IDE com suporte a Maven)
-- PostgreSQL, quando for testar com o banco (os scripts estão na branch `DataBase`)
+- PostgreSQL, na máquina que roda o servidor com o banco ([seção 4](#banco-de-dados-postgresql))
 
 Confira no terminal:
 
@@ -206,9 +223,12 @@ Precisa terminar em `BUILD SUCCESS`. Se aparecer `Tests run: 0`, os testes não 
 Servidor do CoreERP no ar.
   IP:     192.168.0.10
   Porta:  1099
-  Módulos: UsuarioRemoto
+  Banco:  PostgreSQL 18.6 em jdbc:postgresql://localhost:5432/sabor_magia (usuário erpcore_user, senha do arquivo de senhas)
+  Módulos: UsuarioRemoto, FinanceiroRemoto
 Nas estações: -Dcoreerp.servidor=192.168.0.10
 ```
+
+Sem o PostgreSQL, o servidor abre assim mesmo: aparece um `AVISO:` com o motivo e a linha `Banco:  NÃO conectado`, e só os módulos que não usam o banco ficam disponíveis.
 
 Enquanto o login de verdade (M01) não fica pronto, o servidor aceita os usuários de teste `lucas`/`1234`, `leonor`/`1234`, `jose`/`1234` e `admin`/`admin`.
 
@@ -228,6 +248,42 @@ As opções aceitas:
 | `-Dcoreerp.servidor=192.168.0.10` | estação | IP do servidor (padrão: `localhost`) |
 | `-Dcoreerp.porta=1099` | os dois | Trocar a porta (tem que ser a mesma nos dois lados) |
 | `-Djava.rmi.server.hostname=192.168.0.10` | servidor | Forçar o IP anunciado, se o descoberto sozinho estiver errado |
+| `-Dcoreerp.banco.url=jdbc:postgresql://localhost:5432/sabor_magia` | servidor | Endereço do banco (esse é o padrão) |
+| `-Dcoreerp.banco.usuario=erpcore_user` | servidor | Usuário do banco (esse é o padrão) |
+| `-Dcoreerp.banco.senha=...` | servidor | Senha do banco. Prefira o arquivo de senhas (abaixo), para a senha não ficar na configuração do IntelliJ |
+
+Cada opção do banco também pode vir de uma variável de ambiente: `COREERP_BANCO_URL`, `COREERP_BANCO_USUARIO` e `COREERP_BANCO_SENHA`. A opção `-D` vale mais que a variável.
+
+### Banco de dados (PostgreSQL)
+
+Só a máquina do **servidor** precisa do PostgreSQL: as estações nunca falam com o banco. Use sempre os mesmos nomes: banco `sabor_magia` e usuário `erpcore_user`.
+
+**Linux (Debian/Ubuntu):**
+
+```bash
+sudo apt update && sudo apt install -y postgresql
+sudo -u postgres createuser --pwprompt erpcore_user && sudo -u postgres createdb --owner=erpcore_user sabor_magia
+```
+
+**Windows:** instale pelo instalador de [postgresql.org/download](https://www.postgresql.org/download/windows/) (ele pede a senha do usuário `postgres`). Depois, no **SQL Shell (psql)** entrando como `postgres`:
+
+```sql
+CREATE USER erpcore_user WITH PASSWORD 'escolha-uma-senha';
+CREATE DATABASE sabor_magia OWNER erpcore_user;
+```
+
+**Arquivo de senhas** (assim a senha não fica no código nem no IntelliJ). Uma linha `localhost:5432:sabor_magia:erpcore_user:SUA_SENHA` no arquivo:
+
+- Linux: `~/.pgpass`, depois `chmod 600 ~/.pgpass`;
+- Windows: `%APPDATA%\postgresql\pgpass.conf` (crie a pasta `postgresql` se não existir).
+
+**Tabelas e dados de teste**, direto da branch `DataBase`, sem trocar de branch (na pasta do projeto, num terminal com Git):
+
+```bash
+git fetch origin && git show origin/DataBase:modelagem/03-fisico/01_schema.sql | psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 && git show origin/DataBase:modelagem/03-fisico/03_dados.sql | psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1
+```
+
+No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\18\bin` (troque o 18 pela sua versão): coloque essa pasta no `PATH` ou rode o comando pelo **Git Bash** com o caminho completo. Para começar do zero, rode antes o `00_reset.sql` do mesmo jeito. Conferir: `psql -h localhost -U erpcore_user -d sabor_magia -c '\dt'` precisa listar 20 tabelas.
 
 ---
 
@@ -395,6 +451,13 @@ git fetch origin --tags --force
 **O servidor mostra um IP errado** (`127.0.1.1`, ou o IP de Docker, VirtualBox ou VPN). Rode o `AppServidor` com `-Djava.rmi.server.hostname=IP_CERTO` nas VM options, e use esse mesmo IP no `-Dcoreerp.servidor` das estações.
 
 **Erro "O servidor ... não publicou o XxxRemoto".** Falta a linha `servidor.publicar(XxxRemoto.class, ...)` no `AppServidor.publicarModulos` ([Ligar o seu módulo na rede](#ligar-o-seu-módulo-na-rede)).
+
+**O servidor mostra `Banco:  NÃO conectado`.** O `AVISO:` logo acima diz o motivo:
+
+- `Connection refused`: o PostgreSQL não está rodando. Linux: `sudo systemctl start postgresql`; Windows: inicie o serviço `postgresql` em **Serviços**.
+- `password authentication failed` ou `no password was provided`: senha errada ou faltando. Confira o arquivo de senhas ([seção 4](#banco-de-dados-postgresql)) ou passe `-Dcoreerp.banco.senha`.
+- `database "sabor_magia" does not exist`: crie o banco ([seção 4](#banco-de-dados-postgresql)).
+- `Schema-validation: missing column [X] in table [Y]` (ou `missing table`): uma entidade do `persistence.xml` não bate com o banco. Ajuste o mapeamento ao `01_schema.sql` ([Ligar o seu módulo no banco](#ligar-o-seu-módulo-no-banco)).
 
 **Perdi minha branch local.** Se ela está no GitHub:
 
