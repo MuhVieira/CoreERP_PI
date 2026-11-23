@@ -227,3 +227,8 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 >- feat: `ProdutoHibernateDAO`, implementação do `ProdutoDAO` no banco, com um `EntityManager` por operação e transação nas gravações (mesmo padrão do `EstoqueInsumoServiceImpl`). O `ProdutoService` não muda.
 >- test: `ProdutoHibernateDAOTest` com 8 testes em H2 (gravar e reler com a ficha técnica, buscas, atualização, exclusão com a ficha, ordem da listagem e o `ProdutoService` usando o banco).
 ---
+
+## 23/11/26: Lucas Neves — [Não lançado]
+
+>- docs: Javadoc em todo o módulo `pedido` (`Pedido`, `ItemPedido`, `Personalizacao`, `StatusPedido` com as transições permitidas, `TipoPedido`, `FormaEntrega`, `TipoPersonalizacao`, `PedidoDAO` e `PedidoHibernateDAO`). O `PedidoHibernateDAO` ganhou o construtor vazio explícito só para ter Javadoc. Nenhuma lógica mudou.
+---
