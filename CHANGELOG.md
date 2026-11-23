@@ -191,7 +191,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `ProdutoHibernateDAOTest` com 8 testes em H2 (gravar e reler com a ficha técnica, buscas, atualização, exclusão com a ficha, ordem da listagem e o `ProdutoService` usando o banco).
 ---
 
-## 23/11/26: Lucas Neves — [Não lançado]
+## 23/11/26: Lucas Neves — v7.1.0
 
 >- docs: Javadoc em todo o módulo `pedido` (`Pedido`, `ItemPedido`, `Personalizacao`, `StatusPedido` com as transições permitidas, `TipoPedido`, `FormaEntrega`, `TipoPersonalizacao`, `PedidoDAO` e `PedidoHibernateDAO`). O `PedidoHibernateDAO` ganhou o construtor vazio explícito só para ter Javadoc. Nenhuma lógica mudou.
 >- chore: `.idea/dataSources.xml` (conexão de banco do IntelliJ) tirado do repositório e adicionado ao `.gitignore`, junto com o `dataSources.local.xml` e a pasta `dataSources/`.
