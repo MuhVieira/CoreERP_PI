@@ -44,3 +44,8 @@ build/
 
 ### Avisos para o grupo (rascunhos, não versionar) ###
 /avisos/
+
+### Conexão de banco do IntelliJ (configuração local) ###
+.idea/dataSources.xml
+.idea/dataSources.local.xml
+.idea/dataSources/
