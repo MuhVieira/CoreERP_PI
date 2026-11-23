@@ -16,6 +16,7 @@ import java.rmi.NotBoundException;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -63,8 +64,9 @@ class ServidorRmiTest {
     void publicaComONomeDoContrato() throws Exception {
         AppServidor.publicarModulos(servidor);
 
-        assertEquals(List.of("UsuarioRemoto"), servidor.nomesPublicados());
-        assertEquals(List.of("UsuarioRemoto"), List.of(LocateRegistry.getRegistry("localhost", porta).list()));
+        assertEquals(List.of("UsuarioRemoto", "FinanceiroRemoto"), servidor.nomesPublicados());
+        assertEquals(List.of("FinanceiroRemoto", "UsuarioRemoto"),
+                Arrays.stream(LocateRegistry.getRegistry("localhost", porta).list()).sorted().toList());
     }
 
     @Test

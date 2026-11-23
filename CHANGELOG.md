@@ -195,3 +195,15 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 
 >- test: 21 testes do `EstoqueInsumoService` com H2 em memória (109 no total).
 ---
+
+## 18/11/26: Guilherme Carvalho — [Não lançado]
+
+>- feat: logo do CoreERP no menu e no login (imagem em `client/src/main/resources/imagens`), login no layout do design do grupo (frase "Tudo no controle.", formulário em cartão, "Primeiro acesso?", servidor da loja e versão do sistema) e ícone no botão Sair. A versão vem do `pom.xml` pelo `versao.properties` (filtering no pom do client).
+>- feat: Estoque mostra a validade de cada insumo (âmbar quando vence em até 7 dias, vermelho se já venceu) e filtra o que vence em até 7 dias. Clientes mostra pessoa física ou empresa com CPF/CNPJ, filtra as empresas e busca por CNPJ.
+>- feat: Financeiro (M08) no servidor: contas a pagar (lançar, pagar e cancelar com motivo), contas a receber (geradas pelo pedido, recebidas em partes, saldo = total − recebido, RN04) e fluxo de caixa por semana, realizado e previsto (RF03, RF04, RF05). As contas ficam na memória do servidor até o banco ser ligado.
+>- Para a Dupla 1: quando o pedido for aprovado, o `PedidoService` chama `ContaReceberService.gerarParaPedido`; a cada pagamento, o `PagamentoService` chama `registrarRecebimentoDoPedido`.
+>- test: 37 testes do Financeiro (contas, services e fluxo de caixa).
+>- feat: Financeiro pela rede: contrato `FinanceiroRemoto` no `shared`, `FinanceiroRemotoImpl` publicado no `AppServidor` e `ConexaoHost.financeiro()` na estação. O servidor começa com contas de exemplo (`provisorio.FinanceiroDeExemplo`).
+>- test: 4 testes do Financeiro com RMI de verdade. O `ServidorRmiTest` passa a esperar os 2 módulos publicados (`UsuarioRemoto` e `FinanceiroRemoto`).
+>- feat: tela do Financeiro busca as contas e o fluxo de caixa no servidor: lançar despesa, marcar pago, marcar recebido (inteiro ou em parte) e cancelar com motivo. A aba "Lucro por pedido" continua com dados de exemplo até os Pedidos estarem no servidor.
+---
