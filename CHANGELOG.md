@@ -215,4 +215,6 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- docs: README com a pasta `banco/` enxuta (seção 1) e como resolver o conflito quando o Gustavo alterar um arquivo que não está na `main` (seção 8).
 >- feat: `Pedido` com itens: `adicionarItem`/`removerItem` (ligam e desligam o item do pedido), `getItens()` sem alteração por fora e `calcularTotal()` (soma dos subtotais com as personalizações, 2 casas). Os itens só mudam em `AGUARDANDO_PAGAMENTO`: depois da baixa de estoque (RN03), o caminho é cancelar com perda (RN08) e registrar outro pedido.
 >- test: 9 testes novos no `PedidoTest` (lista vazia e total `0.00`, total com personalização, item nulo, remover item, item de outro pedido, lista sem alteração e os itens travados em `EM_PRODUCAO`).
+>- refactor: os 4 scripts do banco (`00_reset`, `01_schema`, `02_testes`, `03_dados`) saem de `banco/modelagem/03-fisico/` e vão para `server/src/main/resources/banco/`, ao lado do `persistence.xml`, porque só o servidor usa o banco. A pasta `banco/` da raiz deixa de existir.
+>- docs: README com o caminho novo dos scripts (seções 1, 4 e 5). A `DataBase` não é mais mergeada: o integrador copia os 4 scripts com `git checkout origin/DataBase -- ...` + `git mv` (seção 8, "Trazer os scripts da DataBase"), e a seção 9 explica como desfazer um merge da `DataBase` feito por engano.
 ---
