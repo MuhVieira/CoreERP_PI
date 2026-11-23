@@ -202,3 +202,9 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `ConfiguracaoBancoTest` (5), `PersistenciaTest` com H2 (5) e `PersistenciaPostgresTest` (2, só com `-Dcoreerp.banco.testar=true`, contra o PostgreSQL 18 de verdade). 160 testes rodando e 2 pulados sem o banco.
 >- docs: README com `ConfiguracaoBanco` e `Persistencia` nas peças da base técnica, passo 2 marcado como feito, "Ligar o seu módulo no banco", instalação do PostgreSQL no Linux e no Windows (banco, usuário, arquivo de senhas e scripts da `DataBase`), as opções `-Dcoreerp.banco.*` e os problemas comuns do banco.
 ---
+
+## 23/11/26: Lucas Neves — [Não lançado]
+
+>- feat: a branch `DataBase` do Gustavo (modelos conceitual e lógico, scripts do PostgreSQL `00_reset` a `04_consultas` e as entregas E1 e E2 de Banco de Dados) entra na `main` pela pasta `banco/`, com um merge de subárvore: o histórico da `DataBase` fica na `main`, e nada fora de `banco/` muda. A branch `DataBase` continua como está.
+>- docs: README com a pasta `banco/` na estrutura, os comandos do schema com `psql -f banco/...`, a regra da `DataBase` na seção 5, como trazer as atualizações dela com `-Xsubtree=banco` (seção 8) e o que fazer se o merge for feito sem a subárvore (seção 9).
+---

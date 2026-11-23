@@ -47,8 +47,12 @@ CoreERP_PI/
 │   └── src/main/java/coreerp/servidor/AppServidor.java
 ├── client/          telas Swing (design system no pacote visual)
 │   └── src/main/java/coreerp/principal/AppCliente.java
+├── banco/           modelagem e scripts do PostgreSQL (vem da branch DataBase, do Gustavo)
+│   └── modelagem/03-fisico/   00_reset, 01_schema, 02_testes, 03_dados, 04_consultas
 └── CHANGELOG.md
 ```
+
+A pasta `banco/` não é um módulo Maven: o build não usa nada dela. Quem altera o que está dentro é o Gustavo, na branch `DataBase`, e o integrador traz para a `main` ([seção 8](#trazer-a-database-pasta-banco)).
 
 Os pacotes são organizados **por módulo do sistema**, com as camadas dentro:
 
@@ -130,7 +134,7 @@ Exemplo com Pedidos. Troque `Pedido` pelo seu módulo.
 
 ### Ligar o seu módulo no banco
 
-O banco de referência é o da branch `DataBase` (`modelagem/03-fisico/01_schema.sql`): **o Java se ajusta às tabelas, nunca o contrário**. O servidor usa `hibernate.hbm2ddl.auto=validate`, então o Hibernate só **confere** as tabelas e não cria nem altera nada.
+O banco de referência é o da pasta `banco/` (`banco/modelagem/03-fisico/01_schema.sql`, que vem da branch `DataBase`): **o Java se ajusta às tabelas, nunca o contrário**. O servidor usa `hibernate.hbm2ddl.auto=validate`, então o Hibernate só **confere** as tabelas e não cria nem altera nada.
 
 1. **Mapeie a entidade** com os nomes de tabela e coluna do `01_schema.sql` (por exemplo `@Table(name = "pedido")`, `@Column(name = "id_cliente")`).
 2. **Liste a entidade** no `server/src/main/resources/META-INF/persistence.xml`, com uma linha `<class>coreerp.pedido.model.Pedido</class>`. Classe que não está na lista não é usada.
@@ -277,13 +281,13 @@ CREATE DATABASE sabor_magia OWNER erpcore_user;
 - Linux: `~/.pgpass`, depois `chmod 600 ~/.pgpass`;
 - Windows: `%APPDATA%\postgresql\pgpass.conf` (crie a pasta `postgresql` se não existir).
 
-**Tabelas e dados de teste**, direto da branch `DataBase`, sem trocar de branch (na pasta do projeto, num terminal com Git):
+**Tabelas e dados de teste**, com os scripts da pasta `banco/` (na pasta do projeto, com a sua branch atualizada com a `main`):
 
 ```bash
-git fetch origin && git show origin/DataBase:modelagem/03-fisico/01_schema.sql | psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 && git show origin/DataBase:modelagem/03-fisico/03_dados.sql | psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1
+psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 -f banco/modelagem/03-fisico/01_schema.sql && psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 -f banco/modelagem/03-fisico/03_dados.sql
 ```
 
-No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\18\bin` (troque o 18 pela sua versão): coloque essa pasta no `PATH` ou rode o comando pelo **Git Bash** com o caminho completo. Para começar do zero, rode antes o `00_reset.sql` do mesmo jeito. Conferir: `psql -h localhost -U erpcore_user -d sabor_magia -c '\dt'` precisa listar 20 tabelas.
+No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\18\bin` (troque o 18 pela sua versão): coloque essa pasta no `PATH` ou rode o comando pelo **Git Bash** com o caminho completo. Para começar do zero, rode antes o `banco/modelagem/03-fisico/00_reset.sql` do mesmo jeito. Conferir: `psql -h localhost -U erpcore_user -d sabor_magia -c '\dt'` precisa listar 20 tabelas.
 
 ---
 
@@ -299,14 +303,15 @@ No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\18\bin` (troque o 18 p
 | `develop-GuilhermeCarvalho` | Guilherme | Base técnica, telas, M01 Acesso, M12 Parâmetros, M08 Financeiro, M02 Dashboard |
 | `develop-ThiagoVaz` | Thiago | Fornecedores |
 | `ES2` | — | Entregas de Engenharia de Software 2 |
-| `DataBase` | Gustavo | Entregas de Banco de Dados (modelos e scripts) |
+| `DataBase` | Gustavo | Entregas de Banco de Dados (modelos e scripts). Na `main`, fica na pasta `banco/` |
 
 **Regras:**
 
 - Cada um trabalha **só na própria branch**.
 - **Ninguém dá push direto na `main`.** Quando a sua parte estiver pronta, avise o integrador ou abra um Pull Request para a `main`.
 - **Só o integrador cria tags** de versão.
-- `ES2` e `DataBase` não têm o código Java: **não faça merge delas** nas branches de código, nem o contrário.
+- `ES2` e `DataBase` não têm o código Java: **não faça merge delas** na sua branch, nem o contrário. Um `git merge origin/DataBase` comum apaga o `pom.xml` e o `src/`.
+- A `DataBase` chega até você pela `main`, na pasta `banco/`. Só o integrador traz a `DataBase` para a `main` ([seção 8](#trazer-a-database-pasta-banco)). O Gustavo continua trabalhando na `DataBase` como sempre e avisa o integrador quando o schema mudar.
 - Antes de começar a trabalhar e depois de cada versão nova, traga a `main` para a sua branch (passo 1 da próxima seção).
 
 ---
@@ -420,6 +425,16 @@ mvn clean test && git commit -am 'chore: versão 4.1.0' && git tag -a v4.1.0 -m 
 
 Tag errada se apaga com `git tag -d vX.Y.Z` e `git push origin --delete vX.Y.Z`.
 
+### Trazer a `DataBase` (pasta `banco/`)
+
+A `DataBase` entra na `main` por um merge de subárvore: o histórico dela fica na `main`, mas o conteúdo vai só para a pasta `banco/`. A primeira vez foi na v7.2.0, com `git merge -s ours --no-commit origin/DataBase && git read-tree --prefix=banco/ -u origin/DataBase`. Daí em diante, para trazer o que o Gustavo publicar:
+
+```bash
+git switch main && git pull && git fetch origin && git merge --no-edit -Xsubtree=banco origin/DataBase && git show --stat HEAD | tail -5 && mvn clean test -Dcoreerp.banco.testar=true
+```
+
+Todos os arquivos do `git show --stat` precisam começar com `banco/`. Se o schema mudou, recarregue o banco ([seção 4](#banco-de-dados-postgresql)) antes do `mvn`: o `PersistenciaPostgresTest` mostra qual entidade deixou de bater com as tabelas. A versão segue o passo 2 acima: tabela ou coluna nova é `feat`; tabela ou coluna que some ou muda de nome, e quebra o mapeamento de alguém, é `feat!`.
+
 ---
 
 ## 9. Problemas comuns
@@ -458,6 +473,8 @@ git fetch origin --tags --force
 - `password authentication failed` ou `no password was provided`: senha errada ou faltando. Confira o arquivo de senhas ([seção 4](#banco-de-dados-postgresql)) ou passe `-Dcoreerp.banco.senha`.
 - `database "sabor_magia" does not exist`: crie o banco ([seção 4](#banco-de-dados-postgresql)).
 - `Schema-validation: missing column [X] in table [Y]` (ou `missing table`): uma entidade do `persistence.xml` não bate com o banco. Ajuste o mapeamento ao `01_schema.sql` ([Ligar o seu módulo no banco](#ligar-o-seu-módulo-no-banco)).
+
+**Um merge da `DataBase` deu conflito no `pom.xml`/`src`, ou criou `modelagem/` e `entregas/` na raiz.** Faltou o `-Xsubtree=banco`. Desfaça com `git merge --abort` (ou `git reset --hard ORIG_HEAD`, se o commit já foi feito e ainda não teve push) e rode o comando da [seção 8](#trazer-a-database-pasta-banco).
 
 **Perdi minha branch local.** Se ela está no GitHub:
 
