@@ -196,7 +196,14 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 >- test: 21 testes do `EstoqueInsumoService` com H2 em memória (109 no total).
 ---
 
-## 18/11/26: Guilherme Carvalho — [Não lançado]
+## 19/11/26: Murilo Vieira — v7.0.0
+
+>- feat: `TelefoneCliente` (tabela `telefone_cliente`) no lugar da lista de `String` no `Cliente`. O construtor completo do `Cliente` passa a receber `List<TelefoneCliente>`.
+>- feat: `ClienteService` valida cliente nulo e nome também na atualização, e vincula cada telefone ao cliente antes de salvar.
+---
+
+
+## 18/11/26: Guilherme Carvalho — v7.0.0
 
 >- feat: logo do CoreERP no menu e no login (imagem em `client/src/main/resources/imagens`), login no layout do design do grupo (frase "Tudo no controle.", formulário em cartão, "Primeiro acesso?", servidor da loja e versão do sistema) e ícone no botão Sair. A versão vem do `pom.xml` pelo `versao.properties` (filtering no pom do client).
 >- feat: Estoque mostra a validade de cada insumo (âmbar quando vence em até 7 dias, vermelho se já venceu) e filtra o que vence em até 7 dias. Clientes mostra pessoa física ou empresa com CPF/CNPJ, filtra as empresas e busca por CNPJ.
@@ -207,14 +214,14 @@ Tela de Fornecedores (front da Dupla 2, com dados de exemplo): cadastro com cont
 >- test: 4 testes do Financeiro com RMI de verdade. O `ServidorRmiTest` passa a esperar os 2 módulos publicados (`UsuarioRemoto` e `FinanceiroRemoto`).
 >- feat: tela do Financeiro busca as contas e o fluxo de caixa no servidor: lançar despesa, marcar pago, marcar recebido (inteiro ou em parte) e cancelar com motivo. A aba "Lucro por pedido" continua com dados de exemplo até os Pedidos estarem no servidor.
 ---
-## 20/11/26: Jefferson Lima — [Não lançado]
+## 20/11/26: Jefferson Lima — v7.0.0
 
 >- feat!: a ficha técnica (`ItemReceita`) e a baixa de estoque (`BaixaEstoqueService`) passam a usar o `Insumo`, a `MovimentacaoEstoque`, o `MotivoMovimentacao` e o `EstoqueInsumoService` do módulo `insumo`. O pacote `provisorio` foi removido, junto com o `EstoqueInsumoEmMemoriaTest` (o mesmo contrato já é testado no `EstoqueInsumoServiceTest`).
 >- test: `BaixaEstoqueServiceTest` passa a usar o `EstoqueInsumoServiceImpl` com H2 em memória; `ProdutoTest` e `ProdutoServiceTest` montam o `Insumo` pelo construtor do módulo `insumo`.
 >- docs: remove um `</li>` solto no Javadoc do `BaixaEstoqueService`, que fazia o `mvn javadoc:javadoc` falhar.
 ---
 
-## 21/11/26: Jefferson Lima — [Não lançado]
+## 21/11/26: Jefferson Lima — v7.0.0
 
 >- feat: `Produto` e `ItemReceita` mapeados no Hibernate: o produto na tabela `produto` e a ficha técnica na tabela `receita` (`@ElementCollection` com `ItemReceita` como `@Embeddable`, já que o item só existe dentro do produto). As colunas `quantidade` e `data_validade` da tabela `produto` não são mapeadas.
 >- feat: `ProdutoHibernateDAO`, implementação do `ProdutoDAO` no banco, com um `EntityManager` por operação e transação nas gravações (mesmo padrão do `EstoqueInsumoServiceImpl`). O `ProdutoService` não muda.
