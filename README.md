@@ -146,7 +146,7 @@ O banco de referência é o `server/src/main/resources/banco/01_schema.sql`, que
    ```
    O `PersistenciaPostgresTest` falha com `Schema-validation: missing column [...] in table [...]` se o mapeamento não bater com o banco. Sem o `-Dcoreerp.banco.testar=true`, esses testes são pulados (`Skipped`), para quem não tem o PostgreSQL instalado.
 
-Entidades no `persistence.xml` hoje: `Insumo`, `MovimentacaoEstoque`, `Produto` e `ItemReceita`. O `Cliente` (com `Endereco` e `TelefoneCliente`) e o `Pedido` (com `ItemPedido` e `Personalizacao`) entram quando o mapeamento deles bater com o `01_schema.sql`.
+Entidades no `persistence.xml` hoje: `Insumo`, `MovimentacaoEstoque`, `Produto`, `ItemReceita`, `Fornecedor`, `TelefoneFornecedor`, `Cliente`, `Endereco` e `TelefoneCliente`. O `Pedido` (com `ItemPedido` e `Personalizacao`) entra quando o mapeamento dele bater com o `01_schema.sql`.
 
 ---
 

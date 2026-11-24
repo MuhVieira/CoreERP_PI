@@ -13,6 +13,9 @@
         <class>coreerp.produto.model.ItemReceita</class>
         <class>coreerp.fornecedor.model.Fornecedor</class>
         <class>coreerp.fornecedor.model.TelefoneFornecedor</class>
+        <class>coreerp.cliente.model.Cliente</class>
+        <class>coreerp.cliente.model.Endereco</class>
+        <class>coreerp.cliente.model.TelefoneCliente</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>

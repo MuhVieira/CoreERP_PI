@@ -1,93 +1,154 @@
 package coreerp.cliente.dao;
-import coreerp.cliente.model.Cliente;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.NoResultException;
-import jakarta.persistence.TypedQuery;
-import java.util.List;
 
+import coreerp.cliente.model.Cliente;
+import coreerp.comum.RegraDeNegocioException;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.PersistenceException;
+import org.hibernate.exception.ConstraintViolationException;
+
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/**
+ * Implementação de {@link ClienteDAO} que grava os clientes, os endereços e os
+ * telefones no banco pelo Hibernate (tabelas {@code cliente}, {@code endereco} e
+ * {@code telefone_cliente}).
+ *
+ * Cada operação abre o próprio {@link EntityManager} e o fecha no fim, porque o
+ * servidor atende várias estações ao mesmo tempo; as que gravam rodam numa
+ * transação, desfeita se der erro.
+ */
 public class ClienteHibernateDAO implements ClienteDAO {
 
-    private final EntityManager entityManager;
+    private final EntityManagerFactory entityManagerFactory;
 
-    public ClienteHibernateDAO(EntityManager entityManager) {
-        this.entityManager = entityManager;
+    /**
+     * Cria o DAO usando a fábrica de conexões do servidor.
+     *
+     * @param entityManagerFactory a fábrica de {@link EntityManager} do banco
+     */
+    public ClienteHibernateDAO(EntityManagerFactory entityManagerFactory) {
+        this.entityManagerFactory = entityManagerFactory;
     }
 
     @Override
     public void salvar(Cliente cliente) {
-        try {
-            entityManager.getTransaction().begin();
-            if (cliente.getEndereco() != null && cliente.getEndereco().getIdEndereco() > 0) {
-                cliente.setEndereco(entityManager.merge(cliente.getEndereco()));
-            }
-            entityManager.persist(cliente);
-            entityManager.getTransaction().commit();
-        } catch (Exception e) {
-            if (entityManager.getTransaction().isActive()) {
-                entityManager.getTransaction().rollback();
-            }
-            throw new RuntimeException("Erro ao salvar o cliente no banco: " + e.getMessage(), e);
-        }
+        executarEmTransacao(em -> em.persist(cliente),
+                "Não foi possível gravar o cliente: algum dado já está cadastrado.");
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws RegraDeNegocioException se um endereço removido já foi usado em um pedido
+     */
     @Override
     public void atualizar(Cliente cliente) {
-        try {
-            entityManager.getTransaction().begin();
-            entityManager.merge(cliente);
-            entityManager.getTransaction().commit();
-        } catch (Exception e) {
-            if (entityManager.getTransaction().isActive()) {
-                entityManager.getTransaction().rollback();
+        executarEmTransacao(em -> {
+            if (em.find(Cliente.class, cliente.getIdCliente()) == null) {
+                throw new IllegalArgumentException("Cliente com ID " + cliente.getIdCliente() + " não foi encontrado.");
             }
-            throw new RuntimeException("Erro ao atualizar o cliente no banco: " + e.getMessage(), e);
-        }
+            em.merge(cliente);
+        }, "Não foi possível gravar o cliente: um endereço removido já foi usado em um pedido.");
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws RegraDeNegocioException se o cliente já tiver pedidos registrados
+     */
     @Override
     public void deletar(int idCliente) {
-        try {
-            entityManager.getTransaction().begin();
-            Cliente cliente = entityManager.find(Cliente.class, idCliente);
+        executarEmTransacao(em -> {
+            Cliente cliente = em.find(Cliente.class, idCliente);
             if (cliente != null) {
-                entityManager.remove(cliente);
+                em.remove(cliente);
             }
-            entityManager.getTransaction().commit();
-        } catch (Exception e) {
-            if (entityManager.getTransaction().isActive()) {
-                entityManager.getTransaction().rollback();
-            }
-            throw new RuntimeException("Erro ao deletar o cliente do banco: " + e.getMessage(), e);
-        }
+        }, "O cliente tem pedidos registrados e não pode ser excluído.");
     }
 
     @Override
     public Cliente buscarPorId(int idCliente) {
-        String jpql = "SELECT c FROM Cliente c LEFT JOIN FETCH c.endereco WHERE c.idCliente = :id";
-        TypedQuery<Cliente> query = entityManager.createQuery(jpql, Cliente.class);
-        query.setParameter("id", idCliente);
-        try {
-            return query.getSingleResult();
-        } catch (NoResultException e) {
-            return null;
-        }
+        return consultar(em -> em.find(Cliente.class, idCliente));
     }
 
     @Override
     public Cliente buscarPorDocumento(String cpfCnpj) {
-        String jpql = "SELECT c FROM Cliente c LEFT JOIN FETCH c.endereco WHERE c.cpfCnpj = :doc";
-        TypedQuery<Cliente> query = entityManager.createQuery(jpql, Cliente.class);
-        query.setParameter("doc", cpfCnpj);
-        try {
-            return query.getSingleResult();
-        } catch (NoResultException e) {
-            return null;
-        }
+        return consultar(em -> {
+            List<Cliente> encontrados = em.createQuery(
+                            "SELECT c FROM Cliente c WHERE c.cpfCnpj = :cpfCnpj", Cliente.class)
+                    .setParameter("cpfCnpj", cpfCnpj)
+                    .getResultList();
+            return encontrados.isEmpty() ? null : encontrados.get(0);
+        });
     }
 
     @Override
     public List<Cliente> listarTodos() {
-        String jpql = "SELECT c FROM Cliente c LEFT JOIN FETCH c.endereco";
-        return entityManager.createQuery(jpql, Cliente.class).getResultList();
+        return consultar(em -> em.createQuery("SELECT c FROM Cliente c ORDER BY c.idCliente", Cliente.class)
+                .getResultList());
+    }
+
+    /**
+     * Roda uma leitura sem transação e fecha o {@link EntityManager} no fim.
+     *
+     * @param leitura o que ler
+     * @param <T>     o tipo do resultado
+     * @return o resultado da leitura
+     */
+    private <T> T consultar(Function<EntityManager, T> leitura) {
+        EntityManager em = entityManagerFactory.createEntityManager();
+        try {
+            return leitura.apply(em);
+        } finally {
+            em.close();
+        }
+    }
+
+    /**
+     * Roda o trabalho numa transação: confirma se der certo, desfaz se der erro.
+     * Quando o banco recusa a gravação por uma restrição (chave estrangeira ou valor
+     * repetido), o erro vira uma {@link RegraDeNegocioException} com a mensagem informada.
+     *
+     * @param trabalho              o que gravar
+     * @param mensagemSeBancoRecusar a mensagem para o usuário quando o banco recusar
+     */
+    private void executarEmTransacao(Consumer<EntityManager> trabalho, String mensagemSeBancoRecusar) {
+        EntityManager em = entityManagerFactory.createEntityManager();
+        try {
+            em.getTransaction().begin();
+            trabalho.accept(em);
+            em.getTransaction().commit();
+        } catch (RuntimeException e) {
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            if (foiRecusadoPeloBanco(e)) {
+                throw new RegraDeNegocioException(mensagemSeBancoRecusar);
+            }
+            throw e;
+        } finally {
+            em.close();
+        }
+    }
+
+    /**
+     * Diz se o erro veio de uma restrição do banco, procurando nas causas.
+     *
+     * @param erro o erro lançado na gravação
+     * @return {@code true} se alguma causa for uma {@link ConstraintViolationException}
+     */
+    private static boolean foiRecusadoPeloBanco(RuntimeException erro) {
+        if (!(erro instanceof PersistenceException)) {
+            return false;
+        }
+        for (Throwable causa = erro; causa != null; causa = causa.getCause()) {
+            if (causa instanceof ConstraintViolationException) {
+                return true;
+            }
+        }
+        return false;
     }
 }

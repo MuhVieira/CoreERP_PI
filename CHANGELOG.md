@@ -236,3 +236,21 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- docs: Javadoc em todo o pacote `fornecedor`.
 >- test: `FornecedorServiceTest` (12) e `FornecedorHibernateDAOTest` com H2 (6). 189 testes passando, incluindo os 2 do PostgreSQL.
 ---
+
+## 23/11/26: Murilo Vieira — [Não lançado]
+
+>- refactor: `ClienteHibernateDAO` com `@Override`, `LEFT JOIN FETCH` do endereço nas buscas e só o `NoResultException` tratado como "não encontrado"; `@JoinColumn` do endereço sem acento (`fk_endereco_id_endereco`) e `toString` do `Cliente` sem os telefones.
+---
+
+## 24/11/26: Lucas Neves — [Não lançado]
+
+>- fix!: `Cliente` mapeado igual ao `01_schema.sql`: tabela `cliente` (era `Cliente`), nome 120 e CPF/CNPJ 14 obrigatórios. O endereço deixa de ser uma coluna do cliente (`fk_endereco_id_endereco` não existe no banco): o cliente tem uma **lista** de endereços, porque no banco é o `endereco` que aponta para o cliente (`id_cliente`) e um cliente pode ter vários (o pedido de entrega escolhe um). `getEndereco`/`setEndereco` viraram `getEnderecos`, `adicionarEndereco` e `removerEndereco`; `setTelefones` virou `adicionarTelefone`/`removerTelefone`; as listas não mudam por fora e são carregadas junto com o cliente. O construtor não recebe mais o id, gerado pelo banco.
+>- fix!: `Endereco` com `id_cliente`, CEP e número como `String` (`CHAR(8)` e `VARCHAR(10)`: o `int` perdia o zero do CEP e não aceitava "S/N") e o tamanho das colunas do banco; o CEP e a UF marcados como `CHAR` para o `validate`.
+>- fix: `TelefoneCliente` com as colunas `id_telefone` e `id_cliente` (eram `telefone_cliente_pk` e `fk_cliente_id_cliente`) e o telefone como `String` (`VARCHAR(11)`), porque um celular com DDD não cabe num `Integer`. Saiu o `Serializable`: entidade não vai pela rede (quem vai é o DTO).
+>- fix!: `ClienteHibernateDAO` recebe o `EntityManagerFactory` e abre um `EntityManager` por operação (o compartilhado não aguenta várias estações ao mesmo tempo), no padrão do `FornecedorHibernateDAO`. Excluir um cliente com pedidos, ou remover um endereço já usado num pedido, gera `RegraDeNegocioException` com a mensagem para a tela, no lugar do erro do banco.
+>- feat: `ClienteEmMemoriaDAO` de volta, para testar as regras e rodar o servidor sem banco.
+>- fix: `ClienteService` lança `RegraDeNegocioException` (era `IllegalArgumentException`/`IllegalStateException`) e confere: nome obrigatório até 120 caracteres; CPF (11) ou CNPJ (14) guardado só com os dígitos; nascimento opcional e não no futuro; endereço com CEP de 8 dígitos, rua, número, bairro e cidade obrigatórios, complemento opcional e UF com 2 letras (maiúsculas); telefones com DDD (10 ou 11 dígitos) e sem repetir; documento sem repetir também no `atualizar`; e cliente existente no `atualizar` e no `deletar`.
+>- feat: `Cliente`, `Endereco` e `TelefoneCliente` no `persistence.xml`, conferidos pelo `validate` contra o PostgreSQL.
+>- docs: Javadoc em todo o pacote `cliente`; README com a lista atual de entidades do `persistence.xml`.
+>- test: `ClienteServiceTest` com o DAO em memória (17, no lugar dos 2 com Mockito), `ClienteHibernateDAOTest` com H2 (6) e `ClienteHibernateDAOPostgresTest` (2, só com `-Dcoreerp.banco.testar=true`: lê a Ana com 2 endereços e 2 telefones e não deixa excluí-la, porque ela tem pedidos). 212 testes passando, incluindo os 4 do PostgreSQL.
+---
