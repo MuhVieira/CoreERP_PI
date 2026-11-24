@@ -237,12 +237,12 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `FornecedorServiceTest` (12) e `FornecedorHibernateDAOTest` com H2 (6). 189 testes passando, incluindo os 2 do PostgreSQL.
 ---
 
-## 23/11/26: Murilo Vieira — [Não lançado]
+## 23/11/26: Murilo Vieira — v8.0.0
 
 >- refactor: `ClienteHibernateDAO` com `@Override`, `LEFT JOIN FETCH` do endereço nas buscas e só o `NoResultException` tratado como "não encontrado"; `@JoinColumn` do endereço sem acento (`fk_endereco_id_endereco`) e `toString` do `Cliente` sem os telefones.
 ---
 
-## 24/11/26: Lucas Neves — [Não lançado]
+## 24/11/26: Lucas Neves — v8.0.0
 
 >- fix!: `Cliente` mapeado igual ao `01_schema.sql`: tabela `cliente` (era `Cliente`), nome 120 e CPF/CNPJ 14 obrigatórios. O endereço deixa de ser uma coluna do cliente (`fk_endereco_id_endereco` não existe no banco): o cliente tem uma **lista** de endereços, porque no banco é o `endereco` que aponta para o cliente (`id_cliente`) e um cliente pode ter vários (o pedido de entrega escolhe um). `getEndereco`/`setEndereco` viraram `getEnderecos`, `adicionarEndereco` e `removerEndereco`; `setTelefones` virou `adicionarTelefone`/`removerTelefone`; as listas não mudam por fora e são carregadas junto com o cliente. O construtor não recebe mais o id, gerado pelo banco.
 >- fix!: `Endereco` com `id_cliente`, CEP e número como `String` (`CHAR(8)` e `VARCHAR(10)`: o `int` perdia o zero do CEP e não aceitava "S/N") e o tamanho das colunas do banco; o CEP e a UF marcados como `CHAR` para o `validate`.
