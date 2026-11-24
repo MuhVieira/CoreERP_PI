@@ -218,3 +218,21 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- refactor: os 4 scripts do banco (`00_reset`, `01_schema`, `02_testes`, `03_dados`) saem de `banco/modelagem/03-fisico/` e vão para `server/src/main/resources/banco/`, ao lado do `persistence.xml`, porque só o servidor usa o banco. A pasta `banco/` da raiz deixa de existir.
 >- docs: README com o caminho novo dos scripts (seções 1, 4 e 5). A `DataBase` não é mais mergeada: o integrador copia os 4 scripts com `git checkout origin/DataBase -- ...` + `git mv` (seção 8, "Trazer os scripts da DataBase"), e a seção 9 explica como desfazer um merge da `DataBase` feito por engano.
 ---
+
+## 23/11/26: Thiago Vaz — [Não lançado]
+
+>- feat: módulo de fornecedores no servidor: `Fornecedor` e `TelefoneFornecedor` (entidades JPA), `FornecedorDAO`, `FornecedorService` (fornecedor obrigatório e CPF/CNPJ sem repetir) e o `FornecedorDTO` no `shared`.
+---
+
+## 23/11/26: Lucas Neves — [Não lançado]
+
+>- fix: `TelefoneFornecedor` mapeado igual ao `01_schema.sql`: colunas `id_telefone`, `telefone` e `id_fornecedor` (eram `telefone_fornecedor_pk`, `telefone_fornecedor` e `fk_id_fornecedor_id_fornecedor`). O telefone passa de `Integer` para `String` (`VARCHAR(11)` no banco), porque um celular com DDD não cabe num `Integer`. Saíram o `serialVersionUID` sem `Serializable` e o import do `Cliente`, que não era usado.
+>- fix: `Fornecedor` com o tamanho das colunas do banco (nome 120, CPF/CNPJ 14, e-mail 150), lista de telefones já criada e carregada junto, `adicionarTelefone`/`removerTelefone` (ligam o telefone ao fornecedor) e `getTelefones()` sem alteração por fora. O construtor não recebe mais o id, que é gerado pelo banco; o `setIdFornecedor` fica para o DAO em memória, como no `Produto`.
+>- feat: `Fornecedor` e `TelefoneFornecedor` no `persistence.xml`, conferidos pelo `validate` contra o PostgreSQL.
+>- feat: `FornecedorHibernateDAO` (um `EntityManager` por operação e transação nas gravações, no padrão do `ProdutoHibernateDAO`) e `FornecedorEmMemoriaDAO` para os testes.
+>- fix: `FornecedorService` lança `RegraDeNegocioException` (a mensagem chega à tela pela rede) e confere: nome obrigatório até 120 caracteres, CPF (11) ou CNPJ (14) guardado só com os dígitos, e-mail opcional e válido, telefones com DDD (10 ou 11 dígitos) e sem repetir, documento sem repetir também no `atualizar`, e fornecedor existente no `atualizar` e no `deletar`. A mensagem "Já existe um cliente" virou "Já existe um fornecedor". `buscarTodos` virou `listarTodos`, como nos outros services.
+>- fix: `FornecedorDTO` com `nome` (era `name`), o id e os telefones; saiu o import do `CategoriaDespesa`, que não era usado.
+>- chore: `.idea/misc.xml` volta para o JDK 25 do projeto (a branch tinha trocado para o openjdk-26).
+>- docs: Javadoc em todo o pacote `fornecedor`.
+>- test: `FornecedorServiceTest` (12) e `FornecedorHibernateDAOTest` com H2 (6). 189 testes passando, incluindo os 2 do PostgreSQL.
+---
