@@ -254,3 +254,11 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- docs: Javadoc em todo o pacote `cliente`; README com a lista atual de entidades do `persistence.xml`.
 >- test: `ClienteServiceTest` com o DAO em memória (17, no lugar dos 2 com Mockito), `ClienteHibernateDAOTest` com H2 (6) e `ClienteHibernateDAOPostgresTest` (2, só com `-Dcoreerp.banco.testar=true`: lê a Ana com 2 endereços e 2 telefones e não deixa excluí-la, porque ela tem pedidos). 212 testes passando, incluindo os 4 do PostgreSQL.
 ---
+
+## 25/11/26: Lucas Neves — [Não lançado]
+
+>- feat: `PedidoService` com o ciclo de vida do pedido: `registrar` (data e hora do relógio; exige cliente, tipo, forma de entrega, itens e endereço na entrega), `liberarParaProducao` (sinal mínimo da grande encomenda, RN02; baixa do estoque, RN03; alerta de estoque insuficiente que só libera com a confirmação do operador, RN10), `marcarComoPronto`, `sairParaEntrega` (só pedido de entrega), `concluir` (só com saldo zero, RN04; a retirada conclui em PRONTO e a entrega em EM_ROTA), `concluirComExcecao` (Administrativo ou Super Admin, com justificativa) e `cancelar` (perda dos insumos depois da produção, RN08). Também `calcularSinalMinimo`, `calcularSaldoDevedor`, `verificarFaltas` e `listarPorStatus`. Se uma regra impede a operação, nada é gravado.
+>- feat: interfaces `PagamentosDoPedido` (`totalPago`, para o M06 implementar) e `ProducaoDoPedido` (faltas, baixa e perda, para ligar ao `BaixaEstoqueService`), para o service não depender dos outros módulos; `ParametrosDoPedido` (percentual do sinal e valor mínimo da grande encomenda; padrão 50% a partir de R$ 500,00 até o M12 existir) e `ExcecaoDeSaldo` (registro da exceção autorizada).
+>- refactor: `PedidoDAO.buscarPorTipo(String)`, que devolvia um pedido só e não era usado, virou `listarPorStatus(StatusPedido)`; novo `PedidoEmMemoriaDAO`.
+>- test: `PedidoServiceTest` (31) com o DAO em memória e pagamentos e produção falsos, cobrindo os cenários CT06 a CT08, CT10, CT11, CT13 a CT17 e CT21 do escopo. 243 testes passando (4 do PostgreSQL pulados sem o banco).
+---

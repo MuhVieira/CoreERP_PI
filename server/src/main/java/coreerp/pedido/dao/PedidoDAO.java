@@ -1,4 +1,5 @@
 package coreerp.pedido.dao;
+import coreerp.pedido.enums.StatusPedido;
 import coreerp.pedido.model.Pedido;
 import java.util.List;
 
@@ -36,12 +37,13 @@ public interface PedidoDAO {
     Pedido buscarPorId (int idPedido);
 
     /**
-     * Busca um pedido pelo tipo.
+     * Lista os pedidos que estão num status, na ordem em que foram registrados. É o que as
+     * telas usam para montar as filas (por exemplo, a Cozinha com os pedidos em produção).
      *
-     * @param tipoPedido o nome do tipo do pedido (ver {@link coreerp.pedido.enums.TipoPedido})
-     * @return o pedido encontrado, ou {@code null} se não existir
+     * @param status o status procurado
+     * @return os pedidos nesse status, ou uma lista vazia se não houver nenhum
      */
-    Pedido buscarPorTipo (String tipoPedido);
+    List<Pedido> listarPorStatus (StatusPedido status);
 
     /**
      * Lista todos os pedidos gravados.

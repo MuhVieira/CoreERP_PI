@@ -1,0 +1,343 @@
+package coreerp.pedido.service;
+
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.pedido.dao.PedidoDAO;
+import coreerp.pedido.enums.FormaEntrega;
+import coreerp.pedido.enums.StatusPedido;
+import coreerp.pedido.enums.TipoPedido;
+import coreerp.pedido.model.Pedido;
+import coreerp.producao.model.FaltaInsumo;
+import coreerp.usuario.Papel;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Regras do ciclo de vida do pedido (M05): registrar, liberar para a cozinha, avançar até a
+ * conclusão e cancelar (fluxo de status da seção 5.5 do escopo).
+ *
+ * <p>O service não grava pagamentos nem mexe direto no estoque: consulta os pagamentos por
+ * {@link PagamentosDoPedido} (M06) e pede a baixa e a perda a {@link ProducaoDoPedido} (M03).
+ * As mudanças de status passam pelas regras do próprio {@link Pedido}.</p>
+ *
+ * <p>Fluxo da tela ao liberar um pedido: chamar {@link #verificarFaltas(int)}; se vier alguma
+ * falta, mostrar o alerta (RN10) e, com a confirmação do operador, chamar
+ * {@link #liberarParaProducao(int, boolean)} com {@code true}.</p>
+ */
+public class PedidoService {
+
+    private static final Locale BRASIL = Locale.of("pt", "BR");
+    private static final BigDecimal CEM = new BigDecimal("100");
+    private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+    private final PedidoDAO dao;
+    private final PagamentosDoPedido pagamentos;
+    private final ProducaoDoPedido producao;
+    private final ParametrosDoPedido parametros;
+    private final Clock relogio;
+
+    /**
+     * Cria o service de pedidos.
+     *
+     * @param dao        onde os pedidos são gravados
+     * @param pagamentos a consulta dos pagamentos de cada pedido
+     * @param producao   a baixa e a perda de estoque dos pedidos
+     * @param parametros o percentual do sinal e o critério de grande encomenda
+     * @param relogio    o relógio usado na data e hora do pedido e da exceção de saldo
+     */
+    public PedidoService(PedidoDAO dao, PagamentosDoPedido pagamentos, ProducaoDoPedido producao,
+                         ParametrosDoPedido parametros, Clock relogio) {
+        this.dao = dao;
+        this.pagamentos = pagamentos;
+        this.producao = producao;
+        this.parametros = parametros;
+        this.relogio = relogio;
+    }
+
+    /**
+     * Registra um pedido novo (UC27), com a data e a hora atuais e o status
+     * {@link StatusPedido#AGUARDANDO_PAGAMENTO}.
+     *
+     * @param pedido o pedido montado na tela, com o cliente, o tipo, a forma de entrega e os itens
+     * @return o mesmo pedido, já com o identificador
+     * @throws RegraDeNegocioException se o pedido já foi registrado, se faltar o cliente, o tipo, a
+     *         forma de entrega ou os itens, ou se for de entrega sem endereço
+     */
+    public Pedido registrar(Pedido pedido) {
+        if (pedido == null) {
+            throw new RegraDeNegocioException("Informe o pedido.");
+        }
+        if (pedido.getIdPedido() != 0) {
+            throw new RegraDeNegocioException("O pedido #" + pedido.getIdPedido() + " já foi registrado.");
+        }
+        if (pedido.getIdCliente() <= 0) {
+            throw new RegraDeNegocioException("Informe o cliente do pedido.");
+        }
+        if (pedido.getTipoPedido() == null) {
+            throw new RegraDeNegocioException("Informe se o pedido é de balcão ou encomenda.");
+        }
+        if (pedido.getFormaEntrega() == null) {
+            throw new RegraDeNegocioException("Informe se o pedido é para retirada ou entrega.");
+        }
+        if (pedido.getFormaEntrega() == FormaEntrega.ENTREGA
+                && (pedido.getEndereco() == null || pedido.getEndereco().isBlank())) {
+            throw new RegraDeNegocioException("Informe o endereço de entrega.");
+        }
+        if (pedido.getItens().isEmpty()) {
+            throw new RegraDeNegocioException("O pedido precisa ter pelo menos um item.");
+        }
+        pedido.setDataHoraPedido(LocalDateTime.now(relogio));
+        dao.salvar(pedido);
+        return pedido;
+    }
+
+    /**
+     * Busca um pedido gravado.
+     *
+     * @param idPedido o identificador do pedido
+     * @return o pedido encontrado
+     * @throws RegraDeNegocioException se o pedido não existir
+     */
+    public Pedido buscar(int idPedido) {
+        Pedido pedido = dao.buscarPorId(idPedido);
+        if (pedido == null) {
+            throw new RegraDeNegocioException("O pedido #" + idPedido + " não foi encontrado.");
+        }
+        return pedido;
+    }
+
+    /**
+     * Lista os pedidos que estão num status, como a fila da Cozinha ({@code EM_PRODUCAO}).
+     *
+     * @param status o status procurado
+     * @return os pedidos nesse status, na ordem em que foram registrados
+     */
+    public List<Pedido> listarPorStatus(StatusPedido status) {
+        return dao.listarPorStatus(status);
+    }
+
+    /**
+     * Diz se o pedido é uma grande encomenda (RN02): do tipo {@link TipoPedido#ENCOMENDA} e com
+     * total a partir do valor mínimo dos parâmetros.
+     *
+     * @param pedido o pedido
+     * @return {@code true} se o pedido precisa do sinal mínimo para ir à cozinha
+     */
+    public boolean isGrandeEncomenda(Pedido pedido) {
+        return pedido.getTipoPedido() == TipoPedido.ENCOMENDA
+                && pedido.calcularTotal().compareTo(parametros.valorMinimoGrandeEncomenda()) >= 0;
+    }
+
+    /**
+     * Calcula o sinal mínimo do pedido (RN02, CT06 e CT07), para a tela mostrar ao registrar.
+     *
+     * @param pedido o pedido
+     * @return o percentual do sinal aplicado ao total, com 2 casas, na grande encomenda; {@code 0.00}
+     *         nos demais pedidos
+     */
+    public BigDecimal calcularSinalMinimo(Pedido pedido) {
+        if (!isGrandeEncomenda(pedido)) {
+            return ZERO;
+        }
+        return pedido.calcularTotal()
+                .multiply(parametros.percentualSinal())
+                .divide(CEM, 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Calcula o saldo devedor do pedido: o total menos os pagamentos registrados (RN04, RF07).
+     *
+     * @param idPedido o identificador do pedido
+     * @return o saldo, com 2 casas; {@code 0.00} se o pedido estiver quitado
+     * @throws RegraDeNegocioException se o pedido não existir
+     */
+    public BigDecimal calcularSaldoDevedor(int idPedido) {
+        return saldoDe(buscar(idPedido));
+    }
+
+    /**
+     * Lista os insumos que faltam para produzir o pedido (RN10), sem mexer no estoque.
+     *
+     * @param idPedido o identificador do pedido
+     * @return os insumos que faltam; lista vazia se o estoque for suficiente
+     * @throws RegraDeNegocioException se o pedido não existir
+     */
+    public List<FaltaInsumo> verificarFaltas(int idPedido) {
+        return producao.verificarFaltas(buscar(idPedido));
+    }
+
+    /**
+     * Libera o pedido para a cozinha (UC37): confere o sinal da grande encomenda (RN02), baixa o
+     * estoque (RN03) e muda o status para {@link StatusPedido#EM_PRODUCAO}. Se alguma regra
+     * impedir, nada é gravado.
+     *
+     * @param idPedido                 o identificador do pedido
+     * @param confirmouFaltaDeEstoque  {@code true} se o operador confirmou o alerta de estoque
+     *                                 insuficiente (RN10)
+     * @throws RegraDeNegocioException se o pedido não existir, se não estiver aguardando pagamento,
+     *         se faltar o sinal ou se faltar estoque sem a confirmação do operador
+     */
+    public void liberarParaProducao(int idPedido, boolean confirmouFaltaDeEstoque) {
+        Pedido pedido = buscar(idPedido);
+        if (pedido.getStatusPedido() != StatusPedido.AGUARDANDO_PAGAMENTO) {
+            throw new RegraDeNegocioException("O pedido #" + idPedido + " já saiu de "
+                    + StatusPedido.AGUARDANDO_PAGAMENTO + " e está " + pedido.getStatusPedido() + ".");
+        }
+        BigDecimal sinalMinimo = calcularSinalMinimo(pedido);
+        BigDecimal pago = pagamentos.totalPago(idPedido);
+        if (pago.compareTo(sinalMinimo) < 0) {
+            throw new RegraDeNegocioException("Falta o sinal: a grande encomenda #" + idPedido + " precisa de "
+                    + emReais(sinalMinimo) + " pagos antes da produção, e foram pagos " + emReais(pago) + ".");
+        }
+        List<FaltaInsumo> faltas = producao.verificarFaltas(pedido);
+        if (!faltas.isEmpty() && !confirmouFaltaDeEstoque) {
+            throw new RegraDeNegocioException("Estoque insuficiente para o pedido #" + idPedido + " ("
+                    + nomesDosInsumos(faltas) + "). Confirme para liberar mesmo assim: o saldo do insumo "
+                    + "pode ficar negativo até a próxima entrada.");
+        }
+        producao.baixarEstoque(pedido);
+        pedido.avancarPara(StatusPedido.EM_PRODUCAO);
+        dao.atualizar(pedido);
+    }
+
+    /**
+     * Marca que a cozinha terminou o pedido ({@link StatusPedido#PRONTO}).
+     *
+     * @param idPedido o identificador do pedido
+     * @throws RegraDeNegocioException se o pedido não existir ou não estiver em produção
+     */
+    public void marcarComoPronto(int idPedido) {
+        Pedido pedido = buscar(idPedido);
+        pedido.avancarPara(StatusPedido.PRONTO);
+        dao.atualizar(pedido);
+    }
+
+    /**
+     * Registra que o pedido saiu para entrega ({@link StatusPedido#EM_ROTA}).
+     *
+     * @param idPedido o identificador do pedido
+     * @throws RegraDeNegocioException se o pedido não existir, for de retirada ou não estiver pronto
+     */
+    public void sairParaEntrega(int idPedido) {
+        Pedido pedido = buscar(idPedido);
+        if (pedido.getFormaEntrega() != FormaEntrega.ENTREGA) {
+            throw new RegraDeNegocioException("O pedido #" + idPedido + " é de retirada e não sai para entrega.");
+        }
+        pedido.avancarPara(StatusPedido.EM_ROTA);
+        dao.atualizar(pedido);
+    }
+
+    /**
+     * Conclui o pedido com o saldo quitado (UC33, RN04, CT08). A retirada conclui a partir de
+     * {@link StatusPedido#PRONTO}; a entrega, a partir de {@link StatusPedido#EM_ROTA}.
+     *
+     * @param idPedido o identificador do pedido
+     * @throws RegraDeNegocioException se o pedido não existir, não estiver na etapa de conclusão ou
+     *         tiver saldo devedor (CT11)
+     */
+    public void concluir(int idPedido) {
+        Pedido pedido = buscar(idPedido);
+        garantirQuePodeConcluir(pedido);
+        BigDecimal saldo = saldoDe(pedido);
+        if (saldo.signum() > 0) {
+            throw new RegraDeNegocioException("O pedido #" + idPedido + " ainda tem saldo devedor de "
+                    + emReais(saldo) + ". Registre o pagamento ou peça a exceção a um usuário Administrativo.");
+        }
+        pedido.avancarPara(StatusPedido.CONCLUIDO);
+        dao.atualizar(pedido);
+    }
+
+    /**
+     * Conclui o pedido com saldo devedor, autorizado por um usuário Administrativo com
+     * justificativa (RN04, CT10).
+     *
+     * @param idPedido      o identificador do pedido
+     * @param usuario       o login de quem autoriza
+     * @param papel         o papel de quem autoriza ({@link Papel#ADMINISTRATIVO} ou
+     *                      {@link Papel#SUPER_ADMIN})
+     * @param justificativa o motivo da exceção
+     * @return o registro da exceção, com o saldo, o usuário e a data e hora
+     * @throws RegraDeNegocioException se o pedido não existir ou não estiver na etapa de conclusão,
+     *         se o papel não puder autorizar, se faltar o usuário ou a justificativa, ou se o pedido
+     *         não tiver saldo devedor
+     */
+    public ExcecaoDeSaldo concluirComExcecao(int idPedido, String usuario, Papel papel, String justificativa) {
+        if (papel != Papel.ADMINISTRATIVO && papel != Papel.SUPER_ADMIN) {
+            throw new RegraDeNegocioException("Só um usuário Administrativo pode concluir um pedido com saldo devedor.");
+        }
+        if (usuario == null || usuario.isBlank()) {
+            throw new RegraDeNegocioException("Informe quem autorizou a exceção de saldo.");
+        }
+        if (justificativa == null || justificativa.isBlank()) {
+            throw new RegraDeNegocioException("Informe a justificativa da exceção de saldo.");
+        }
+        Pedido pedido = buscar(idPedido);
+        garantirQuePodeConcluir(pedido);
+        BigDecimal saldo = saldoDe(pedido);
+        if (saldo.signum() == 0) {
+            throw new RegraDeNegocioException("O pedido #" + idPedido + " não tem saldo devedor: conclua sem exceção.");
+        }
+        pedido.avancarPara(StatusPedido.CONCLUIDO);
+        dao.atualizar(pedido);
+        return new ExcecaoDeSaldo(idPedido, saldo, usuario.trim(), papel, justificativa.trim(),
+                LocalDateTime.now(relogio));
+    }
+
+    /**
+     * Cancela o pedido (RN08). Antes da produção, o estoque não é movimentado; depois, os insumos
+     * já baixados são registrados como perda. A devolução do sinal segue a política do comerciante
+     * e fica fora do sistema.
+     *
+     * @param idPedido o identificador do pedido
+     * @return o valor perdido em insumos; {@code 0.00} se o pedido não tinha entrado em produção
+     * @throws RegraDeNegocioException se o pedido não existir ou já estiver concluído ou cancelado
+     */
+    public BigDecimal cancelar(int idPedido) {
+        Pedido pedido = buscar(idPedido);
+        StatusPedido status = pedido.getStatusPedido();
+        if (status.isFinal()) {
+            throw new RegraDeNegocioException("Não é possível cancelar o pedido #" + idPedido + ", que está " + status + ".");
+        }
+        BigDecimal perda = ZERO;
+        if (status != StatusPedido.AGUARDANDO_PAGAMENTO) {
+            perda = producao.registrarPerda(idPedido);
+        }
+        pedido.cancelar();
+        dao.atualizar(pedido);
+        return perda;
+    }
+
+    private void garantirQuePodeConcluir(Pedido pedido) {
+        StatusPedido etapaDeConclusao = pedido.getFormaEntrega() == FormaEntrega.ENTREGA
+                ? StatusPedido.EM_ROTA
+                : StatusPedido.PRONTO;
+        if (pedido.getStatusPedido() != etapaDeConclusao) {
+            throw new RegraDeNegocioException("O pedido #" + pedido.getIdPedido() + " só pode ser concluído em "
+                    + etapaDeConclusao + ", e está " + pedido.getStatusPedido() + ".");
+        }
+    }
+
+    private BigDecimal saldoDe(Pedido pedido) {
+        BigDecimal saldo = pedido.calcularTotal()
+                .subtract(pagamentos.totalPago(pedido.getIdPedido()))
+                .setScale(2, RoundingMode.HALF_UP);
+        return saldo.signum() > 0 ? saldo : ZERO;
+    }
+
+    private static String nomesDosInsumos(List<FaltaInsumo> faltas) {
+        List<String> nomes = new ArrayList<>();
+        for (FaltaInsumo falta : faltas) {
+            nomes.add(falta.nomeInsumo());
+        }
+        return String.join(", ", nomes);
+    }
+
+    private static String emReais(BigDecimal valor) {
+        return String.format(BRASIL, "R$ %,.2f", valor);
+    }
+}
