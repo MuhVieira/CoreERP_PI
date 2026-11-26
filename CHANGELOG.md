@@ -191,11 +191,6 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `ProdutoHibernateDAOTest` com 8 testes em H2 (gravar e reler com a ficha técnica, buscas, atualização, exclusão com a ficha, ordem da listagem e o `ProdutoService` usando o banco).
 ---
 
-## 23/11/26: Jefferson Lima — [Não lançado]
-
->- feat!: `ProdutoService` e `BaixaEstoqueService` passam a lançar `RegraDeNegocioException` (do `shared`) em vez de `IllegalArgumentException` e `IllegalStateException`, como o README pede para erros de regra: é a exceção que chega à tela pela rede com a mensagem para o usuário. Os DAOs continuam com `IllegalArgumentException`, porque o service confere antes de chamá-los.
----
-
 ## 23/11/26: Lucas Neves — v7.1.0
 
 >- docs: Javadoc em todo o módulo `pedido` (`Pedido`, `ItemPedido`, `Personalizacao`, `StatusPedido` com as transições permitidas, `TipoPedido`, `FormaEntrega`, `TipoPersonalizacao`, `PedidoDAO` e `PedidoHibernateDAO`). O `PedidoHibernateDAO` ganhou o construtor vazio explícito só para ter Javadoc. Nenhuma lógica mudou.
@@ -266,4 +261,9 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- feat: interfaces `PagamentosDoPedido` (`totalPago`, para o M06 implementar) e `ProducaoDoPedido` (faltas, baixa e perda, para ligar ao `BaixaEstoqueService`), para o service não depender dos outros módulos; `ParametrosDoPedido` (percentual do sinal e valor mínimo da grande encomenda; padrão 50% a partir de R$ 500,00 até o M12 existir) e `ExcecaoDeSaldo` (registro da exceção autorizada).
 >- refactor: `PedidoDAO.buscarPorTipo(String)`, que devolvia um pedido só e não era usado, virou `listarPorStatus(StatusPedido)`; novo `PedidoEmMemoriaDAO`.
 >- test: `PedidoServiceTest` (31) com o DAO em memória e pagamentos e produção falsos, cobrindo os cenários CT06 a CT08, CT10, CT11, CT13 a CT17 e CT21 do escopo. 243 testes passando (4 do PostgreSQL pulados sem o banco).
+---
+
+## 26/11/26: Jefferson Lima — [Não lançado]
+
+>- feat!: `ProdutoService` e `BaixaEstoqueService` passam a lançar `RegraDeNegocioException` (do `shared`) em vez de `IllegalArgumentException` e `IllegalStateException`, como o README pede para erros de regra: é a exceção que chega à tela pela rede com a mensagem para o usuário. Os DAOs continuam com `IllegalArgumentException`, porque o service confere antes de chamá-los.
 ---
