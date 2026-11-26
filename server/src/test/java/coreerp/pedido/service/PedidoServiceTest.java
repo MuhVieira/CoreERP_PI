@@ -1,0 +1,381 @@
+package coreerp.pedido.service;
+
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.pedido.dao.PedidoEmMemoriaDAO;
+import coreerp.pedido.enums.FormaEntrega;
+import coreerp.pedido.enums.StatusPedido;
+import coreerp.pedido.enums.TipoPedido;
+import coreerp.pedido.model.ItemPedido;
+import coreerp.pedido.model.Pedido;
+import coreerp.usuario.Papel;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PedidoServiceTest {
+
+    private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
+    private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 25, 14, 30);
+    private static final int ID_CLIENTE = 7;
+    private static final int ID_BOLO = 1;
+
+    private PedidoEmMemoriaDAO dao;
+    private PagamentosFalsos pagamentos;
+    private ProducaoFalsa producao;
+    private PedidoService service;
+
+    @BeforeEach
+    void prepararDados() {
+        dao = new PedidoEmMemoriaDAO();
+        pagamentos = new PagamentosFalsos();
+        producao = new ProducaoFalsa();
+        ParametrosDoPedido parametros = new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00"));
+        Clock relogio = Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO);
+        service = new PedidoService(dao, pagamentos, producao, parametros, relogio);
+    }
+
+    private static Pedido pedido(TipoPedido tipo, FormaEntrega forma, String precoDoBolo) {
+        Pedido pedido = new Pedido();
+        pedido.setIdCliente(ID_CLIENTE);
+        pedido.setTipoPedido(tipo);
+        pedido.setFormaEntrega(forma);
+        if (forma == FormaEntrega.ENTREGA) {
+            pedido.setEndereco("Rua Pedro Gonçalves, 120 - Centro");
+        }
+        pedido.adicionarItem(new ItemPedido(ID_BOLO, 1, new BigDecimal(precoDoBolo)));
+        return pedido;
+    }
+
+    private Pedido registrado(TipoPedido tipo, FormaEntrega forma, String precoDoBolo) {
+        return service.registrar(pedido(tipo, forma, precoDoBolo));
+    }
+
+    private Pedido registradoEmProducao(FormaEntrega forma) {
+        Pedido pedido = registrado(TipoPedido.BALCAO, forma, "80.00");
+        service.liberarParaProducao(pedido.getIdPedido(), false);
+        return pedido;
+    }
+
+    private Pedido registradoPronto(FormaEntrega forma) {
+        Pedido pedido = registradoEmProducao(forma);
+        service.marcarComoPronto(pedido.getIdPedido());
+        return pedido;
+    }
+
+    @Test
+    void registrarGravaPedidoComDataHoraDoRelogio() {
+        Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+
+        assertEquals(1, pedido.getIdPedido());
+        assertEquals(AGORA, pedido.getDataHoraPedido());
+        assertEquals(StatusPedido.AGUARDANDO_PAGAMENTO, pedido.getStatusPedido());
+        assertSame(pedido, service.buscar(1));
+    }
+
+    @Test
+    void registrarRecusaPedidoSemItens() {
+        Pedido pedido = new Pedido();
+        pedido.setIdCliente(ID_CLIENTE);
+        pedido.setTipoPedido(TipoPedido.BALCAO);
+        pedido.setFormaEntrega(FormaEntrega.RETIRADA);
+
+        assertThrows(RegraDeNegocioException.class, () -> service.registrar(pedido));
+        assertTrue(dao.listarPedidos().isEmpty());
+    }
+
+    @Test
+    void registrarRecusaPedidoSemCliente() {
+        Pedido pedido = pedido(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+        pedido.setIdCliente(0);
+
+        assertThrows(RegraDeNegocioException.class, () -> service.registrar(pedido));
+    }
+
+    @Test
+    void registrarRecusaPedidoSemTipoOuFormaDeEntrega() {
+        Pedido semTipo = pedido(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+        semTipo.setTipoPedido(null);
+        Pedido semForma = pedido(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+        semForma.setFormaEntrega(null);
+
+        assertThrows(RegraDeNegocioException.class, () -> service.registrar(semTipo));
+        assertThrows(RegraDeNegocioException.class, () -> service.registrar(semForma));
+    }
+
+    @Test
+    void registrarRecusaEntregaSemEndereco() {
+        Pedido pedido = pedido(TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, "80.00");
+        pedido.setEndereco("   ");
+
+        assertThrows(RegraDeNegocioException.class, () -> service.registrar(pedido));
+    }
+
+    @Test
+    void registrarRecusaPedidoQueJaFoiGravado() {
+        Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+
+        assertThrows(RegraDeNegocioException.class, () -> service.registrar(pedido));
+        assertEquals(1, dao.listarPedidos().size());
+    }
+
+    @Test
+    void grandeEncomendaTemSinalMinimoDaMetadeDoTotal() {
+        Pedido casamento = pedido(TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, "1200.00");
+
+        assertEquals(new BigDecimal("600.00"), service.calcularSinalMinimo(casamento));
+    }
+
+    @Test
+    void pedidoComumNaoTemSinalMinimo() {
+        Pedido encomendaPequena = pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "80.00");
+        Pedido balcaoGrande = pedido(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "1200.00");
+
+        assertEquals(new BigDecimal("0.00"), service.calcularSinalMinimo(encomendaPequena));
+        assertEquals(new BigDecimal("0.00"), service.calcularSinalMinimo(balcaoGrande));
+    }
+
+    @Test
+    void saldoDevedorEhOTotalMenosOsPagamentos() {
+        Pedido pedido = registrado(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "300.00");
+        pagamentos.pagar(pedido.getIdPedido(), "100.00");
+        pagamentos.pagar(pedido.getIdPedido(), "50.00");
+
+        assertEquals(new BigDecimal("150.00"), service.calcularSaldoDevedor(pedido.getIdPedido()));
+    }
+
+    @Test
+    void saldoDevedorNaoFicaNegativo() {
+        Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+        pagamentos.pagar(pedido.getIdPedido(), "100.00");
+
+        assertEquals(new BigDecimal("0.00"), service.calcularSaldoDevedor(pedido.getIdPedido()));
+    }
+
+    @Test
+    void grandeEncomendaSemOSinalNaoVaiParaProducao() {
+        Pedido casamento = registrado(TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, "1200.00");
+        pagamentos.pagar(casamento.getIdPedido(), "300.00");
+
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
+                () -> service.liberarParaProducao(casamento.getIdPedido(), true));
+
+        assertTrue(erro.getMessage().contains("Falta o sinal"));
+        assertEquals(StatusPedido.AGUARDANDO_PAGAMENTO, casamento.getStatusPedido());
+        assertTrue(producao.baixados.isEmpty());
+    }
+
+    @Test
+    void grandeEncomendaComOSinalVaiParaProducao() {
+        Pedido casamento = registrado(TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, "1200.00");
+        pagamentos.pagar(casamento.getIdPedido(), "600.00");
+
+        service.liberarParaProducao(casamento.getIdPedido(), false);
+
+        assertEquals(StatusPedido.EM_PRODUCAO, casamento.getStatusPedido());
+    }
+
+    @Test
+    void liberarComEstoqueSuficienteBaixaOEstoqueEVaiParaProducao() {
+        Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+
+        service.liberarParaProducao(pedido.getIdPedido(), false);
+
+        assertEquals(List.of(pedido.getIdPedido()), producao.baixados);
+        assertEquals(StatusPedido.EM_PRODUCAO, service.buscar(pedido.getIdPedido()).getStatusPedido());
+    }
+
+    @Test
+    void verificarFaltasMostraOQueFaltaSemMexerNoEstoque() {
+        Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+        producao.faltarFarinha();
+
+        assertEquals("Farinha de trigo", service.verificarFaltas(pedido.getIdPedido()).get(0).nomeInsumo());
+        assertTrue(producao.baixados.isEmpty());
+    }
+
+    @Test
+    void estoqueInsuficienteSemConfirmacaoNaoMudaNada() {
+        Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+        producao.faltarFarinha();
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> service.liberarParaProducao(pedido.getIdPedido(), false));
+
+        assertTrue(producao.baixados.isEmpty());
+        assertEquals(StatusPedido.AGUARDANDO_PAGAMENTO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void estoqueInsuficienteComConfirmacaoLiberaAProducao() {
+        Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+        producao.faltarFarinha();
+
+        service.liberarParaProducao(pedido.getIdPedido(), true);
+
+        assertEquals(List.of(pedido.getIdPedido()), producao.baixados);
+        assertEquals(StatusPedido.EM_PRODUCAO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void liberarDuasVezesNaoBaixaOEstoqueDeNovo() {
+        Pedido pedido = registradoEmProducao(FormaEntrega.RETIRADA);
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> service.liberarParaProducao(pedido.getIdPedido(), false));
+
+        assertEquals(1, producao.baixados.size());
+    }
+
+    @Test
+    void buscarPedidoQueNaoExisteFalha() {
+        assertThrows(RegraDeNegocioException.class, () -> service.buscar(99));
+    }
+
+    @Test
+    void pedidoDeEntregaPassaPorEmRotaAteConcluir() {
+        Pedido pedido = registradoPronto(FormaEntrega.ENTREGA);
+        pagamentos.pagar(pedido.getIdPedido(), "80.00");
+
+        service.sairParaEntrega(pedido.getIdPedido());
+        assertEquals(StatusPedido.EM_ROTA, pedido.getStatusPedido());
+
+        service.concluir(pedido.getIdPedido());
+        assertEquals(StatusPedido.CONCLUIDO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void pedidoDeRetiradaNaoSaiParaEntrega() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+
+        assertThrows(RegraDeNegocioException.class, () -> service.sairParaEntrega(pedido.getIdPedido()));
+        assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void pedidoDeEntregaNaoConcluiSemPassarPorEmRota() {
+        Pedido pedido = registradoPronto(FormaEntrega.ENTREGA);
+        pagamentos.pagar(pedido.getIdPedido(), "80.00");
+
+        assertThrows(RegraDeNegocioException.class, () -> service.concluir(pedido.getIdPedido()));
+        assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void pedidoQuitadoEhConcluido() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+        pagamentos.pagar(pedido.getIdPedido(), "80.00");
+
+        service.concluir(pedido.getIdPedido());
+
+        assertEquals(StatusPedido.CONCLUIDO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void pedidoComSaldoNaoEhConcluido() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+        pagamentos.pagar(pedido.getIdPedido(), "30.00");
+
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
+                () -> service.concluir(pedido.getIdPedido()));
+
+        assertTrue(erro.getMessage().contains("50,00") || erro.getMessage().contains("50.00"));
+        assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void administrativoConcluiComExcecaoDeSaldo() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+        pagamentos.pagar(pedido.getIdPedido(), "30.00");
+
+        ExcecaoDeSaldo excecao = service.concluirComExcecao(pedido.getIdPedido(), "lucas", Papel.ADMINISTRATIVO,
+                "  Cliente fiel, paga na próxima compra  ");
+
+        assertEquals(StatusPedido.CONCLUIDO, pedido.getStatusPedido());
+        assertEquals(pedido.getIdPedido(), excecao.idPedido());
+        assertEquals(new BigDecimal("50.00"), excecao.saldoDevedor());
+        assertEquals("lucas", excecao.usuario());
+        assertEquals("Cliente fiel, paga na próxima compra", excecao.justificativa());
+        assertEquals(AGORA, excecao.dataHora());
+    }
+
+    @Test
+    void operacionalNaoRegistraExcecaoDeSaldo() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+
+        assertThrows(RegraDeNegocioException.class, () -> service.concluirComExcecao(pedido.getIdPedido(),
+                "leonor", Papel.OPERACIONAL, "Cliente pediu"));
+        assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void excecaoDeSaldoExigeJustificativaEUsuario() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+        int id = pedido.getIdPedido();
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> service.concluirComExcecao(id, "lucas", Papel.ADMINISTRATIVO, "  "));
+        assertThrows(RegraDeNegocioException.class,
+                () -> service.concluirComExcecao(id, null, Papel.ADMINISTRATIVO, "Cliente fiel"));
+        assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void cancelarAntesDaProducaoNaoMexeNoEstoque() {
+        Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+
+        BigDecimal perda = service.cancelar(pedido.getIdPedido());
+
+        assertEquals(new BigDecimal("0.00"), perda);
+        assertTrue(producao.perdas.isEmpty());
+        assertEquals(StatusPedido.CANCELADO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void cancelarDepoisDeEntrarEmProducaoRegistraAPerda() {
+        Pedido emProducao = registradoEmProducao(FormaEntrega.RETIRADA);
+        Pedido pronto = registradoPronto(FormaEntrega.ENTREGA);
+
+        assertEquals(ProducaoFalsa.VALOR_DA_PERDA, service.cancelar(emProducao.getIdPedido()));
+        assertEquals(ProducaoFalsa.VALOR_DA_PERDA, service.cancelar(pronto.getIdPedido()));
+
+        assertEquals(List.of(emProducao.getIdPedido(), pronto.getIdPedido()), producao.perdas);
+        assertEquals(StatusPedido.CANCELADO, emProducao.getStatusPedido());
+    }
+
+    @Test
+    void pedidoConcluidoNaoPodeSerCancelado() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+        pagamentos.pagar(pedido.getIdPedido(), "80.00");
+        service.concluir(pedido.getIdPedido());
+
+        assertThrows(RegraDeNegocioException.class, () -> service.cancelar(pedido.getIdPedido()));
+        assertTrue(producao.perdas.isEmpty());
+    }
+
+    @Test
+    void listarPorStatusMostraOsPedidosDaCozinha() {
+        Pedido aguardando = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+        Pedido emProducao = registradoEmProducao(FormaEntrega.RETIRADA);
+
+        assertEquals(List.of(emProducao), service.listarPorStatus(StatusPedido.EM_PRODUCAO));
+        assertEquals(List.of(aguardando), service.listarPorStatus(StatusPedido.AGUARDANDO_PAGAMENTO));
+    }
+
+    @Test
+    void parametrosRecusamPercentualForaDeZeroACem() {
+        assertThrows(RegraDeNegocioException.class,
+                () -> new ParametrosDoPedido(new BigDecimal("120"), new BigDecimal("500.00")));
+        assertThrows(RegraDeNegocioException.class,
+                () -> new ParametrosDoPedido(new BigDecimal("-1"), new BigDecimal("500.00")));
+        assertThrows(RegraDeNegocioException.class,
+                () -> new ParametrosDoPedido(new BigDecimal("50"), null));
+    }
+}

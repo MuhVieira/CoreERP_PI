@@ -1,12 +1,24 @@
 package coreerp.pedido.model;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.pedido.enums.StatusPedido;
+import coreerp.pedido.enums.TipoPersonalizacao;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
+
+import java.math.BigDecimal;
+import java.util.List;
 
 //------------------------------------------
 
 class PedidoTest {
+
+    private static final int ID_BOLO = 1;
+    private static final int ID_BRIGADEIRO = 2;
+    private static final int ID_GRANULADO = 20;
+
+    private ItemPedido item(int idProduto, int quantidade, String precoUnitario) {
+        return new ItemPedido(idProduto, quantidade, new BigDecimal(precoUnitario));
+    }
 
     private Pedido pedidoQuePassouPor(StatusPedido... etapas) {
         Pedido pedido = new Pedido();
@@ -120,5 +132,98 @@ class PedidoTest {
 
         assertThrows(RegraDeNegocioException.class, pedido::cancelar);
         assertEquals(StatusPedido.CANCELADO, pedido.getStatusPedido());
+    }
+
+//------------------------------------------
+
+    @Test
+    void pedidoNovoNaoTemItensETotalZero() {
+        Pedido pedido = new Pedido();
+
+        assertTrue(pedido.getItens().isEmpty());
+        assertEquals(new BigDecimal("0.00"), pedido.calcularTotal());
+    }
+
+    @Test
+    void itemAdicionadoApareceNoPedido() {
+        Pedido pedido = new Pedido();
+        ItemPedido bolo = item(ID_BOLO, 2, "10.00");
+
+        pedido.adicionarItem(bolo);
+
+        assertEquals(List.of(bolo), pedido.getItens());
+    }
+
+    @Test
+    void totalSomaOsSubtotaisDosItensComAsPersonalizacoes() {
+        Pedido pedido = new Pedido();
+        ItemPedido brigadeiro = item(ID_BRIGADEIRO, 1, "5.50");
+        brigadeiro.adicionarPersonalizacao(new Personalizacao(
+                ID_GRANULADO, TipoPersonalizacao.ADICIONAR, new BigDecimal("1"), new BigDecimal("2.00")));
+
+        pedido.adicionarItem(item(ID_BOLO, 2, "10.00"));
+        pedido.adicionarItem(brigadeiro);
+
+        assertEquals(new BigDecimal("27.50"), pedido.calcularTotal());
+    }
+
+    @Test
+    void naoAceitaItemNulo() {
+        Pedido pedido = new Pedido();
+
+        assertThrows(RegraDeNegocioException.class, () -> pedido.adicionarItem(null));
+        assertTrue(pedido.getItens().isEmpty());
+    }
+
+    @Test
+    void removerItemTiraDoPedidoEDiminuiOTotal() {
+        Pedido pedido = new Pedido();
+        ItemPedido bolo = item(ID_BOLO, 2, "10.00");
+        ItemPedido brigadeiro = item(ID_BRIGADEIRO, 1, "5.50");
+        pedido.adicionarItem(bolo);
+        pedido.adicionarItem(brigadeiro);
+
+        pedido.removerItem(bolo);
+
+        assertEquals(List.of(brigadeiro), pedido.getItens());
+        assertEquals(new BigDecimal("5.50"), pedido.calcularTotal());
+    }
+
+    @Test
+    void naoRemoveItemQueNaoEDoPedido() {
+        Pedido pedido = new Pedido();
+        pedido.adicionarItem(item(ID_BOLO, 2, "10.00"));
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> pedido.removerItem(item(ID_BRIGADEIRO, 1, "5.50")));
+        assertEquals(1, pedido.getItens().size());
+    }
+
+    @Test
+    void listaDeItensNaoPodeSerAlteradaPorFora() {
+        Pedido pedido = new Pedido();
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> pedido.getItens().add(item(ID_BOLO, 1, "10.00")));
+    }
+
+    @Test
+    void naoAdicionaItemDepoisQueOPedidoEntraEmProducao() {
+        Pedido pedido = pedidoQuePassouPor(StatusPedido.EM_PRODUCAO);
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> pedido.adicionarItem(item(ID_BOLO, 1, "10.00")));
+        assertTrue(pedido.getItens().isEmpty());
+    }
+
+    @Test
+    void naoRemoveItemDepoisQueOPedidoEntraEmProducao() {
+        Pedido pedido = new Pedido();
+        ItemPedido bolo = item(ID_BOLO, 2, "10.00");
+        pedido.adicionarItem(bolo);
+        pedido.avancarPara(StatusPedido.EM_PRODUCAO);
+
+        assertThrows(RegraDeNegocioException.class, () -> pedido.removerItem(bolo));
+        assertEquals(List.of(bolo), pedido.getItens());
     }
 }

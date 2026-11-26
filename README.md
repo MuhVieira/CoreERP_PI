@@ -44,11 +44,16 @@ CoreERP_PI/
 ├── pom.xml          pom pai (módulos, Java 25, versões)
 ├── shared/          contratos de rede (XxxRemoto), DTOs, RegraDeNegocioException, Rede
 ├── server/          entidades, DAOs, services, implementações remotas, persistence.xml
-│   └── src/main/java/coreerp/servidor/AppServidor.java
+│   ├── src/main/java/coreerp/servidor/AppServidor.java
+│   └── src/main/resources/
+│       ├── META-INF/persistence.xml
+│       └── banco/   scripts do PostgreSQL: 00_reset, 01_schema, 02_testes, 03_dados
 ├── client/          telas Swing (design system no pacote visual)
 │   └── src/main/java/coreerp/principal/AppCliente.java
 └── CHANGELOG.md
 ```
+
+Os scripts do banco ficam no módulo `server`, ao lado do `persistence.xml`, porque só o servidor fala com o PostgreSQL. São 4: `00_reset` apaga tudo, `01_schema` cria as tabelas, `02_testes` confere as regras do banco e desfaz tudo no fim, e `03_dados` carrega os dados de teste. O Java não lê esses arquivos: eles servem para preparar o banco ([seção 4](#banco-de-dados-postgresql)). Os modelos conceitual e lógico, as consultas e as entregas de Banco de Dados ficam só na branch `DataBase`. Quem altera os scripts é o Gustavo, na `DataBase`, e o integrador copia para a `main` ([seção 8](#trazer-os-scripts-da-database)).
 
 Os pacotes são organizados **por módulo do sistema**, com as camadas dentro:
 
@@ -93,6 +98,8 @@ Onde fica cada peça:
 | `XxxRemoto` + `XxxDTO` | `shared/.../<módulo>/` | O contrato: o que a estação pode pedir e o que volta pela rede |
 | `AppServidor` | `server/.../servidor/` | Liga o servidor e publica um objeto por contrato (`publicarModulos`) |
 | `ServidorRmi` | `server/.../servidor/` | O registro RMI: `publicar(XxxRemoto.class, implementacao)` |
+| `ConfiguracaoBanco` | `server/.../servidor/` | Endereço, usuário e senha do PostgreSQL, lidos de fora do código (`-D`, variável de ambiente ou padrão) |
+| `Persistencia` | `server/.../servidor/` | Um `EntityManagerFactory` para o servidor inteiro; `consultar` e `executarEmTransacao` abrem um `EntityManager` por chamada |
 | `XxxRemotoImpl` | `server/.../<módulo>/remoto/` | Recebe a chamada, converte DTO ↔ entidade e chama o service do módulo |
 | `ConexaoHost` | `client/.../principal/` | Um método por módulo: é aqui que as telas pegam os contratos |
 | `RemotoSobDemanda` | `client/.../principal/` | Procura o servidor na hora da chamada e reconecta se ele for reiniciado |
@@ -102,7 +109,7 @@ Andamento da base técnica:
 | Passo | O que | Situação |
 | :--- | :--- | :--- |
 | 1 | Login pela rede (ainda sem banco) | ✅ |
-| 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | a fazer |
+| 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | ✅ |
 | 3 | Avisos do servidor para as estações (callback) | a fazer |
 | 4 | Contratos dos módulos do MVP | a fazer |
 | 5 | `.jar` e scripts para rodar sem o IntelliJ | a fazer |
@@ -126,6 +133,21 @@ Exemplo com Pedidos. Troque `Pedido` pelo seu módulo.
    ```
 6. **Tela:** chame `ConexaoHost.pedidos()` dentro de um `SwingWorker` (veja a `TelaLogin`). Mostre a mensagem da `RegraDeNegocioException`. Uma `RemoteException` quer dizer que o servidor está fora do ar.
 
+### Ligar o seu módulo no banco
+
+O banco de referência é o `server/src/main/resources/banco/01_schema.sql`, que vem da branch `DataBase`: **o Java se ajusta às tabelas, nunca o contrário**. O servidor usa `hibernate.hbm2ddl.auto=validate`, então o Hibernate só **confere** as tabelas e não cria nem altera nada.
+
+1. **Mapeie a entidade** com os nomes de tabela e coluna do `01_schema.sql` (por exemplo `@Table(name = "pedido")`, `@Column(name = "id_cliente")`).
+2. **Liste a entidade** no `server/src/main/resources/META-INF/persistence.xml`, com uma linha `<class>coreerp.pedido.model.Pedido</class>`. Classe que não está na lista não é usada.
+3. **Use a `Persistencia`** no service: `persistencia.executarEmTransacao(em -> ...)` para gravar e `persistencia.consultar(em -> ...)` para ler. Um service que já recebe um `EntityManagerFactory` (como o `EstoqueInsumoServiceImpl`) recebe `persistencia.fabrica()`. Nunca guarde um `EntityManager` num atributo: o RMI atende cada estação numa thread diferente.
+4. **Confira contra o banco de verdade**, com o PostgreSQL da [seção 4](#banco-de-dados-postgresql) pronto:
+   ```bash
+   mvn clean test -Dcoreerp.banco.testar=true
+   ```
+   O `PersistenciaPostgresTest` falha com `Schema-validation: missing column [...] in table [...]` se o mapeamento não bater com o banco. Sem o `-Dcoreerp.banco.testar=true`, esses testes são pulados (`Skipped`), para quem não tem o PostgreSQL instalado.
+
+Entidades no `persistence.xml` hoje: `Insumo`, `MovimentacaoEstoque`, `Produto`, `ItemReceita`, `Fornecedor`, `TelefoneFornecedor`, `Cliente`, `Endereco` e `TelefoneCliente`. O `Pedido` (com `ItemPedido` e `Personalizacao`) entra quando o mapeamento dele bater com o `01_schema.sql`.
+
 ---
 
 ## 2. Pré-requisitos
@@ -134,7 +156,7 @@ Exemplo com Pedidos. Troque `Pedido` pelo seu módulo.
 - **JDK 25**
 - **Maven 3.9** ou mais novo (o IntelliJ já traz um embutido)
 - IntelliJ IDEA (ou outra IDE com suporte a Maven)
-- PostgreSQL, quando for testar com o banco (os scripts estão na branch `DataBase`)
+- PostgreSQL, na máquina que roda o servidor com o banco ([seção 4](#banco-de-dados-postgresql))
 
 Confira no terminal:
 
@@ -206,9 +228,12 @@ Precisa terminar em `BUILD SUCCESS`. Se aparecer `Tests run: 0`, os testes não 
 Servidor do CoreERP no ar.
   IP:     192.168.0.10
   Porta:  1099
-  Módulos: UsuarioRemoto
+  Banco:  PostgreSQL 18.6 em jdbc:postgresql://localhost:5432/sabor_magia (usuário erpcore_user, senha do arquivo de senhas)
+  Módulos: UsuarioRemoto, FinanceiroRemoto
 Nas estações: -Dcoreerp.servidor=192.168.0.10
 ```
+
+Sem o PostgreSQL, o servidor abre assim mesmo: aparece um `AVISO:` com o motivo e a linha `Banco:  NÃO conectado`, e só os módulos que não usam o banco ficam disponíveis.
 
 Enquanto o login de verdade (M01) não fica pronto, o servidor aceita os usuários de teste `lucas`/`1234`, `leonor`/`1234`, `jose`/`1234` e `admin`/`admin`.
 
@@ -228,6 +253,42 @@ As opções aceitas:
 | `-Dcoreerp.servidor=192.168.0.10` | estação | IP do servidor (padrão: `localhost`) |
 | `-Dcoreerp.porta=1099` | os dois | Trocar a porta (tem que ser a mesma nos dois lados) |
 | `-Djava.rmi.server.hostname=192.168.0.10` | servidor | Forçar o IP anunciado, se o descoberto sozinho estiver errado |
+| `-Dcoreerp.banco.url=jdbc:postgresql://localhost:5432/sabor_magia` | servidor | Endereço do banco (esse é o padrão) |
+| `-Dcoreerp.banco.usuario=erpcore_user` | servidor | Usuário do banco (esse é o padrão) |
+| `-Dcoreerp.banco.senha=...` | servidor | Senha do banco. Prefira o arquivo de senhas (abaixo), para a senha não ficar na configuração do IntelliJ |
+
+Cada opção do banco também pode vir de uma variável de ambiente: `COREERP_BANCO_URL`, `COREERP_BANCO_USUARIO` e `COREERP_BANCO_SENHA`. A opção `-D` vale mais que a variável.
+
+### Banco de dados (PostgreSQL)
+
+Só a máquina do **servidor** precisa do PostgreSQL: as estações nunca falam com o banco. Use sempre os mesmos nomes: banco `sabor_magia` e usuário `erpcore_user`.
+
+**Linux (Debian/Ubuntu):**
+
+```bash
+sudo apt update && sudo apt install -y postgresql
+sudo -u postgres createuser --pwprompt erpcore_user && sudo -u postgres createdb --owner=erpcore_user sabor_magia
+```
+
+**Windows:** instale pelo instalador de [postgresql.org/download](https://www.postgresql.org/download/windows/) (ele pede a senha do usuário `postgres`). Depois, no **SQL Shell (psql)** entrando como `postgres`:
+
+```sql
+CREATE USER erpcore_user WITH PASSWORD 'escolha-uma-senha';
+CREATE DATABASE sabor_magia OWNER erpcore_user;
+```
+
+**Arquivo de senhas** (assim a senha não fica no código nem no IntelliJ). Uma linha `localhost:5432:sabor_magia:erpcore_user:SUA_SENHA` no arquivo:
+
+- Linux: `~/.pgpass`, depois `chmod 600 ~/.pgpass`;
+- Windows: `%APPDATA%\postgresql\pgpass.conf` (crie a pasta `postgresql` se não existir).
+
+**Tabelas e dados de teste**, com os scripts de `server/src/main/resources/banco/` (na pasta do projeto, com a sua branch atualizada com a `main`):
+
+```bash
+psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 -f server/src/main/resources/banco/01_schema.sql && psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 -f server/src/main/resources/banco/03_dados.sql
+```
+
+No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\18\bin` (troque o 18 pela sua versão): coloque essa pasta no `PATH` ou rode o comando pelo **Git Bash** com o caminho completo. Para começar do zero, rode antes o `server/src/main/resources/banco/00_reset.sql` do mesmo jeito. Conferir: `psql -h localhost -U erpcore_user -d sabor_magia -c '\dt'` precisa listar 20 tabelas.
 
 ---
 
@@ -243,14 +304,15 @@ As opções aceitas:
 | `develop-GuilhermeCarvalho` | Guilherme | Base técnica, telas, M01 Acesso, M12 Parâmetros, M08 Financeiro, M02 Dashboard |
 | `develop-ThiagoVaz` | Thiago | Fornecedores |
 | `ES2` | — | Entregas de Engenharia de Software 2 |
-| `DataBase` | Gustavo | Entregas de Banco de Dados (modelos e scripts) |
+| `DataBase` | Gustavo | Entregas de Banco de Dados (modelos e scripts). Os scripts que rodam o servidor estão na `main`, em `server/src/main/resources/banco/` |
 
 **Regras:**
 
 - Cada um trabalha **só na própria branch**.
 - **Ninguém dá push direto na `main`.** Quando a sua parte estiver pronta, avise o integrador ou abra um Pull Request para a `main`.
 - **Só o integrador cria tags** de versão.
-- `ES2` e `DataBase` não têm o código Java: **não faça merge delas** nas branches de código, nem o contrário.
+- `ES2` e `DataBase` não têm o código Java: **ninguém faz merge delas**, nem na `main`, nem na sua branch. Um `git merge origin/DataBase` dá conflito no `README.md` e espalha as entregas de BD na raiz do projeto.
+- Os scripts da `DataBase` chegam até você pela `main`, em `server/src/main/resources/banco/`. O integrador copia esses scripts ([seção 8](#trazer-os-scripts-da-database)). O Gustavo continua trabalhando na `DataBase` como sempre e avisa o integrador quando o schema mudar.
 - Antes de começar a trabalhar e depois de cada versão nova, traga a `main` para a sua branch (passo 1 da próxima seção).
 
 ---
@@ -364,6 +426,18 @@ mvn clean test && git commit -am 'chore: versão 4.1.0' && git tag -a v4.1.0 -m 
 
 Tag errada se apaga com `git tag -d vX.Y.Z` e `git push origin --delete vX.Y.Z`.
 
+### Trazer os scripts da `DataBase`
+
+O histórico da `DataBase` entrou na `main` uma vez, na v7.2.0 (merge de subárvore). Daí em diante, a `DataBase` **não é mais mergeada**: o integrador copia só os 4 scripts para `server/src/main/resources/banco/`. Na pasta do projeto, num terminal com Git (no Windows, o Git Bash):
+
+```bash
+git switch main && git pull && git fetch origin && D=modelagem/03-fisico && git checkout origin/DataBase -- $D/00_reset.sql $D/01_schema.sql $D/02_testes.sql $D/03_dados.sql && git mv -f $D/*.sql server/src/main/resources/banco/ && rmdir $D modelagem && git status --short
+```
+
+O `git status` mostra `M` só nos scripts que o Gustavo mudou. Se não mostrar nada, a `main` já está igual à `DataBase`. Se o Gustavo criar um script novo (por exemplo `05_parametros.sql`), acrescente o caminho dele no `git checkout`. Se um caminho não existir mais na `DataBase`, o `git checkout` para com `pathspec ... did not match` e nada é copiado.
+
+Se o schema mudou, recarregue o banco ([seção 4](#banco-de-dados-postgresql)) e rode `mvn clean test -Dcoreerp.banco.testar=true`: o `PersistenciaPostgresTest` mostra qual entidade deixou de bater com as tabelas. Faça o commit dos scripts (`git commit -m 'feat: ...'`) e decida a versão pelo passo 2 acima: tabela ou coluna nova é `feat`; tabela ou coluna que some ou muda de nome, e quebra o mapeamento de alguém, é `feat!`.
+
 ---
 
 ## 9. Problemas comuns
@@ -395,6 +469,15 @@ git fetch origin --tags --force
 **O servidor mostra um IP errado** (`127.0.1.1`, ou o IP de Docker, VirtualBox ou VPN). Rode o `AppServidor` com `-Djava.rmi.server.hostname=IP_CERTO` nas VM options, e use esse mesmo IP no `-Dcoreerp.servidor` das estações.
 
 **Erro "O servidor ... não publicou o XxxRemoto".** Falta a linha `servidor.publicar(XxxRemoto.class, ...)` no `AppServidor.publicarModulos` ([Ligar o seu módulo na rede](#ligar-o-seu-módulo-na-rede)).
+
+**O servidor mostra `Banco:  NÃO conectado`.** O `AVISO:` logo acima diz o motivo:
+
+- `Connection refused`: o PostgreSQL não está rodando. Linux: `sudo systemctl start postgresql`; Windows: inicie o serviço `postgresql` em **Serviços**.
+- `password authentication failed` ou `no password was provided`: senha errada ou faltando. Confira o arquivo de senhas ([seção 4](#banco-de-dados-postgresql)) ou passe `-Dcoreerp.banco.senha`.
+- `database "sabor_magia" does not exist`: crie o banco ([seção 4](#banco-de-dados-postgresql)).
+- `Schema-validation: missing column [X] in table [Y]` (ou `missing table`): uma entidade do `persistence.xml` não bate com o banco. Ajuste o mapeamento ao `01_schema.sql` ([Ligar o seu módulo no banco](#ligar-o-seu-módulo-no-banco)).
+
+**Alguém fez `git merge origin/DataBase` e deu conflito no `README.md`, ou apareceram `modelagem/` e `entregas/` na raiz.** A `DataBase` não é mais mergeada. Desfaça com `git merge --abort` (ou `git reset --hard ORIG_HEAD`, se o commit já foi feito e ainda não teve push) e copie os scripts como na [seção 8](#trazer-os-scripts-da-database).
 
 **Perdi minha branch local.** Se ela está no GitHub:
 

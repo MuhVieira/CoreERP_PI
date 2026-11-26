@@ -8,6 +8,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * Produto incluído em um pedido, com a quantidade, o preço do momento da venda e as personalizações.
+ *
+ * <p>O preço unitário é copiado do produto quando o item é criado, para que uma mudança
+ * de preço depois não altere os pedidos já feitos.</p>
+ */
 @Entity
 @Table(name = "item_pedido")
 public class ItemPedido {
@@ -34,8 +40,20 @@ public class ItemPedido {
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
 
+    /**
+     * Construtor exigido pelo JPA para montar o item lido do banco.
+     */
     protected ItemPedido() {}
 
+    /**
+     * Cria um item do pedido.
+     *
+     * @param idProduto o identificador do produto
+     * @param quantidade quantas unidades do produto, maior que zero
+     * @param precoUnitario o preço de uma unidade no momento da venda, zero ou positivo
+     * @throws RegraDeNegocioException se a quantidade não for maior que zero, ou se o preço
+     *         unitário for nulo ou negativo
+     */
     public ItemPedido(int idProduto, int quantidade, BigDecimal precoUnitario) {
         if (quantidade <= 0) {
             throw new RegraDeNegocioException("A quantidade do item deve ser maior que zero.");
@@ -50,6 +68,12 @@ public class ItemPedido {
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
 
+    /**
+     * Acrescenta uma personalização a este item e liga a personalização ao item.
+     *
+     * @param personalizacao a personalização a acrescentar
+     * @throws RegraDeNegocioException se a personalização for nula
+     */
     public void adicionarPersonalizacao(Personalizacao personalizacao) {
         if (personalizacao == null) {
             throw new RegraDeNegocioException("A personalização não pode ser vazia.");
@@ -58,6 +82,15 @@ public class ItemPedido {
         personalizacoes.add(personalizacao);
     }
 
+    /**
+     * Calcula o valor do item com as personalizações.
+     *
+     * <p>Subtotal = (preço unitário + soma dos preços adicionais) × quantidade, com 2 casas
+     * decimais e arredondamento {@link RoundingMode#HALF_UP}. O preço adicional de cada
+     * personalização vale para cada unidade do item.</p>
+     *
+     * @return o subtotal do item
+     */
     public BigDecimal calcularSubtotal() {
         BigDecimal precoComAdicionais = precoUnitario;
         for (Personalizacao personalizacao : personalizacoes) {
@@ -74,22 +107,48 @@ public class ItemPedido {
         this.pedido = pedido;
     }
 
+    /**
+     * Devolve o identificador do item.
+     *
+     * @return o identificador, definido pelo banco ao gravar
+     */
     public int getIdItemPedido() {
         return idItemPedido;
     }
 
+    /**
+     * Devolve o produto deste item.
+     *
+     * @return o identificador do produto
+     */
     public int getIdProduto() {
         return idProduto;
     }
 
+    /**
+     * Devolve quantas unidades do produto foram pedidas.
+     *
+     * @return a quantidade, maior que zero
+     */
     public int getQuantidade() {
         return quantidade;
     }
 
+    /**
+     * Devolve o preço de uma unidade no momento da venda, sem as personalizações.
+     *
+     * @return o preço unitário
+     */
     public BigDecimal getPrecoUnitario() {
         return precoUnitario;
     }
 
+    /**
+     * Devolve as personalizações do item. Para acrescentar uma, use
+     * {@link #adicionarPersonalizacao(Personalizacao)}.
+     *
+     * @return a lista de personalizações, que não pode ser alterada
+     */
     public List<Personalizacao> getPersonalizacoes() {
         return Collections.unmodifiableList(personalizacoes);
     }

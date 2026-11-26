@@ -1,5 +1,7 @@
 package coreerp.financeiro;
 
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.principal.ConexaoHost;
 import coreerp.principal.Tela;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
@@ -23,77 +25,82 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
+import javax.swing.SwingWorker;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.rmi.RemoteException;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
 
 /**
- * Financeiro (M08, Dupla 3 · RF03, RF04, RF05), com três abas:
+ * Financeiro (M08 · RF03, RF04, RF05), com três abas:
  * <ol>
  *   <li><b>Contas a pagar e a receber:</b> pendências no topo, indicadores, filtros e a lista
  *       com "Marcar pago" / "Marcar recebido";</li>
  *   <li><b>Fluxo de caixa:</b> entradas e saídas por semana, realizado × previsto, com a reserva mínima;</li>
- *   <li><b>Lucro por pedido:</b> receita − taxas − insumos − entrega − imposto estimado (D3).</li>
+ *   <li><b>Lucro por pedido:</b> receita − taxas − insumos − entrega − imposto estimado.</li>
  * </ol>
  *
- * <p>Os indicadores são calculados a partir da própria lista, então marcar uma conta como
- * paga atualiza os números na hora. No sistema final, a lista vem do {@code ContaPagarService} /
- * {@code ContaReceberService} no Host, e "Marcar pago" chama o service.</p>
+ * <p>As abas 1 e 2 vêm do servidor pelo {@link FinanceiroRemoto}: a lista é recarregada toda vez
+ * que a tela abre e depois de cada ação (lançar, pagar, receber, cancelar). As chamadas rodam num
+ * {@link SwingWorker}, para a tela não travar esperando a rede. A aba 3 ainda usa dados de
+ * exemplo, porque depende dos Pedidos e das fichas técnicas no servidor.</p>
  */
 public class TelaFinanceiro extends JPanel implements Tela {
 
-    /** Situação de uma conta. */
-    enum Situacao { PENDENTE, ATRASADO, PAGO }
+    private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
+    private static final DateTimeFormatter DATA_DIGITADA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DIA_CURTO = DateTimeFormatter.ofPattern("EEE", PT_BR);
+    private static final String[] FORMAS = {"Pix", "Boleto", "Dinheiro", "Cartão de débito", "Cartão de crédito", "Transferência"};
+    private static final Color VERDE = new Color(0x166534);
+    private static final Color MARROM = new Color(0x8A3B0A);
 
-    /** Uma conta a pagar ou a receber (no sistema final: ContaPagarDTO / ContaReceberDTO). */
-    static final class Conta {
-        final String vencimento;
-        final String diaSemana;
-        final String descricao;
-        final String detalhe;
-        final String categoria;
-        final BigDecimal valor;
-        final boolean aReceber;
-        Situacao situacao;
-        String comprovante;
-        String pagoEm;
-
-        Conta(String vencimento, String diaSemana, String descricao, String detalhe, String categoria,
-              String valor, boolean aReceber, Situacao situacao, String comprovante, String pagoEm) {
-            this.vencimento = vencimento;
-            this.diaSemana = diaSemana;
-            this.descricao = descricao;
-            this.detalhe = detalhe;
-            this.categoria = categoria;
-            this.valor = new BigDecimal(valor);
-            this.aReceber = aReceber;
-            this.situacao = situacao;
-            this.comprovante = comprovante;
-            this.pagoEm = pagoEm;
-        }
+    /** Uma linha da lista: uma conta a pagar ou uma conta a receber, já no formato da tela. */
+    private record Linha(boolean aReceber, long id, LocalDate vencimento, String descricao, String detalhe,
+                         String categoria, BigDecimal valor, SituacaoConta situacao, String comprovante,
+                         String pagoEm, LocalDate pagoEmData, BigDecimal saldo) {
     }
 
-    private final List<Conta> contas = contasDeExemplo();
-    private final List<Conta> mostradas = new ArrayList<>();
+    /** O que vem do servidor numa recarga. */
+    private record Dados(List<ContaPagarDTO> pagar, List<ContaReceberDTO> receber, FluxoDeCaixaDTO fluxo) {
+    }
+
+    private final FinanceiroRemoto financeiro = ConexaoHost.financeiro();
+    private final LocalDate fimDoMes = LocalDate.now().with(TemporalAdjusters.lastDayOfMonth());
+
+    private final List<Linha> linhas = new ArrayList<>();
+    private final List<Linha> mostradas = new ArrayList<>();
     private final Tabela tabela = new Tabela("Vencimento", "Descrição", "Categoria", "Valor", "Status", "Comprovante", "Ações");
     private final JTextField busca = Campos.busca("Buscar descrição", 240);
     private final JComboBox<String> categorias = new JComboBox<>();
-    private final JLabel rodape = Blocos.texto("", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2);
-    private final CartaoIndicador aPagar = new CartaoIndicador(Icone.ARROW_UP_RIGHT, "A pagar até 31/10", "", "");
-    private final CartaoIndicador aReceber = new CartaoIndicador(Icone.ARROW_DOWN_LEFT, "A receber até 31/10", "", "");
-    private final CartaoIndicador atrasados = new CartaoIndicador(Icone.ALARM_CLOCK, "Atrasados", "", "");
-    private final CartaoIndicador pagoNoMes = new CartaoIndicador(Icone.CIRCLE_CHECK, "Pago no mês", "", "");
+    private final JLabel rodape = Blocos.texto("Carregando as contas do servidor…", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2);
+    private final JPanel areaAlerta = new JPanel(new BorderLayout());
+    private final CartaoIndicador aPagar = new CartaoIndicador(Icone.ARROW_UP_RIGHT, "A pagar até " + Formatos.dataCurta(fimDoMes), "—", "");
+    private final CartaoIndicador aReceber = new CartaoIndicador(Icone.ARROW_DOWN_LEFT, "A receber até " + Formatos.dataCurta(fimDoMes), "—", "");
+    private final CartaoIndicador atrasados = new CartaoIndicador(Icone.ALARM_CLOCK, "Atrasados", "—", "");
+    private final CartaoIndicador pagoNoMes = new CartaoIndicador(Icone.CIRCLE_CHECK, "Pago no mês", "—", "");
+    private final JPanel fluxoConteudo = new JPanel(new BorderLayout());
     private String lado = "Todas";
     private String filtroSituacao = "Todos";
+    private String situacaoDaCarga = "carregando…";
+    private Runnable atualizarCabecalho = () -> { };
 
-    /** Monta a tela com as três abas. */
+    /** Monta a tela com as três abas. Os dados chegam em {@link #aoAbrir()}. */
     public TelaFinanceiro() {
         super(new BorderLayout());
         setOpaque(false);
@@ -105,23 +112,162 @@ public class TelaFinanceiro extends JPanel implements Tela {
     }
 
     @Override
+    public void aoAbrir() {
+        recarregar();
+    }
+
+    @Override
+    public void conectarCabecalho(Runnable atualizar) {
+        this.atualizarCabecalho = atualizar;
+    }
+
+    @Override
     public String subtitulo() {
-        return "Outubro de 2026 · atualizado hoje, 12/10";
+        String mes = LocalDate.now().format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy", PT_BR));
+        mes = mes.substring(0, 1).toUpperCase(PT_BR) + mes.substring(1);
+        return mes + " · " + situacaoDaCarga;
     }
 
     // ------------------------------------------------------------------
-    // Aba 1: contas a pagar e a receber
+    // Conversa com o servidor
+    // ------------------------------------------------------------------
+
+    /** Busca as contas e o fluxo de caixa no servidor e redesenha as abas 1 e 2. */
+    private void recarregar() {
+        LocalDate hoje = LocalDate.now();
+        LocalDate inicio = hoje.minusDays(14).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate fim = inicio.plusDays(34); // 5 semanas: 2 que passaram, a atual e 2 que vêm
+        new SwingWorker<Dados, Void>() {
+            @Override
+            protected Dados doInBackground() throws Exception {
+                return new Dados(financeiro.listarContasPagar(), financeiro.listarContasReceber(),
+                        financeiro.fluxoDeCaixa(inicio, fim));
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    mostrar(get());
+                } catch (ExecutionException e) {
+                    mostrarFalha(e.getCause());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
+    /** Uma ação que muda uma conta no servidor (pagar, receber, lançar, cancelar). */
+    @FunctionalInterface
+    private interface Acao {
+        void executar() throws RemoteException;
+    }
+
+    /** Executa a ação no servidor fora da tela e, se der certo, recarrega a lista. */
+    private void executar(String titulo, Acao acao) {
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                acao.executar();
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    recarregar();
+                } catch (ExecutionException e) {
+                    Throwable causa = e.getCause();
+                    String mensagem = causa instanceof RegraDeNegocioException ? causa.getMessage()
+                            : causa instanceof RemoteException ? "Não foi possível falar com o servidor. "
+                            + "Confira se o computador do servidor está ligado e na mesma rede."
+                            : "Erro inesperado: " + causa.getMessage();
+                    JOptionPane.showMessageDialog(TelaFinanceiro.this, mensagem, titulo, JOptionPane.WARNING_MESSAGE);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
+    private void mostrar(Dados dados) {
+        LocalDate hoje = LocalDate.now();
+        linhas.clear();
+        for (ContaPagarDTO c : dados.pagar()) {
+            linhas.add(new Linha(false, c.id(), c.vencimento(), c.descricao(),
+                    c.situacao() == SituacaoConta.CANCELADA ? "Cancelada: " + c.motivoCancelamento()
+                            : c.favorecido() == null ? "" : c.favorecido(),
+                    c.categoria().getRotulo(), c.valor(), c.situacao(), c.comprovante(),
+                    c.pagaEm() == null ? null : Formatos.dataCurta(c.pagaEm()) + " · " + c.formaPagamento(),
+                    c.pagaEm(), null));
+        }
+        for (ContaReceberDTO c : dados.receber()) {
+            String detalhe = c.descricao();
+            if (c.valorRecebido().signum() > 0 && c.saldo().signum() > 0) {
+                detalhe += " · recebido " + Formatos.moeda(c.valorRecebido()) + " de " + Formatos.moeda(c.valorTotal());
+            }
+            String titulo = c.cliente() + (c.idPedido() == null ? "" : " · pedido #" + c.idPedido());
+            linhas.add(new Linha(true, c.id(), c.vencimento(), titulo, detalhe, "Pedidos",
+                    c.situacao() == SituacaoConta.PAGA ? c.valorTotal() : c.saldo(), c.situacao(), null,
+                    c.ultimoRecebimento() == null ? null
+                            : Formatos.dataCurta(c.ultimoRecebimento()) + " · " + c.formaUltimoRecebimento(),
+                    c.ultimoRecebimento(), c.saldo()));
+        }
+        // Primeiro o que precisa de ação (atrasadas, depois pendentes pelo vencimento);
+        // depois o que já foi resolvido, do mais recente para o mais antigo.
+        linhas.sort(Comparator.comparingInt((Linha l) -> ordem(l.situacao()))
+                .thenComparing((a, b) -> emAberto(a.situacao())
+                        ? a.vencimento().compareTo(b.vencimento())
+                        : b.vencimento().compareTo(a.vencimento())));
+        atualizarAlerta();
+        filtrar();
+        montarFluxo(dados.fluxo(), hoje);
+        situacaoDaCarga = "atualizado às " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
+        atualizarCabecalho.run();
+    }
+
+    private static int ordem(SituacaoConta s) {
+        return switch (s) {
+            case ATRASADA -> 0;
+            case PENDENTE -> 1;
+            case PAGA -> 2;
+            case CANCELADA -> 3;
+        };
+    }
+
+    private static boolean emAberto(SituacaoConta s) {
+        return s == SituacaoConta.PENDENTE || s == SituacaoConta.ATRASADA;
+    }
+
+    private void mostrarFalha(Throwable causa) {
+        String titulo = causa instanceof RemoteException ? "Não foi possível falar com o servidor"
+                : "Não foi possível carregar o Financeiro";
+        String detalhe = causa instanceof RemoteException
+                ? "Confira se o computador do servidor está ligado e na mesma rede. A lista volta quando a tela for aberta de novo."
+                : causa.getMessage();
+        trocar(areaAlerta, new Alerta(Alerta.Tipo.PERIGO, titulo, detalhe, null));
+        rodape.setText("Sem conexão com o servidor");
+        situacaoDaCarga = "sem conexão com o servidor";
+        atualizarCabecalho.run();
+        trocar(fluxoConteudo, Blocos.texto("Sem dados do fluxo de caixa: " + titulo.toLowerCase(PT_BR) + ".",
+                Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2));
+    }
+
+    private static void trocar(JPanel area, JComponent novo) {
+        area.removeAll();
+        area.add(novo, BorderLayout.CENTER);
+        area.revalidate();
+        area.repaint();
+    }
+
+    // ------------------------------------------------------------------
+    // Aba 1: contas a pagar e a receber (RF03, RF04)
     // ------------------------------------------------------------------
 
     private JComponent criarContas() {
-        long semCategoria = contas.stream().filter(c -> c.categoria.equals("Sem categoria")).count();
-        long semComprovante = contas.stream().filter(c -> c.situacao == Situacao.PAGO && c.comprovante == null).count();
-        Alerta pendencias = new Alerta(Alerta.Tipo.ATENCAO,
-                semCategoria + " lançamentos sem categoria e " + semComprovante + " pagamentos sem comprovante",
-                "O Escritório Contábil Exatus precisa de tudo categorizado e com comprovante para fechar outubro.",
-                "Resolver pendências");
-
-        aReceber.destacar(new Color(0x166534), null);
+        areaAlerta.setOpaque(false);
+        aReceber.destacar(VERDE, null);
         atrasados.destacar(Tema.ACAO_PERIGO, new Color(0xFBC2C2));
         JPanel indicadores = Blocos.grade(4, Tema.SP_4, aPagar, aReceber, atrasados, pagoNoMes);
 
@@ -133,13 +279,17 @@ public class TelaFinanceiro extends JPanel implements Tela {
             filtroSituacao = t;
             filtrar();
         });
-        chips.adicionar("Todos", contas.size(), SeloStatus.Tom.CINZA);
+        chips.adicionar("Todos", null, SeloStatus.Tom.CINZA);
         chips.adicionar("Pendente", null, SeloStatus.Tom.AMBAR);
         chips.adicionar("Atrasado", null, SeloStatus.Tom.VERMELHO);
         chips.adicionar("Pago", null, SeloStatus.Tom.VERDE);
+        chips.adicionar("Cancelado", null, SeloStatus.Tom.CINZA);
 
         categorias.addItem("Todas as categorias");
-        contas.stream().map(c -> c.categoria).distinct().sorted().forEach(categorias::addItem);
+        categorias.addItem("Pedidos");
+        for (CategoriaDespesa c : CategoriaDespesa.values()) {
+            categorias.addItem(c.getRotulo());
+        }
         categorias.setPreferredSize(new Dimension(200, Tema.ALTURA_CONTROLE));
         categorias.addActionListener(e -> filtrar());
 
@@ -150,19 +300,38 @@ public class TelaFinanceiro extends JPanel implements Tela {
         });
 
         tabela.colunaDireita(3, 6);
-        tabela.largura(0, 110, false).largura(1, 270, false).largura(2, 130, false).largura(3, 125, false)
-                .largura(4, 105, false).largura(5, 195, false).largura(6, 175, false);
+        tabela.largura(0, 110, false).largura(1, 300, false).largura(2, 130, false).largura(3, 125, false)
+                .largura(4, 105, false).largura(5, 165, false).largura(6, 175, false);
         tabela.aoClicar(6, linha -> darBaixa(mostradas.get(linha)));
+        tabela.aoClicarNaLinha(linha -> oferecerCancelamento(mostradas.get(linha)));
 
         JPanel barra = Blocos.coluna(Tema.SP_3,
                 Blocos.esquerdaDireita(Blocos.linha(Tema.SP_3, ladoSeg, busca), categorias), chips);
         JPanel pagina = new JPanel(new BorderLayout(0, Tema.SP_5));
         pagina.setOpaque(false);
         pagina.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
-        pagina.add(Blocos.coluna(Tema.SP_5, pendencias, indicadores), BorderLayout.NORTH);
+        pagina.add(Blocos.coluna(Tema.SP_5, areaAlerta, indicadores), BorderLayout.NORTH);
         pagina.add(tabela.emCartao(barra, rodape), BorderLayout.CENTER);
-        filtrar();
         return pagina;
+    }
+
+    private void atualizarAlerta() {
+        long semCategoria = linhas.stream()
+                .filter(l -> !l.aReceber() && l.situacao() != SituacaoConta.CANCELADA
+                        && l.categoria().equals(CategoriaDespesa.SEM_CATEGORIA.getRotulo()))
+                .count();
+        long semComprovante = linhas.stream()
+                .filter(l -> !l.aReceber() && l.situacao() == SituacaoConta.PAGA && l.comprovante() == null)
+                .count();
+        if (semCategoria + semComprovante == 0) {
+            trocar(areaAlerta, new JPanel());
+            areaAlerta.getComponent(0).setVisible(false);
+            return;
+        }
+        trocar(areaAlerta, new Alerta(Alerta.Tipo.ATENCAO,
+                plural(semCategoria, "lançamento", "lançamentos") + " sem categoria e "
+                        + plural(semComprovante, "pagamento", "pagamentos") + " sem comprovante",
+                "O contador precisa de tudo categorizado e com comprovante para fechar o mês.", null));
     }
 
     private void filtrar() {
@@ -170,104 +339,237 @@ public class TelaFinanceiro extends JPanel implements Tela {
         String categoria = (String) categorias.getSelectedItem();
         mostradas.clear();
         tabela.limpar();
-        for (Conta c : contas) {
-            boolean passaLado = lado.equals("Todas") || (lado.equals("A receber") == c.aReceber);
-            boolean passaSituacao = filtroSituacao.equals("Todos") || c.situacao.name().equalsIgnoreCase(filtroSituacao);
-            boolean passaCategoria = categoria == null || categoria.startsWith("Todas") || c.categoria.equals(categoria);
-            boolean passaBusca = termo.isEmpty() || c.descricao.toLowerCase(Locale.ROOT).contains(termo);
+        for (Linha l : linhas) {
+            boolean passaLado = lado.equals("Todas") || (lado.equals("A receber") == l.aReceber());
+            boolean passaSituacao = switch (filtroSituacao) {
+                case "Pendente" -> l.situacao() == SituacaoConta.PENDENTE;
+                case "Atrasado" -> l.situacao() == SituacaoConta.ATRASADA;
+                case "Pago" -> l.situacao() == SituacaoConta.PAGA;
+                case "Cancelado" -> l.situacao() == SituacaoConta.CANCELADA;
+                default -> true;
+            };
+            boolean passaCategoria = categoria == null || categoria.startsWith("Todas") || l.categoria().equals(categoria);
+            boolean passaBusca = termo.isEmpty() || l.descricao().toLowerCase(Locale.ROOT).contains(termo)
+                    || l.detalhe().toLowerCase(Locale.ROOT).contains(termo);
             if (passaLado && passaSituacao && passaCategoria && passaBusca) {
-                mostradas.add(c);
+                mostradas.add(l);
             }
         }
         for (int i = 0; i < mostradas.size(); i++) {
-            Conta c = mostradas.get(i);
-            boolean atrasada = c.situacao == Situacao.ATRASADO;
-            Tabela.Selo status = switch (c.situacao) {
-                case PAGO -> new Tabela.Selo(c.aReceber ? "Recebido" : "Pago", SeloStatus.Tom.VERDE);
-                case ATRASADO -> new Tabela.Selo("Atrasado", SeloStatus.Tom.VERMELHO);
+            Linha l = mostradas.get(i);
+            boolean atrasada = l.situacao() == SituacaoConta.ATRASADA;
+            boolean cancelada = l.situacao() == SituacaoConta.CANCELADA;
+            Tabela.Selo status = switch (l.situacao()) {
+                case PAGA -> new Tabela.Selo(l.aReceber() ? "Recebido" : "Pago", SeloStatus.Tom.VERDE);
+                case ATRASADA -> new Tabela.Selo("Atrasado", SeloStatus.Tom.VERMELHO);
                 case PENDENTE -> new Tabela.Selo("Pendente", SeloStatus.Tom.AMBAR);
+                case CANCELADA -> new Tabela.Selo("Cancelado", SeloStatus.Tom.CINZA);
             };
-            Object categoria2 = c.categoria.equals("Sem categoria")
+            Object categoria2 = l.categoria().equals(CategoriaDespesa.SEM_CATEGORIA.getRotulo())
                     ? new Tabela.Selo("Sem categoria", SeloStatus.Tom.AMBAR, Icone.TAG)
-                    : Tabela.Texto.suave(c.categoria);
-            Object comprovante = c.comprovante != null
-                    ? new Tabela.Texto(c.comprovante, Tema.LINK, Tema.Peso.MEDIO)
-                    : c.situacao == Situacao.PAGO ? new Tabela.Selo("Falta anexar", SeloStatus.Tom.AMBAR, Icone.PAPERCLIP)
+                    : Tabela.Texto.suave(l.categoria());
+            Object comprovante = l.comprovante() != null
+                    ? new Tabela.Texto(l.comprovante(), Tema.LINK, Tema.Peso.MEDIO)
+                    : !l.aReceber() && l.situacao() == SituacaoConta.PAGA
+                    ? new Tabela.Selo("Falta anexar", SeloStatus.Tom.AMBAR, Icone.PAPERCLIP)
                     : Tabela.Texto.suave("—");
-            Object acao = c.situacao == Situacao.PAGO
-                    ? new Tabela.Duas(c.aReceber ? "Recebido" : "Pago", c.pagoEm)
-                    : new Tabela.Acao(c.aReceber ? "Marcar recebido" : "Marcar pago", Icone.CHECK);
+            Object acao = switch (l.situacao()) {
+                case PAGA -> new Tabela.Duas(l.aReceber() ? "Recebido" : "Pago", l.pagoEm());
+                case CANCELADA -> Tabela.Texto.suave("—");
+                default -> new Tabela.Acao(l.aReceber() ? "Marcar recebido" : "Marcar pago", Icone.CHECK);
+            };
+            Color corValor = cancelada ? Tema.TEXTO_3 : l.aReceber() ? VERDE : Tema.TEXTO_1;
             tabela.linha(
-                    new Tabela.Duas(c.vencimento, c.diaSemana, atrasada ? Tema.ACAO_PERIGO : null),
-                    new Tabela.Duas((c.aReceber ? "↙  " : "↗  ") + c.descricao, c.detalhe),
+                    new Tabela.Duas(Formatos.dataCurta(l.vencimento()), diaRelativo(l.vencimento(), atrasada),
+                            atrasada ? Tema.ACAO_PERIGO : null),
+                    new Tabela.Duas((l.aReceber() ? "↙  " : "↗  ") + l.descricao(), l.detalhe()),
                     categoria2,
-                    new Tabela.Texto((c.aReceber ? "+ " : "− ") + Formatos.moeda(c.valor),
-                            c.aReceber ? new Color(0x166534) : Tema.TEXTO_1, Tema.Peso.SEMINEGRITO),
+                    new Tabela.Texto((l.aReceber() ? "+ " : "− ") + Formatos.moeda(l.valor()), corValor, Tema.Peso.SEMINEGRITO),
                     status, comprovante, acao);
             if (atrasada) {
                 tabela.destacarLinha(i, new Color(0xFFF7F7));
             }
         }
         atualizarIndicadores();
-        rodape.setText(mostradas.size() + " de " + contas.size() + " lançamentos  ·  nada é apagado: lançamento errado é cancelado com motivo");
+        rodape.setText(mostradas.size() + " de " + linhas.size() + " lançamentos  ·  nada é apagado: "
+                + "clique numa conta a pagar pendente para cancelar com motivo");
         tabela.repaint();
     }
 
     private void atualizarIndicadores() {
+        LocalDate hoje = LocalDate.now();
         BigDecimal pagar = BigDecimal.ZERO, receber = BigDecimal.ZERO, atrasado = BigDecimal.ZERO, pago = BigDecimal.ZERO;
-        int nPagar = 0, nReceber = 0;
-        String atrasoPagar = "", atrasoReceber = "";
-        for (Conta c : contas) {
-            if (c.situacao == Situacao.PAGO) {
-                if (!c.aReceber) {
-                    pago = pago.add(c.valor);
-                }
+        int nPagar = 0, nReceber = 0, nAtrasadas = 0;
+        for (Linha l : linhas) {
+            boolean emAberto = l.situacao() == SituacaoConta.PENDENTE || l.situacao() == SituacaoConta.ATRASADA;
+            if (!l.aReceber() && l.situacao() == SituacaoConta.PAGA
+                    && l.pagoEmData().getMonth() == hoje.getMonth() && l.pagoEmData().getYear() == hoje.getYear()) {
+                pago = pago.add(l.valor());
+            }
+            if (!emAberto) {
                 continue;
             }
-            if (c.aReceber) {
-                receber = receber.add(c.valor);
+            if (l.situacao() == SituacaoConta.ATRASADA) {
+                atrasado = atrasado.add(l.valor());
+                nAtrasadas++;
+            }
+            if (l.vencimento().isAfter(fimDoMes)) {
+                continue;
+            }
+            if (l.aReceber()) {
+                receber = receber.add(l.valor());
                 nReceber++;
             } else {
-                pagar = pagar.add(c.valor);
+                pagar = pagar.add(l.valor());
                 nPagar++;
             }
-            if (c.situacao == Situacao.ATRASADO) {
-                atrasado = atrasado.add(c.valor);
-                if (c.aReceber) {
-                    atrasoReceber = c.descricao.split(" · ")[0];
-                } else {
-                    atrasoPagar = c.descricao.split(" · ")[0];
-                }
-            }
         }
-        aPagar.mostrar(Formatos.moeda(pagar), nPagar + " contas pendentes");
-        aReceber.mostrar(Formatos.moeda(receber), nReceber + " recebimentos previstos");
-        atrasados.mostrar(Formatos.moeda(atrasado), atrasado.signum() == 0 ? "nada atrasado"
-                : "pagar: " + (atrasoPagar.isEmpty() ? "—" : atrasoPagar) + " · receber: " + (atrasoReceber.isEmpty() ? "—" : atrasoReceber));
+        aPagar.mostrar(Formatos.moeda(pagar), plural(nPagar, "conta pendente", "contas pendentes"));
+        aReceber.mostrar(Formatos.moeda(receber), plural(nReceber, "recebimento previsto", "recebimentos previstos"));
+        atrasados.mostrar(Formatos.moeda(atrasado), nAtrasadas == 0 ? "nada atrasado"
+                : plural(nAtrasadas, "conta vencida", "contas vencidas") + " sem baixa");
         pagoNoMes.mostrar(Formatos.moeda(pago), "saídas já realizadas");
     }
 
-    private void darBaixa(Conta c) {
-        if (c.situacao == Situacao.PAGO) {
-            return;
+    private static String diaRelativo(LocalDate data, boolean atrasada) {
+        LocalDate hoje = LocalDate.now();
+        String dia = data.format(DIA_CURTO).replace(".", "");
+        if (data.equals(hoje)) {
+            return "hoje";
         }
-        String[] formas = {"Pix", "Boleto", "Dinheiro", "Cartão de débito"};
-        Object forma = JOptionPane.showInputDialog(this,
-                (c.aReceber ? "Receber " : "Pagar ") + Formatos.moeda(c.valor) + " de \"" + c.descricao + "\".\nForma:",
-                c.aReceber ? "Marcar recebido" : "Marcar pago", JOptionPane.QUESTION_MESSAGE, null, formas, formas[0]);
-        if (forma == null) {
-            return;
+        if (atrasada) {
+            long dias = java.time.temporal.ChronoUnit.DAYS.between(data, hoje);
+            return dia + " · " + plural(dias, "dia", "dias");
         }
-        c.situacao = Situacao.PAGO;
-        c.pagoEm = "12/10 · " + forma;
-        filtrar();
+        return dia;
     }
 
-    /** Botão "Lançar despesa" do cabeçalho. */
+    private void darBaixa(Linha l) {
+        if (l.situacao() != SituacaoConta.PENDENTE && l.situacao() != SituacaoConta.ATRASADA) {
+            return;
+        }
+        if (l.aReceber()) {
+            receber(l);
+            return;
+        }
+        Object forma = JOptionPane.showInputDialog(this,
+                "Pagar " + Formatos.moeda(l.valor()) + " de \"" + l.descricao() + "\".\nForma de pagamento:",
+                "Marcar pago", JOptionPane.QUESTION_MESSAGE, null, FORMAS, FORMAS[0]);
+        if (forma != null) {
+            executar("Marcar pago", () -> financeiro.pagarConta(l.id(), (String) forma));
+        }
+    }
+
+    private void receber(Linha l) {
+        JTextField valor = Campos.estilizar(new JTextField(Formatos.moeda(l.saldo()).replace("R$", "").trim()), "0,00");
+        JComboBox<String> forma = new JComboBox<>(FORMAS);
+        JPanel campos = new JPanel(new GridLayout(0, 1, 0, 4));
+        campos.add(new JLabel("Receber de \"" + l.descricao() + "\". Saldo: " + Formatos.moeda(l.saldo())));
+        campos.add(Campos.rotulo("Valor recebido (pode ser só uma parte)"));
+        campos.add(valor);
+        campos.add(Campos.rotulo("Forma de pagamento"));
+        campos.add(forma);
+        if (!confirmar(campos, "Marcar recebido", "Registrar recebimento")) {
+            return;
+        }
+        BigDecimal recebido = lerValor(valor.getText());
+        if (recebido == null) {
+            JOptionPane.showMessageDialog(this, "Digite o valor recebido, por exemplo 240,00.", "Marcar recebido",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        executar("Marcar recebido", () -> financeiro.receberConta(l.id(), recebido, (String) forma.getSelectedItem()));
+    }
+
+    private void oferecerCancelamento(Linha l) {
+        if (l.aReceber() || (l.situacao() != SituacaoConta.PENDENTE && l.situacao() != SituacaoConta.ATRASADA)) {
+            return;
+        }
+        String motivo = JOptionPane.showInputDialog(this,
+                "Cancelar \"" + l.descricao() + "\" (" + Formatos.moeda(l.valor()) + ")?\n"
+                        + "A conta continua na lista, marcada como cancelada.\nMotivo:",
+                "Cancelar lançamento", JOptionPane.QUESTION_MESSAGE);
+        if (motivo != null) {
+            executar("Cancelar lançamento", () -> financeiro.cancelarConta(l.id(), motivo));
+        }
+    }
+
+    /** Botão "Lançar despesa" do cabeçalho: abre o formulário e manda para o servidor. */
     @Override
     public void acaoPrincipal() {
-        JOptionPane.showMessageDialog(this, "Lançamento rápido: descrição, valor, vencimento, categoria e comprovante (opcional).\n"
-                + "Abre numa gaveta à direita, sem sair da lista.", "Lançar despesa", JOptionPane.INFORMATION_MESSAGE);
+        JTextField descricao = Campos.estilizar(new JTextField(), "ex.: Energia · novembro");
+        JTextField favorecido = Campos.estilizar(new JTextField(), "ex.: Enel (opcional)");
+        JComboBox<CategoriaDespesa> categoria = new JComboBox<>(CategoriaDespesa.values());
+        categoria.setSelectedItem(CategoriaDespesa.SEM_CATEGORIA);
+        JTextField valor = Campos.estilizar(new JTextField(), "ex.: 650,00");
+        JTextField vencimento = Campos.estilizar(new JTextField(LocalDate.now().plusDays(7).format(DATA_DIGITADA)), "dd/mm/aaaa");
+        JTextField comprovante = Campos.estilizar(new JTextField(), "nome do arquivo (opcional)");
+        JPanel campos = new JPanel(new GridLayout(0, 1, 0, 4));
+        campos.setPreferredSize(new Dimension(380, 430));
+        campos.add(Campos.rotulo("Descrição *"));
+        campos.add(descricao);
+        campos.add(Campos.rotulo("Quem recebe"));
+        campos.add(favorecido);
+        campos.add(Campos.rotulo("Categoria"));
+        campos.add(categoria);
+        campos.add(Campos.rotulo("Valor (R$) *"));
+        campos.add(valor);
+        campos.add(Campos.rotulo("Vencimento *"));
+        campos.add(vencimento);
+        campos.add(Campos.rotulo("Comprovante"));
+        campos.add(comprovante);
+        while (true) {
+            if (!confirmar(campos, "Lançar despesa", "Lançar despesa")) {
+                return;
+            }
+            BigDecimal v = lerValor(valor.getText());
+            LocalDate venc = lerData(vencimento.getText());
+            String erro = v == null ? "Digite o valor da despesa, por exemplo 650,00."
+                    : venc == null ? "Digite o vencimento no formato dd/mm/aaaa, por exemplo "
+                    + LocalDate.now().format(DATA_DIGITADA) + "." : null;
+            if (erro == null) {
+                NovaDespesaDTO nova = new NovaDespesaDTO(descricao.getText(), favorecido.getText(),
+                        (CategoriaDespesa) categoria.getSelectedItem(), v, venc, comprovante.getText());
+                executar("Lançar despesa", () -> financeiro.lancarDespesa(nova));
+                return;
+            }
+            JOptionPane.showMessageDialog(this, erro, "Lançar despesa", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    /** Mostra o formulário com os botões em português; devolve {@code true} se confirmou. */
+    private boolean confirmar(JComponent campos, String titulo, String textoConfirmar) {
+        Object[] botoes = {textoConfirmar, "Voltar"};
+        return JOptionPane.showOptionDialog(this, campos, titulo, JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE, null, botoes, botoes[0]) == 0;
+    }
+
+    /** Lê um valor digitado como "1.234,56", "1234,56" ou "R$ 650". Devolve {@code null} se não for número. */
+    static BigDecimal lerValor(String texto) {
+        if (texto == null) {
+            return null;
+        }
+        String limpo = texto.replace("R$", "").replace(" ", "").replace(" ", "").trim();
+        if (limpo.contains(",")) {
+            limpo = limpo.replace(".", "").replace(",", ".");
+        }
+        try {
+            return limpo.isEmpty() ? null : new BigDecimal(limpo).setScale(2, RoundingMode.HALF_UP);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static LocalDate lerData(String texto) {
+        try {
+            return LocalDate.parse(texto.trim(), DATA_DIGITADA);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static String plural(long n, String singular, String plural) {
+        return n + " " + (n == 1 ? singular : plural);
     }
 
     // ------------------------------------------------------------------
@@ -275,41 +577,79 @@ public class TelaFinanceiro extends JPanel implements Tela {
     // ------------------------------------------------------------------
 
     private JComponent criarFluxoDeCaixa() {
-        CartaoIndicador saldoHoje = new CartaoIndicador(Icone.WALLET, "Saldo em caixa hoje", "R$ 9.348,20", "Pix, conta e dinheiro no caixa");
-        CartaoIndicador entradas = new CartaoIndicador(Icone.ARROW_DOWN_LEFT, "Entradas previstas até 31/10", "R$ 12.480,00",
-                "pedidos agendados e saldos a receber").destacar(new Color(0x166534), null);
-        CartaoIndicador saidas = new CartaoIndicador(Icone.ARROW_UP_RIGHT, "Saídas previstas até 31/10", "R$ 9.866,20", "contas a pagar e DAS");
-        CartaoIndicador menor = new CartaoIndicador(Icone.TRIANGLE_ALERT, "Menor saldo previsto", "R$ 2.940,00",
-                "em 20/10 · abaixo da reserva mínima de R$ 3.000,00").destacar(new Color(0x8A3B0A), new Color(0xFCD98A));
+        fluxoConteudo.setOpaque(false);
+        fluxoConteudo.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
+        fluxoConteudo.add(Blocos.texto("Carregando o fluxo de caixa do servidor…", Tema.Peso.REGULAR,
+                Tema.FS_PEQUENO, Tema.TEXTO_2), BorderLayout.NORTH);
+        return Blocos.rolavel(fluxoConteudo);
+    }
 
-        String[] semanas = {"28/09", "05/10", "12/10", "19/10", "26/10"};
-        GraficoBarras grafico = new GraficoBarras(List.of(semanas), List.of(
-                new GraficoBarras.Serie("Entradas", new Color(0x16A34A), new double[]{4210, 4890, 3240, 4600, 4640}),
-                new GraficoBarras.Serie("Saídas", new Color(0xDC2626), new double[]{2980, 11960, 1580, 6470, 1816})), 2);
+    private void montarFluxo(FluxoDeCaixaDTO f, LocalDate hoje) {
+        CartaoIndicador saldoHoje = new CartaoIndicador(Icone.WALLET, "Saldo em caixa hoje",
+                Formatos.moeda(f.saldoHoje()), "tudo que entrou menos tudo que saiu");
+        CartaoIndicador entradas = new CartaoIndicador(Icone.ARROW_DOWN_LEFT, "Entradas previstas até " + Formatos.dataCurta(f.fim()),
+                Formatos.moeda(f.entradasPrevistas()), "saldos de pedidos a receber").destacar(VERDE, null);
+        CartaoIndicador saidas = new CartaoIndicador(Icone.ARROW_UP_RIGHT, "Saídas previstas até " + Formatos.dataCurta(f.fim()),
+                Formatos.moeda(f.saidasPrevistas()), "contas a pagar pendentes");
+        String apoioMenor = "em " + Formatos.dataCurta(f.diaMenorSaldo()) + " · reserva mínima "
+                + Formatos.moeda(f.reservaMinima()) + (f.ficaAbaixoDaReserva() ? " ⚠" : "");
+        CartaoIndicador menor = new CartaoIndicador(Icone.TRIANGLE_ALERT, "Menor saldo previsto",
+                Formatos.moeda(f.menorSaldoPrevisto()), apoioMenor);
+        if (f.ficaAbaixoDaReserva()) {
+            menor.destacar(MARROM, new Color(0xFCD98A));
+        }
+
+        List<String> rotulos = new ArrayList<>();
+        double[] valoresEntrada = new double[f.semanas().size()];
+        double[] valoresSaida = new double[f.semanas().size()];
+        int primeiroPrevisto = f.semanas().size();
+        Tabela semanasTabela = new Tabela("Semana", "Entradas", "Saídas", "Saldo no fim da semana", "Situação");
+        semanasTabela.setRowHeight(48);
+        semanasTabela.colunaDireita(1, 2, 3);
+        for (int i = 0; i < f.semanas().size(); i++) {
+            SemanaDoFluxoDTO s = f.semanas().get(i);
+            rotulos.add(Formatos.dataCurta(s.inicio()));
+            valoresEntrada[i] = s.entradas().doubleValue();
+            valoresSaida[i] = s.saidas().doubleValue();
+            if (s.andamento() != SemanaDoFluxoDTO.Andamento.REALIZADA && primeiroPrevisto == f.semanas().size()) {
+                primeiroPrevisto = i;
+            }
+            boolean abaixo = s.andamento() != SemanaDoFluxoDTO.Andamento.REALIZADA
+                    && s.menorSaldo().compareTo(f.reservaMinima()) < 0;
+            Object saldo = abaixo
+                    ? new Tabela.Texto(Formatos.moeda(s.menorSaldo()) + " (dia " + s.diaMenorSaldo().getDayOfMonth() + ")",
+                    MARROM, Tema.Peso.SEMINEGRITO)
+                    : Tabela.Texto.valor(Formatos.moeda(s.saldoNoFim()));
+            Tabela.Selo situacao = abaixo ? new Tabela.Selo("Abaixo da reserva", SeloStatus.Tom.AMBAR)
+                    : switch (s.andamento()) {
+                case REALIZADA -> new Tabela.Selo("Realizado", SeloStatus.Tom.CINZA);
+                case EM_ANDAMENTO -> new Tabela.Selo("Em andamento", SeloStatus.Tom.AZUL);
+                case PREVISTA -> new Tabela.Selo("Previsto", SeloStatus.Tom.CINZA);
+            };
+            semanasTabela.linha(Formatos.dataCurta(s.inicio()) + " a " + Formatos.dataCurta(s.fim()),
+                    Tabela.Texto.valor(Formatos.moeda(s.entradas())), Tabela.Texto.valor(Formatos.moeda(s.saidas())),
+                    saldo, situacao);
+        }
+        GraficoBarras grafico = new GraficoBarras(rotulos, List.of(
+                new GraficoBarras.Serie("Entradas", new Color(0x16A34A), valoresEntrada),
+                new GraficoBarras.Serie("Saídas", new Color(0xDC2626), valoresSaida)), primeiroPrevisto);
         grafico.setPreferredSize(new Dimension(600, 260));
         Cartao cartaoGrafico = new Cartao(new BorderLayout(0, Tema.SP_3));
         cartaoGrafico.add(Blocos.tituloCartao("Entradas e saídas por semana · realizado × previsto"), BorderLayout.NORTH);
         cartaoGrafico.add(grafico, BorderLayout.CENTER);
-
-        Tabela semanasTabela = new Tabela("Semana", "Entradas", "Saídas", "Saldo no fim da semana", "Situação");
-        semanasTabela.setRowHeight(48);
-        semanasTabela.colunaDireita(1, 2, 3);
-        semanasTabela.linha("28/09 a 04/10", Tabela.Texto.valor("R$ 4.210,00"), Tabela.Texto.valor("R$ 2.980,00"), Tabela.Texto.valor("R$ 15.488,00"), new Tabela.Selo("Realizado", SeloStatus.Tom.CINZA));
-        semanasTabela.linha("05/10 a 11/10", Tabela.Texto.valor("R$ 4.890,00"), Tabela.Texto.valor("R$ 11.960,00"), Tabela.Texto.valor("R$ 8.418,00"), new Tabela.Selo("Realizado", SeloStatus.Tom.CINZA));
-        semanasTabela.linha("12/10 a 18/10", Tabela.Texto.valor("R$ 3.240,00"), Tabela.Texto.valor("R$ 1.580,00"), Tabela.Texto.valor("R$ 10.078,00"), new Tabela.Selo("Em andamento", SeloStatus.Tom.AZUL));
-        semanasTabela.linha("19/10 a 25/10", Tabela.Texto.valor("R$ 4.600,00"), Tabela.Texto.valor("R$ 6.470,00"), new Tabela.Texto("R$ 2.940,00 (dia 20)", new Color(0x8A3B0A), Tema.Peso.SEMINEGRITO), new Tabela.Selo("Abaixo da reserva", SeloStatus.Tom.AMBAR));
-        semanasTabela.linha("26/10 a 31/10", Tabela.Texto.valor("R$ 4.640,00"), Tabela.Texto.valor("R$ 1.816,00"), Tabela.Texto.valor("R$ 11.032,00"), new Tabela.Selo("Previsto", SeloStatus.Tom.CINZA));
         Cartao cartaoTabela = semanasTabela.emCartao(null, null);
-        cartaoTabela.setPreferredSize(new Dimension(600, 48 * 5 + 44));
+        cartaoTabela.setPreferredSize(new Dimension(600, 48 * f.semanas().size() + 44));
 
         JPanel conteudo = Blocos.coluna(Tema.SP_5,
                 Blocos.grade(4, Tema.SP_4, saldoHoje, entradas, saidas, menor), cartaoGrafico, cartaoTabela);
-        conteudo.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
-        return Blocos.rolavel(conteudo);
+        fluxoConteudo.removeAll();
+        fluxoConteudo.add(conteudo, BorderLayout.NORTH);
+        fluxoConteudo.revalidate();
+        fluxoConteudo.repaint();
     }
 
     // ------------------------------------------------------------------
-    // Aba 3: lucro por pedido (D3)
+    // Aba 3: lucro por pedido (ainda com dados de exemplo)
     // ------------------------------------------------------------------
 
     private JComponent criarLucroPorPedido() {
@@ -342,7 +682,7 @@ public class TelaFinanceiro extends JPanel implements Tela {
                     Tabela.Texto.suave("− " + Formatos.moeda(insumos)),
                     Tabela.Texto.suave(entrega.signum() == 0 ? "retirada" : "− " + Formatos.moeda(entrega)),
                     Tabela.Texto.suave("− " + Formatos.moeda(imposto)),
-                    new Tabela.Texto(Formatos.moeda(lucro), baixa ? Tema.ACAO_PERIGO : new Color(0x166534), Tema.Peso.SEMINEGRITO),
+                    new Tabela.Texto(Formatos.moeda(lucro), baixa ? Tema.ACAO_PERIGO : VERDE, Tema.Peso.SEMINEGRITO),
                     baixa ? new Tabela.Selo(Formatos.percentual(margem), SeloStatus.Tom.VERMELHO, Icone.TRIANGLE_ALERT)
                             : new Tabela.Selo(Formatos.percentual(margem), SeloStatus.Tom.VERDE));
         }
@@ -352,33 +692,10 @@ public class TelaFinanceiro extends JPanel implements Tela {
         JPanel p = new JPanel(new BorderLayout(0, Tema.SP_5));
         p.setOpaque(false);
         p.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
-        p.add(new Alerta(Alerta.Tipo.INFORMACAO, "Lucro real = receita − taxa da forma de pagamento − insumos e embalagem pela ficha − entrega − imposto estimado (6% Simples)",
-                null, null), BorderLayout.NORTH);
+        p.add(new Alerta(Alerta.Tipo.INFORMACAO, "Dados de exemplo: o lucro real de cada pedido entra quando os Pedidos e as fichas técnicas estiverem no servidor",
+                "Lucro real = receita − taxa da forma de pagamento − insumos e embalagem pela ficha − entrega − imposto estimado (6% Simples)",
+                null), BorderLayout.NORTH);
         p.add(t.emCartao(null, totais), BorderLayout.CENTER);
         return p;
-    }
-
-    // ------------------------------------------------------------------
-    // Dados de exemplo (seção 9 do contexto do design)
-    // ------------------------------------------------------------------
-
-    private static List<Conta> contasDeExemplo() {
-        return new ArrayList<>(List.of(
-                new Conta("08/10", "qui · 4 dias", "Água · setembro", "Sabesp", "Água", "180.00", false, Situacao.ATRASADO, null, null),
-                new Conta("08/10", "qui · 4 dias", "Café da Praça ME · pedido #1030", "Faturado em boleto", "Pedidos", "280.00", true, Situacao.ATRASADO, null, null),
-                new Conta("05/10", "seg", "Aluguel da loja", "Imobiliária Central", "Aluguel", "2800.00", false, Situacao.PAGO, "boleto-aluguel-out.pdf", "05/10 · Boleto"),
-                new Conta("05/10", "seg", "Salários de setembro · José e Leonor", "Folha (retorno do contador)", "Salários", "4200.00", false, Situacao.PAGO, "holerites-set.pdf", "05/10 · Pix"),
-                new Conta("05/10", "seg", "Pró-labore · Lucas", "Lucas", "Pró-labore", "3000.00", false, Situacao.PAGO, "pix-prolabore.pdf", "05/10 · Pix"),
-                new Conta("06/10", "ter", "Atacadista Doce Ponto · NF 88213", "Atacadista Doce Ponto", "Insumos", "1940.00", false, Situacao.PAGO, "nf-88213.pdf", "06/10 · Pix"),
-                new Conta("09/10", "sex", "Laticínios Vale Verde · NF 5512", "Laticínios Vale Verde", "Insumos", "1286.40", false, Situacao.PAGO, null, "09/10 · Pix"),
-                new Conta("10/10", "sáb", "Diárias do Rafael · 05 a 09/10", "Rafael (motoboy)", "Entregas", "504.40", false, Situacao.PAGO, null, "10/10 · Pix"),
-                new Conta("15/10", "qui", "Energia · Enel", "Enel", "Sem categoria", "650.00", false, Situacao.PENDENTE, null, null),
-                new Conta("15/10", "qui", "Gás · 2 botijões P13", "Distribuidora local", "Gás", "240.00", false, Situacao.PENDENTE, null, null),
-                new Conta("15/10", "qui", "Internet · Vivo Fibra", "Vivo", "Internet", "120.00", false, Situacao.PENDENTE, null, null),
-                new Conta("14/10", "qua", "Patrícia Oliveira · sinal do pedido #1043", "Bolo de casamento", "Pedidos", "900.00", true, Situacao.PENDENTE, null, null),
-                new Conta("17/10", "sáb", "Mariana Souza · saldo do pedido #1052", "Na entrega", "Pedidos", "240.00", true, Situacao.PENDENTE, null, null),
-                new Conta("17/10", "sáb", "Diárias do Rafael · 12 a 16/10", "Rafael (motoboy)", "Entregas", "540.00", false, Situacao.PENDENTE, null, null),
-                new Conta("18/10", "dom", "Embalagens Festa Mais · pedido de hoje", "Embalagens Festa Mais", "Sem categoria", "312.00", false, Situacao.PENDENTE, null, null),
-                new Conta("20/10", "ter", "DAS · Simples Nacional", "Guia do contador", "Impostos", "1105.00", false, Situacao.PENDENTE, null, null)));
     }
 }
