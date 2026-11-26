@@ -268,7 +268,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- feat!: `ProdutoService` e `BaixaEstoqueService` passam a lançar `RegraDeNegocioException` (do `shared`) em vez de `IllegalArgumentException` e `IllegalStateException`, como o README pede para erros de regra: é a exceção que chega à tela pela rede com a mensagem para o usuário. Os DAOs continuam com `IllegalArgumentException`, porque o service confere antes de chamá-los.
 ---
 
-## 26/11/26: Lucas Neves — [Não lançado]
+## 26/11/26: Lucas Neves — v10.0.0
 
 >- fix: `Sessao.temPapel` deixa o Super Admin passar em toda checagem de papel, mesmo quando a tela não o cita (decisão do grupo: ele acessa todas as áreas; RN01, "acesso total").
 >- feat: M01 mapeado igual ao banco: `Setor`, `Cargo`, `Funcionario` (sem `n_dependentes` e telefones, que o login não usa) e `LogAuditoria`, no `persistence.xml` e conferidos pelo `validate`. O `PapelDoBanco` lê como "sem papel" os valores antigos do `03_dados.sql` (`PRODUCAO`, `GERENTE`...), para o servidor não quebrar e o Super Admin corrigir pela tela.
