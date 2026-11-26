@@ -16,6 +16,8 @@
         <class>coreerp.cliente.model.Cliente</class>
         <class>coreerp.cliente.model.Endereco</class>
         <class>coreerp.cliente.model.TelefoneCliente</class>
+        <class>coreerp.pedido.model.Pedido</class>
+        <class>coreerp.pedido.model.ItemPedido</class>
         <class>coreerp.usuario.model.Setor</class>
         <class>coreerp.usuario.model.Cargo</class>
         <class>coreerp.usuario.model.Funcionario</class>
