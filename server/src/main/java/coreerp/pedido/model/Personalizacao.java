@@ -1,59 +1,48 @@
 package coreerp.pedido.model;
-import jakarta.persistence.*;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.pedido.enums.TipoPersonalizacao;
 
 import java.math.BigDecimal;
 
 /**
- * Ingrediente adicionado ou removido de um item do pedido (RN07).
+ * Personalização de um item do pedido (RN07): um ingrediente adicionado ou removido.
  *
- * <p>Pertence a um {@link ItemPedido} e entra no subtotal dele pelo preço adicional.
- * Os dados são validados no construtor e não mudam depois.</p>
+ * <p>O banco atual não tem tabela de personalização. Por isso ela não é uma entidade: ao entrar
+ * no item (ver {@link ItemPedido#adicionarPersonalizacao(Personalizacao)}), o preço adicional
+ * soma no preço de venda e a descrição ("com Granulado", "sem Cebola") vai para a observação do
+ * item, que são as colunas que o {@code item_pedido} tem.</p>
  */
-@Entity
-@Table(name = "personalizacao_item")
 public class Personalizacao {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id_personalizacao")
-    private int idPersonalizacao;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "fk_id_item_pedido", nullable = false)
-    private ItemPedido itemPedido;
+    private final int idInsumo;
 
-    @Column(name = "fk_id_insumo", nullable = false)
-    private int idInsumo;
+    private final String nomeInsumo;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "tipo", nullable = false)
-    private TipoPersonalizacao tipo;
+    private final TipoPersonalizacao tipo;
 
-    @Column(name = "quantidade", precision = 10, scale = 3)
-    private BigDecimal quantidade;
+    private final BigDecimal quantidade;
 
-    @Column(name = "preco_adicional", nullable = false, precision = 10, scale = 2)
-    private BigDecimal precoAdicional;
+    private final BigDecimal precoAdicional;
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
 
     /**
-     * Construtor exigido pelo JPA para montar a personalização lida do banco.
-     */
-    protected Personalizacao() {}
-
-    /**
-     * Cria uma personalização de um ingrediente.
+     * Cria uma personalização.
      *
-     * @param idInsumo o identificador do insumo adicionado ou removido
-     * @param tipo se o ingrediente é adicionado ou removido
-     * @param quantidade a quantidade do ingrediente, maior que zero
-     * @param precoAdicional o valor somado ao preço de cada unidade do item, zero ou positivo
-     * @throws RegraDeNegocioException se o tipo for nulo, se a quantidade for nula ou não for
-     *         maior que zero, ou se o preço adicional for nulo ou negativo
+     * @param idInsumo       o identificador do insumo adicionado ou removido
+     * @param nomeInsumo     o nome do insumo, usado na descrição que a cozinha lê
+     * @param tipo           se o insumo é adicionado ou removido
+     * @param quantidade     quanto do insumo, por unidade do produto
+     * @param precoAdicional quanto a personalização acrescenta ao preço de cada unidade
+     *                       (0 para remover, por padrão)
+     * @throws RegraDeNegocioException se faltar o nome ou o tipo, se a quantidade não for maior
+     *         que zero ou se o preço adicional for vazio ou negativo
      */
-    public Personalizacao(int idInsumo, TipoPersonalizacao tipo, BigDecimal quantidade, BigDecimal precoAdicional) {
+    public Personalizacao(int idInsumo, String nomeInsumo, TipoPersonalizacao tipo, BigDecimal quantidade,
+                          BigDecimal precoAdicional) {
+        if (nomeInsumo == null || nomeInsumo.isBlank()) {
+            throw new RegraDeNegocioException("Informe o ingrediente da personalização.");
+        }
         if (tipo == null) {
             throw new RegraDeNegocioException("Informe se o ingrediente vai ser adicionado ou removido.");
         }
@@ -64,6 +53,7 @@ public class Personalizacao {
             throw new RegraDeNegocioException("O preço adicional não pode ser negativo.");
         }
         this.idInsumo = idInsumo;
+        this.nomeInsumo = nomeInsumo.trim();
         this.tipo = tipo;
         this.quantidade = quantidade;
         this.precoAdicional = precoAdicional;
@@ -71,21 +61,17 @@ public class Personalizacao {
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
 
-    void setItemPedido(ItemPedido itemPedido) {
-        this.itemPedido = itemPedido;
-    }
-
     /**
-     * Devolve o identificador da personalização.
+     * Descreve a personalização para a cozinha.
      *
-     * @return o identificador, definido pelo banco ao gravar
+     * @return "com" ou "sem" e o nome do ingrediente, ex.: {@code "sem Cebola"}
      */
-    public int getIdPersonalizacao() {
-        return idPersonalizacao;
+    public String descrever() {
+        return (tipo == TipoPersonalizacao.ADICIONAR ? "com " : "sem ") + nomeInsumo;
     }
 
     /**
-     * Devolve o insumo que foi adicionado ou removido.
+     * Devolve o insumo adicionado ou removido.
      *
      * @return o identificador do insumo
      */
@@ -94,7 +80,16 @@ public class Personalizacao {
     }
 
     /**
-     * Devolve se o ingrediente foi adicionado ou removido.
+     * Devolve o nome do insumo adicionado ou removido.
+     *
+     * @return o nome do insumo, sem espaços nas pontas
+     */
+    public String getNomeInsumo() {
+        return nomeInsumo;
+    }
+
+    /**
+     * Devolve se o insumo é adicionado ou removido.
      *
      * @return o tipo da personalização
      */
@@ -103,18 +98,18 @@ public class Personalizacao {
     }
 
     /**
-     * Devolve a quantidade do ingrediente.
+     * Devolve quanto do insumo é adicionado ou removido, por unidade do produto.
      *
-     * @return a quantidade, maior que zero
+     * @return a quantidade do insumo
      */
     public BigDecimal getQuantidade() {
         return quantidade;
     }
 
     /**
-     * Devolve o valor que a personalização soma ao preço de cada unidade do item.
+     * Devolve quanto a personalização acrescenta ao preço de cada unidade.
      *
-     * @return o preço adicional, zero ou positivo
+     * @return o preço adicional, nunca negativo
      */
     public BigDecimal getPrecoAdicional() {
         return precoAdicional;

@@ -1,5 +1,7 @@
 package coreerp.pedido.service;
 
+import coreerp.cliente.model.Cliente;
+import coreerp.cliente.model.Endereco;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.pedido.dao.PedidoDAO;
 import coreerp.pedido.enums.FormaEntrega;
@@ -66,7 +68,8 @@ public class PedidoService {
      * @param pedido o pedido montado na tela, com o cliente, o tipo, a forma de entrega e os itens
      * @return o mesmo pedido, já com o identificador
      * @throws RegraDeNegocioException se o pedido já foi registrado, se faltar o cliente, o tipo, a
-     *         forma de entrega ou os itens, ou se for de entrega sem endereço
+     *         forma de entrega ou os itens, ou se for de entrega sem endereço ou num endereço que
+     *         não é do cliente
      */
     public Pedido registrar(Pedido pedido) {
         if (pedido == null) {
@@ -75,7 +78,7 @@ public class PedidoService {
         if (pedido.getIdPedido() != 0) {
             throw new RegraDeNegocioException("O pedido #" + pedido.getIdPedido() + " já foi registrado.");
         }
-        if (pedido.getIdCliente() <= 0) {
+        if (pedido.getCliente() == null) {
             throw new RegraDeNegocioException("Informe o cliente do pedido.");
         }
         if (pedido.getTipoPedido() == null) {
@@ -84,9 +87,13 @@ public class PedidoService {
         if (pedido.getFormaEntrega() == null) {
             throw new RegraDeNegocioException("Informe se o pedido é para retirada ou entrega.");
         }
-        if (pedido.getFormaEntrega() == FormaEntrega.ENTREGA
-                && (pedido.getEndereco() == null || pedido.getEndereco().isBlank())) {
-            throw new RegraDeNegocioException("Informe o endereço de entrega.");
+        if (pedido.getFormaEntrega() == FormaEntrega.ENTREGA) {
+            if (pedido.getEndereco() == null) {
+                throw new RegraDeNegocioException("Informe o endereço de entrega.");
+            }
+            if (!enderecoEhDoCliente(pedido.getEndereco(), pedido.getCliente())) {
+                throw new RegraDeNegocioException("O endereço de entrega não é um dos endereços do cliente.");
+            }
         }
         if (pedido.getItens().isEmpty()) {
             throw new RegraDeNegocioException("O pedido precisa ter pelo menos um item.");
@@ -310,6 +317,16 @@ public class PedidoService {
         pedido.cancelar();
         dao.atualizar(pedido);
         return perda;
+    }
+
+    private static boolean enderecoEhDoCliente(Endereco endereco, Cliente cliente) {
+        for (Endereco doCliente : cliente.getEnderecos()) {
+            if (doCliente == endereco
+                    || (doCliente.getIdEndereco() != 0 && doCliente.getIdEndereco() == endereco.getIdEndereco())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void garantirQuePodeConcluir(Pedido pedido) {

@@ -1,5 +1,6 @@
 package coreerp.pedido.service;
 
+import coreerp.cliente.model.Cliente;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.insumo.model.Insumo;
 import coreerp.insumo.model.MovimentacaoEstoque;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -158,7 +160,7 @@ class ProducaoPelaFichaTecnicaTest {
                 new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00")), Clock.systemDefaultZone());
         Pedido pedido = new Pedido();
         pedido.adicionarItem(item(bolo, 2));
-        pedido.setIdCliente(7);
+        pedido.setCliente(new Cliente("Ana Paula Ribeiro", "32165498791", LocalDate.of(1990, 4, 12)));
         pedido.setTipoPedido(TipoPedido.BALCAO);
         pedido.setFormaEntrega(FormaEntrega.RETIRADA);
         int idPedido = service.registrar(pedido).getIdPedido();

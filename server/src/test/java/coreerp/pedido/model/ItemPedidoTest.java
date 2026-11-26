@@ -15,11 +15,11 @@ class ItemPedidoTest {
     private static final int ID_CHOCOLATE = 11;
 
     private Personalizacao adicionar(int idInsumo, String precoAdicional) {
-        return new Personalizacao(idInsumo, TipoPersonalizacao.ADICIONAR, new BigDecimal("1"), new BigDecimal(precoAdicional));
+        return new Personalizacao(idInsumo, "Chocolate", TipoPersonalizacao.ADICIONAR, new BigDecimal("1"), new BigDecimal(precoAdicional));
     }
 
     private Personalizacao remover(int idInsumo) {
-        return new Personalizacao(idInsumo, TipoPersonalizacao.REMOVER, new BigDecimal("1"), BigDecimal.ZERO);
+        return new Personalizacao(idInsumo, "Cebola", TipoPersonalizacao.REMOVER, new BigDecimal("1"), BigDecimal.ZERO);
     }
 
 //------------------------------------------
@@ -66,6 +66,60 @@ class ItemPedidoTest {
         ItemPedido item = new ItemPedido(ID_BOLO, 1, new BigDecimal("5"));
 
         assertEquals(new BigDecimal("5.00"), item.calcularSubtotal());
+    }
+
+    @Test
+    void oAdicionalEntraNoPrecoDeVendaDaUnidade() {
+        ItemPedido item = new ItemPedido(ID_BOLO, 2, new BigDecimal("10.00"));
+
+        item.adicionarPersonalizacao(adicionar(ID_CHOCOLATE, "3.50"));
+
+        assertEquals(new BigDecimal("13.50"), item.getPrecoUnitario());
+    }
+
+    @Test
+    void personalizacoesFicamEscritasNaObservacao() {
+        ItemPedido item = new ItemPedido(ID_BOLO, 1, new BigDecimal("10.00"));
+
+        item.adicionarPersonalizacao(adicionar(ID_CHOCOLATE, "3.50"));
+        item.adicionarPersonalizacao(remover(ID_CEBOLA));
+
+        assertEquals("com Chocolate; sem Cebola", item.getObservacao());
+    }
+
+    @Test
+    void anotarJuntaARestricaoAsPersonalizacoes() {
+        ItemPedido item = new ItemPedido(ID_BOLO, 1, new BigDecimal("10.00"));
+
+        item.anotar("  sem lactose ");
+        item.adicionarPersonalizacao(remover(ID_CEBOLA));
+
+        assertEquals("sem lactose; sem Cebola", item.getObservacao());
+    }
+
+    @Test
+    void itemSemAnotacaoNaoTemObservacao() {
+        assertNull(new ItemPedido(ID_BOLO, 1, new BigDecimal("10.00")).getObservacao());
+    }
+
+    @Test
+    void anotacaoVaziaDaErro() {
+        ItemPedido item = new ItemPedido(ID_BOLO, 1, new BigDecimal("10.00"));
+
+        assertThrows(RegraDeNegocioException.class, () -> item.anotar(null));
+        assertThrows(RegraDeNegocioException.class, () -> item.anotar("   "));
+        assertNull(item.getObservacao());
+    }
+
+    @Test
+    void observacaoComMaisDe200CaracteresDaErroSemMudarOItem() {
+        ItemPedido item = new ItemPedido(ID_BOLO, 1, new BigDecimal("10.00"));
+        item.anotar("a".repeat(195));
+
+        assertThrows(RegraDeNegocioException.class, () -> item.adicionarPersonalizacao(adicionar(ID_CHOCOLATE, "3.50")));
+        assertEquals(195, item.getObservacao().length());
+        assertEquals(new BigDecimal("10.00"), item.getPrecoUnitario());
+        assertTrue(item.getPersonalizacoes().isEmpty());
     }
 
 //------------------------------------------

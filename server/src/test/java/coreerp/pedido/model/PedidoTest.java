@@ -159,12 +159,37 @@ class PedidoTest {
         Pedido pedido = new Pedido();
         ItemPedido brigadeiro = item(ID_BRIGADEIRO, 1, "5.50");
         brigadeiro.adicionarPersonalizacao(new Personalizacao(
-                ID_GRANULADO, TipoPersonalizacao.ADICIONAR, new BigDecimal("1"), new BigDecimal("2.00")));
+                ID_GRANULADO, "Granulado", TipoPersonalizacao.ADICIONAR, new BigDecimal("1"), new BigDecimal("2.00")));
 
         pedido.adicionarItem(item(ID_BOLO, 2, "10.00"));
         pedido.adicionarItem(brigadeiro);
 
         assertEquals(new BigDecimal("27.50"), pedido.calcularTotal());
+    }
+
+    @Test
+    void naoAceitaOMesmoProdutoDuasVezes() {
+        Pedido pedido = new Pedido();
+        pedido.adicionarItem(item(ID_BOLO, 2, "10.00"));
+
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
+                () -> pedido.adicionarItem(item(ID_BOLO, 1, "10.00")));
+
+        assertEquals("O produto com ID " + ID_BOLO + " já está no pedido: remova o item e adicione de novo "
+                + "com a quantidade total.", erro.getMessage());
+        assertEquals(1, pedido.getItens().size());
+    }
+
+    @Test
+    void produtoRemovidoPodeVoltarAoPedido() {
+        Pedido pedido = new Pedido();
+        ItemPedido bolo = item(ID_BOLO, 2, "10.00");
+        pedido.adicionarItem(bolo);
+        pedido.removerItem(bolo);
+
+        pedido.adicionarItem(item(ID_BOLO, 3, "10.00"));
+
+        assertEquals(new BigDecimal("30.00"), pedido.calcularTotal());
     }
 
     @Test

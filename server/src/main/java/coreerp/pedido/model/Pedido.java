@@ -1,9 +1,13 @@
 package coreerp.pedido.model;
 import jakarta.persistence.*;
+import coreerp.cliente.model.Cliente;
+import coreerp.cliente.model.Endereco;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.pedido.enums.FormaEntrega;
 import coreerp.pedido.enums.StatusPedido;
 import coreerp.pedido.enums.TipoPedido;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -22,41 +26,49 @@ import java.util.List;
  * <p>Os itens só mudam enquanto o pedido está em {@link StatusPedido#AGUARDANDO_PAGAMENTO}:
  * na entrada em produção o estoque é baixado (RN03), e depois disso o caminho para mudar o
  * pedido é cancelá-lo, com o registro de perda (RN08), e registrar um novo.</p>
+ *
+ * <p>No banco, o pedido é a linha da tabela {@code pedido}, ligada ao {@link Cliente} e ao
+ * {@link Endereco} do M04 pelas chaves estrangeiras {@code id_cliente} e {@code id_endereco}.
+ * O cliente, o endereço e os itens vêm junto quando o pedido é lido, porque o DAO fecha a
+ * conexão com o banco ao terminar cada operação.</p>
  */
 @Entity
-@Table(name = "pedidos")
-
+@Table(name = "pedido")
 public class Pedido {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_pedido")
     private int idPedido;
 
-    @Column(name = "cliente")
-    private int idCliente;
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "id_cliente", nullable = false)
+    private Cliente cliente;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "id_endereco")
+    private Endereco endereco;
 
     @Column(name = "data_hora_pedido", nullable = false)
     private LocalDateTime dataHoraPedido;
 
-    @Enumerated (EnumType.STRING)
-    @Column(name = "tipo_pedido", nullable = false)
+    @Convert(converter = TipoPedidoNoBanco.class)
+    @Column(name = "tipo_pedido", nullable = false, length = 30)
     private TipoPedido tipoPedido;
 
     @Enumerated (EnumType.STRING)
-    @Column(name = "forma_entrega", nullable = false)
+    @Column(name = "forma_entrega", nullable = false, length = 30)
     private FormaEntrega formaEntrega;
 
-    @Column(name = "endereco")
-    private String endereco;
-
     @Enumerated (EnumType.STRING)
-    @Column(name = "status_pedido", nullable = false)
+    @Column(name = "status", nullable = false, length = 30)
     private StatusPedido statusPedido = StatusPedido.AGUARDANDO_PAGAMENTO;
 
-    @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "pedido", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
+    @OrderBy("idProduto")
     private List<ItemPedido> itens = new ArrayList<>();
 
-    @Column(name = "observacoes")
+    @Column(name = "descricao_pedido", length = 500)
     private String observacoes;
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -72,21 +84,34 @@ public class Pedido {
     /**
      * Acrescenta um item ao pedido e liga o item a este pedido.
      *
+     * <p>O mesmo produto não entra duas vezes, porque a chave do item no banco é o pedido e o
+     * produto: para mudar a quantidade, remova o item e adicione de novo.</p>
+     *
      * @param item o item a acrescentar
-     * @throws RegraDeNegocioException se o item for nulo ou se o pedido já saiu de
-     *         {@link StatusPedido#AGUARDANDO_PAGAMENTO}
+     * @throws RegraDeNegocioException se o item for nulo, se o produto já estiver no pedido ou se
+     *         o pedido já saiu de {@link StatusPedido#AGUARDANDO_PAGAMENTO}
      */
     public void adicionarItem(ItemPedido item) {
         garantirQueOsItensPodemMudar();
         if (item == null) {
             throw new RegraDeNegocioException("O item do pedido não pode ser vazio.");
         }
+        for (ItemPedido existente : itens) {
+            if (existente.getIdProduto() == item.getIdProduto()) {
+                throw new RegraDeNegocioException("O produto com ID " + item.getIdProduto() + " já está no pedido: "
+                        + "remova o item e adicione de novo com a quantidade total.");
+            }
+        }
         item.setPedido(this);
         itens.add(item);
     }
 
     /**
-     * Tira um item do pedido e desliga o item deste pedido.
+     * Tira um item do pedido. Ao gravar o pedido, a linha do item é apagada do banco.
+     *
+     * <p>O item tirado continua apontando para este pedido, porque essa ligação faz parte da
+     * chave dele ({@link ItemPedidoId}). Sem ela, o Hibernate não acha o item antigo ao gravar
+     * um pedido em que o mesmo produto foi tirado e colocado de novo.</p>
      *
      * @param item o item a tirar
      * @throws RegraDeNegocioException se o item não for deste pedido ou se o pedido já saiu de
@@ -97,7 +122,6 @@ public class Pedido {
         if (!itens.remove(item)) {
             throw new RegraDeNegocioException("O item informado não faz parte deste pedido.");
         }
-        item.setPedido(null);
     }
 
     /**
@@ -155,16 +179,20 @@ public class Pedido {
     /**
      * Devolve o cliente que fez o pedido.
      *
-     * @return o identificador do cliente
+     * @return o cliente, ou {@code null} se ainda não foi informado
      */
-    public int getIdCliente() {return idCliente; }
+    public Cliente getCliente() {
+        return cliente;
+    }
 
     /**
      * Define o cliente que fez o pedido.
      *
-     * @param idCliente o identificador do cliente
+     * @param cliente o cliente cadastrado no M04
      */
-    public void setIdCliente(int idCliente) { this.idCliente = idCliente; }
+    public void setCliente(Cliente cliente) {
+        this.cliente = cliente;
+    }
 
     /**
      * Devolve a data e a hora em que o pedido foi feito.
@@ -219,18 +247,18 @@ public class Pedido {
     /**
      * Devolve o endereço de entrega.
      *
-     * @return o endereço, ou {@code null} quando o pedido é retirado na loja
+     * @return um dos endereços do cliente, ou {@code null} quando o pedido é retirado na loja
      */
-    public String getEndereco() {
+    public Endereco getEndereco() {
         return endereco;
     }
 
     /**
      * Define o endereço de entrega.
      *
-     * @param endereco o endereço, ou {@code null} quando o pedido é retirado na loja
+     * @param endereco um dos endereços do cliente, ou {@code null} quando o pedido é retirado na loja
      */
-    public void setEndereco(String endereco) {
+    public void setEndereco(Endereco endereco) {
         this.endereco = endereco;
     }
 
@@ -272,7 +300,7 @@ public class Pedido {
     }
 
     /**
-     * Devolve as observações do pedido.
+     * Devolve as observações do pedido, gravadas na coluna {@code descricao_pedido}.
      *
      * @return as observações, ou {@code null} se não houver
      */

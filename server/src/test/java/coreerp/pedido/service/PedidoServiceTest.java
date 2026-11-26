@@ -1,5 +1,7 @@
 package coreerp.pedido.service;
 
+import coreerp.cliente.model.Cliente;
+import coreerp.cliente.model.Endereco;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.pedido.dao.PedidoEmMemoriaDAO;
 import coreerp.pedido.enums.FormaEntrega;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -24,7 +27,6 @@ class PedidoServiceTest {
 
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 25, 14, 30);
-    private static final int ID_CLIENTE = 7;
     private static final int ID_BOLO = 1;
 
     private PedidoEmMemoriaDAO dao;
@@ -42,13 +44,21 @@ class PedidoServiceTest {
         service = new PedidoService(dao, pagamentos, producao, parametros, relogio);
     }
 
+    private static Cliente clienteComEndereco(String nome, String cpf) {
+        Cliente cliente = new Cliente(nome, cpf, LocalDate.of(1990, 4, 12));
+        cliente.adicionarEndereco(new Endereco("13330010", "Rua Pedro Gonçalves", "120", null,
+                "Centro", "Indaiatuba", "SP"));
+        return cliente;
+    }
+
     private static Pedido pedido(TipoPedido tipo, FormaEntrega forma, String precoDoBolo) {
+        Cliente ana = clienteComEndereco("Ana Paula Ribeiro", "32165498791");
         Pedido pedido = new Pedido();
-        pedido.setIdCliente(ID_CLIENTE);
+        pedido.setCliente(ana);
         pedido.setTipoPedido(tipo);
         pedido.setFormaEntrega(forma);
         if (forma == FormaEntrega.ENTREGA) {
-            pedido.setEndereco("Rua Pedro Gonçalves, 120 - Centro");
+            pedido.setEndereco(ana.getEnderecos().get(0));
         }
         pedido.adicionarItem(new ItemPedido(ID_BOLO, 1, new BigDecimal(precoDoBolo)));
         return pedido;
@@ -83,7 +93,7 @@ class PedidoServiceTest {
     @Test
     void registrarRecusaPedidoSemItens() {
         Pedido pedido = new Pedido();
-        pedido.setIdCliente(ID_CLIENTE);
+        pedido.setCliente(clienteComEndereco("Ana Paula Ribeiro", "32165498791"));
         pedido.setTipoPedido(TipoPedido.BALCAO);
         pedido.setFormaEntrega(FormaEntrega.RETIRADA);
 
@@ -94,7 +104,7 @@ class PedidoServiceTest {
     @Test
     void registrarRecusaPedidoSemCliente() {
         Pedido pedido = pedido(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
-        pedido.setIdCliente(0);
+        pedido.setCliente(null);
 
         assertThrows(RegraDeNegocioException.class, () -> service.registrar(pedido));
     }
@@ -113,9 +123,33 @@ class PedidoServiceTest {
     @Test
     void registrarRecusaEntregaSemEndereco() {
         Pedido pedido = pedido(TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, "80.00");
-        pedido.setEndereco("   ");
+        pedido.setEndereco(null);
 
         assertThrows(RegraDeNegocioException.class, () -> service.registrar(pedido));
+    }
+
+    @Test
+    void registrarRecusaEntregaNoEnderecoDeOutroCliente() {
+        Pedido pedido = pedido(TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, "80.00");
+        Cliente outro = clienteComEndereco("José Carlos Lima", "98765432100");
+        pedido.setEndereco(outro.getEnderecos().get(0));
+
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.registrar(pedido));
+
+        assertEquals("O endereço de entrega não é um dos endereços do cliente.", erro.getMessage());
+        assertTrue(dao.listarPedidos().isEmpty());
+    }
+
+    @Test
+    void registrarAceitaEntregaNoEnderecoDoClienteJaGravado() {
+        Pedido pedido = pedido(TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, "80.00");
+        pedido.getCliente().getEnderecos().get(0).setIdEndereco(5);
+        Endereco mesmoEnderecoLidoDeNovo = new Endereco("13330010", "Rua Pedro Gonçalves", "120", null,
+                "Centro", "Indaiatuba", "SP");
+        mesmoEnderecoLidoDeNovo.setIdEndereco(5);
+        pedido.setEndereco(mesmoEnderecoLidoDeNovo);
+
+        assertEquals(1, service.registrar(pedido).getIdPedido());
     }
 
     @Test
