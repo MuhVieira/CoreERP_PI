@@ -1,0 +1,337 @@
+package coreerp.usuario.service;
+
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.usuario.Papel;
+import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.model.LogAuditoria;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static coreerp.usuario.service.CenarioDeUsuarios.SENHA_DO_LUCAS;
+import static coreerp.usuario.service.CenarioDeUsuarios.leonor;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class UsuarioServiceTest {
+
+    private static final String SENHA = "senha-da-leonor";
+
+    private final CenarioDeUsuarios cenario = new CenarioDeUsuarios();
+    private final UsuarioService service = cenario.service;
+    private final int idLucas = cenario.lucas.getIdFuncionario();
+
+    private Funcionario cadastrarLeonor() {
+        return service.cadastrar(idLucas, leonor(), cenario.atendimento.getIdSetor(),
+                cenario.atendente.getIdCargo(), SENHA.toCharArray());
+    }
+
+    private String recusa(Executable acao) {
+        int funcionarios = cenario.dao.listarTodos().size();
+        int registros = cenario.dao.registros().size();
+
+        String mensagem = assertThrows(RegraDeNegocioException.class, acao).getMessage();
+
+        assertEquals(funcionarios, cenario.dao.listarTodos().size(), "a regra que falha não grava funcionário");
+        assertEquals(registros, cenario.dao.registros().size(), "a regra que falha não grava log");
+        return mensagem;
+    }
+
+    private LogAuditoria ultimoRegistro() {
+        List<LogAuditoria> registros = cenario.dao.registros();
+        return registros.get(registros.size() - 1);
+    }
+
+    @Test
+    void entraComLoginESenhaCertos() {
+        Funcionario quemEntrou = service.autenticar("lucas", SENHA_DO_LUCAS.toCharArray());
+
+        assertSame(cenario.lucas, quemEntrou);
+    }
+
+    @Test
+    void loginNaoDiferenciaMaiusculasNemEspacos() {
+        assertEquals("lucas", service.autenticar("  LUCAS ", SENHA_DO_LUCAS.toCharArray()).getLogin());
+    }
+
+    @Test
+    void senhaErradaELoginInexistenteDaoAMesmaMensagem() {
+        String senhaErrada = recusa(() -> service.autenticar("lucas", "errada".toCharArray()));
+        String loginInexistente = recusa(() -> service.autenticar("ninguem", SENHA_DO_LUCAS.toCharArray()));
+
+        assertEquals("Usuário ou senha inválidos. Confira e tente de novo.", senhaErrada);
+        assertEquals(senhaErrada, loginInexistente);
+        assertEquals(senhaErrada, recusa(() -> service.autenticar("", new char[0])));
+        assertEquals(senhaErrada, recusa(() -> service.autenticar(null, null)));
+    }
+
+    @Test
+    void funcionarioComPapelAntigoDoBancoNaoEntra() {
+        cenario.gravar("Marina", "marina.costa", "senha-da-marina", null);
+
+        String mensagem = recusa(() -> service.autenticar("marina.costa", "senha-da-marina".toCharArray()));
+
+        assertTrue(mensagem.contains("papel de acesso válido"));
+    }
+
+    @Test
+    void entraComOHashSha256DoBancoEntregue() {
+        Funcionario bruno = cenario.gravar("Bruno", "bruno.gomes", "qualquer", Papel.OPERACIONAL);
+        bruno.setSenhaHash("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+
+        assertSame(bruno, service.autenticar("bruno.gomes", "abc".toCharArray()));
+    }
+
+    @Test
+    void superAdminListaOsUsuariosEmOrdemDeNome() {
+        cenario.gravar("Ana", "ana", "senha-da-ana", Papel.OPERACIONAL);
+
+        assertEquals(List.of("Ana", "Lucas"), service.listar(idLucas).stream().map(Funcionario::getNome).toList());
+    }
+
+    @Test
+    void soOSuperAdminGerenciaUsuarios() {
+        int idJose = cenario.gravar("José", "jose", "senha-do-jose", Papel.OPERACIONAL).getIdFuncionario();
+        int idGerente = cenario.gravar("Patrícia", "patricia", "senha-da-patricia", Papel.ADMINISTRATIVO)
+                .getIdFuncionario();
+
+        for (int quemPede : new int[]{idJose, idGerente, 999}) {
+            assertEquals("Só o Super Admin gerencia os usuários (RN01).", recusa(() -> service.listar(quemPede)));
+            recusa(() -> service.cadastrar(quemPede, leonor(), cenario.atendimento.getIdSetor(),
+                    cenario.atendente.getIdCargo(), SENHA.toCharArray()));
+            recusa(() -> service.atribuirPapel(quemPede, idJose, Papel.SUPER_ADMIN));
+            recusa(() -> service.redefinirSenha(quemPede, idJose, "senha-nova-123".toCharArray()));
+        }
+    }
+
+    @Test
+    void cadastraNoFormatoDoBancoComHashELog() {
+        Funcionario leonor = cadastrarLeonor();
+
+        assertTrue(leonor.getIdFuncionario() > 0);
+        assertEquals("Leonor Martins", leonor.getNome());
+        assertEquals("12345678909", leonor.getCpf());
+        assertEquals("leonor@saboremagia.com.br", leonor.getEmail());
+        assertEquals("leonor", leonor.getLogin());
+        assertEquals("Atendimento", leonor.getSetor().getNome());
+        assertEquals("Atendente", leonor.getCargo().getNome());
+        assertTrue(leonor.getSenhaHash().startsWith("pbkdf2_sha256$"));
+        assertFalse(leonor.getSenhaHash().contains(SENHA));
+
+        LogAuditoria registro = ultimoRegistro();
+        assertSame(cenario.lucas, registro.getFuncionario());
+        assertEquals("funcionario", registro.getTabelaAfetada());
+        assertEquals(LocalDateTime.of(2026, 11, 25, 14, 30), registro.getDataHora());
+        assertEquals("Cadastrou o usuário leonor (Leonor Martins) com o papel Operacional", registro.getAcaoRealizada());
+
+        assertSame(leonor, service.autenticar("leonor", SENHA.toCharArray()));
+    }
+
+    @Test
+    void cadastroNaoMexeNoArrayDaSenha() {
+        char[] senha = SENHA.toCharArray();
+
+        service.cadastrar(idLucas, leonor(), cenario.atendimento.getIdSetor(), cenario.atendente.getIdCargo(), senha);
+
+        assertArrayEquals(SENHA.toCharArray(), senha);
+    }
+
+    @Test
+    void recusaCamposObrigatoriosVaziosOuLongosDemais() {
+        Funcionario semNome = leonor();
+        semNome.setNome("   ");
+        Funcionario nomeLongo = leonor();
+        nomeLongo.setNome("a".repeat(121));
+        Funcionario semLogin = leonor();
+        semLogin.setLogin(null);
+
+        assertEquals("Preencha o campo nome.", recusa(() -> cadastrar(semNome)));
+        assertEquals("O campo nome aceita até 120 caracteres.", recusa(() -> cadastrar(nomeLongo)));
+        assertEquals("Preencha o campo login.", recusa(() -> cadastrar(semLogin)));
+        recusa(() -> service.cadastrar(idLucas, null, 1, 1, SENHA.toCharArray()));
+    }
+
+    @Test
+    void recusaCpfQueNaoTemOnzeDigitosOuQueJaExiste() {
+        Funcionario cpfCurto = leonor();
+        cpfCurto.setCpf("123.456.789");
+        Funcionario cpfDoLucas = leonor();
+        cpfDoLucas.setCpf(cenario.lucas.getCpf());
+
+        assertEquals("O CPF precisa ter 11 dígitos.", recusa(() -> cadastrar(cpfCurto)));
+        assertEquals("Já existe um funcionário com esse CPF.", recusa(() -> cadastrar(cpfDoLucas)));
+    }
+
+    @Test
+    void recusaEmailSemArrobaOuQueJaExiste() {
+        Funcionario semArroba = leonor();
+        semArroba.setEmail("leonor.saboremagia.com.br");
+        Funcionario comecaComArroba = leonor();
+        comecaComArroba.setEmail("@saboremagia.com.br");
+        Funcionario emailDoLucas = leonor();
+        emailDoLucas.setEmail("LUCAS@saboremagia.com.br");
+
+        assertTrue(recusa(() -> cadastrar(semArroba)).startsWith("Digite um e-mail válido"));
+        recusa(() -> cadastrar(comecaComArroba));
+        assertEquals("Já existe um funcionário com esse e-mail.", recusa(() -> cadastrar(emailDoLucas)));
+    }
+
+    @Test
+    void recusaLoginRepetidoOuComEspaco() {
+        Funcionario loginDoLucas = leonor();
+        loginDoLucas.setLogin("Lucas");
+        Funcionario comEspaco = leonor();
+        comEspaco.setLogin("leonor martins");
+
+        assertEquals("O login \"lucas\" já é de outro usuário. Escolha outro.", recusa(() -> cadastrar(loginDoLucas)));
+        assertTrue(recusa(() -> cadastrar(comEspaco)).startsWith("O login só pode ter"));
+    }
+
+    @Test
+    void recusaDatasImpossiveis() {
+        Funcionario nascimentoNoFuturo = new Funcionario("Leonor", "12345678909", "leonor@x.com",
+                LocalDate.of(2026, 11, 26), LocalDate.of(2026, 11, 26), "leonor", Papel.OPERACIONAL);
+        Funcionario admissaoAntes = new Funcionario("Leonor", "12345678909", "leonor@x.com",
+                LocalDate.of(1998, 8, 15), LocalDate.of(1998, 8, 14), "leonor", Papel.OPERACIONAL);
+        Funcionario semNascimento = new Funcionario("Leonor", "12345678909", "leonor@x.com",
+                null, LocalDate.of(2023, 3, 1), "leonor", Papel.OPERACIONAL);
+        Funcionario semAdmissao = new Funcionario("Leonor", "12345678909", "leonor@x.com",
+                LocalDate.of(1998, 8, 15), null, "leonor", Papel.OPERACIONAL);
+
+        assertEquals("A data de nascimento não pode ser no futuro.", recusa(() -> cadastrar(nascimentoNoFuturo)));
+        assertEquals("A data de admissão não pode ser antes do nascimento.", recusa(() -> cadastrar(admissaoAntes)));
+        assertEquals("Preencha a data de nascimento.", recusa(() -> cadastrar(semNascimento)));
+        assertEquals("Preencha a data de admissão.", recusa(() -> cadastrar(semAdmissao)));
+    }
+
+    @Test
+    void recusaSemPapelSetorCargoOuComSenhaCurta() {
+        Funcionario semPapel = leonor();
+        semPapel.setPapel(null);
+
+        assertEquals("Escolha o papel de acesso do usuário (RN01).", recusa(() -> cadastrar(semPapel)));
+        assertEquals("Escolha o setor do usuário.", recusa(() -> service.cadastrar(idLucas, leonor(), 99,
+                cenario.atendente.getIdCargo(), SENHA.toCharArray())));
+        assertEquals("Escolha o cargo do usuário.", recusa(() -> service.cadastrar(idLucas, leonor(),
+                cenario.atendimento.getIdSetor(), 99, SENHA.toCharArray())));
+        assertEquals("A senha precisa ter pelo menos 8 caracteres.", recusa(() -> service.cadastrar(idLucas,
+                leonor(), cenario.atendimento.getIdSetor(), cenario.atendente.getIdCargo(), "1234567".toCharArray())));
+        recusa(() -> service.cadastrar(idLucas, leonor(), cenario.atendimento.getIdSetor(),
+                cenario.atendente.getIdCargo(), null));
+    }
+
+    @Test
+    void atribuiPapelEGravaOLog() {
+        Funcionario leonor = cadastrarLeonor();
+
+        service.atribuirPapel(idLucas, leonor.getIdFuncionario(), Papel.ADMINISTRATIVO);
+
+        assertEquals(Papel.ADMINISTRATIVO, cenario.dao.buscarPorId(leonor.getIdFuncionario()).getPapel());
+        assertEquals("Trocou o papel do usuário leonor de Operacional para Administrativo",
+                ultimoRegistro().getAcaoRealizada());
+    }
+
+    @Test
+    void corrigeOPapelAntigoDoBanco() {
+        Funcionario marina = cenario.gravar("Marina", "marina.costa", "senha-da-marina", null);
+
+        service.atribuirPapel(idLucas, marina.getIdFuncionario(), Papel.OPERACIONAL);
+
+        assertEquals("Trocou o papel do usuário marina.costa de sem papel válido para Operacional",
+                ultimoRegistro().getAcaoRealizada());
+        assertEquals("marina.costa", service.autenticar("marina.costa", "senha-da-marina".toCharArray()).getLogin());
+    }
+
+    @Test
+    void naoTiraOPapelDoUltimoSuperAdmin() {
+        String mensagem = recusa(() -> service.atribuirPapel(idLucas, idLucas, Papel.ADMINISTRATIVO));
+
+        assertTrue(mensagem.startsWith("O sistema precisa ter pelo menos um Super Admin."));
+        assertEquals(Papel.SUPER_ADMIN, cenario.lucas.getPapel());
+    }
+
+    @Test
+    void comOutroSuperAdminPodeTirarOPapel() {
+        Funcionario suporte = cenario.gravar("Suporte", "suporte", "senha-do-suporte", Papel.SUPER_ADMIN);
+
+        service.atribuirPapel(idLucas, suporte.getIdFuncionario(), Papel.ADMINISTRATIVO);
+
+        assertEquals(Papel.ADMINISTRATIVO, suporte.getPapel());
+    }
+
+    @Test
+    void mesmoPapelNaoGravaNada() {
+        Funcionario leonor = cadastrarLeonor();
+        int registros = cenario.dao.registros().size();
+
+        service.atribuirPapel(idLucas, leonor.getIdFuncionario(), Papel.OPERACIONAL);
+
+        assertEquals(registros, cenario.dao.registros().size());
+    }
+
+    @Test
+    void atribuirPapelRecusaUsuarioInexistenteOuPapelVazio() {
+        assertEquals("Usuário não encontrado. Atualize a lista e tente de novo.",
+                recusa(() -> service.atribuirPapel(idLucas, 999, Papel.OPERACIONAL)));
+        assertEquals("Escolha o papel de acesso do usuário (RN01).",
+                recusa(() -> service.atribuirPapel(idLucas, idLucas, null)));
+    }
+
+    @Test
+    void redefineASenhaSemGuardarANoLog() {
+        Funcionario leonor = cadastrarLeonor();
+        String hashAntigo = leonor.getSenhaHash();
+
+        service.redefinirSenha(idLucas, leonor.getIdFuncionario(), "nova-senha-123".toCharArray());
+
+        assertFalse(hashAntigo.equals(leonor.getSenhaHash()));
+        assertEquals("Redefiniu a senha do usuário leonor", ultimoRegistro().getAcaoRealizada());
+        assertSame(leonor, service.autenticar("leonor", "nova-senha-123".toCharArray()));
+        recusa(() -> service.autenticar("leonor", SENHA.toCharArray()));
+    }
+
+    @Test
+    void redefinirSenhaExigePapelValidoESenhaLonga() {
+        Funcionario marina = cenario.gravar("Marina", "marina.costa", "senha-da-marina", null);
+        Funcionario leonor = cadastrarLeonor();
+
+        assertEquals("Atribua um papel a Marina antes de redefinir a senha.",
+                recusa(() -> service.redefinirSenha(idLucas, marina.getIdFuncionario(), "nova-senha-123".toCharArray())));
+        assertEquals("A senha precisa ter pelo menos 8 caracteres.",
+                recusa(() -> service.redefinirSenha(idLucas, leonor.getIdFuncionario(), "curta".toCharArray())));
+        assertEquals("Usuário não encontrado. Atualize a lista e tente de novo.",
+                recusa(() -> service.redefinirSenha(idLucas, 999, "nova-senha-123".toCharArray())));
+    }
+
+    @Test
+    void sabeSeExisteSuperAdmin() {
+        assertTrue(service.existeSuperAdmin());
+
+        CenarioDeUsuarios vazio = new CenarioDeUsuarios();
+        vazio.lucas.setPapel(Papel.ADMINISTRATIVO);
+
+        assertFalse(vazio.service.existeSuperAdmin());
+    }
+
+    @Test
+    void listaSetoresECargosParaOFormulario() {
+        assertEquals(List.of("Administrativo", "Atendimento"),
+                service.listarSetores().stream().map(s -> s.getNome()).toList());
+        assertEquals(List.of("Atendente", "Gerente Administrativo"),
+                service.listarCargos().stream().map(c -> c.getNome()).toList());
+        assertNull(cenario.dao.buscarSetor(99));
+    }
+
+    private void cadastrar(Funcionario novo) {
+        service.cadastrar(idLucas, novo, cenario.atendimento.getIdSetor(), cenario.atendente.getIdCargo(),
+                SENHA.toCharArray());
+    }
+}
