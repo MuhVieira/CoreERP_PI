@@ -282,7 +282,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `PapelDoBancoTest` (3), `FuncionarioHibernateDAOTest` com H2 (8), `HashDeSenhaTest` (8), `UsuarioServiceTest` (25), `UsuarioRemotoImplTest` (2), `GestaoDeUsuariosRemotoImplTest` (6), `SessaoTest` (4), `AbaUsuariosTest` (2), `ServidorRmiTest` com o login real e `PersistenciaPostgresTest` lendo os funcionários do banco. 300 testes (289 no servidor e 11 na estação), com 5 do PostgreSQL pulados sem o banco.
 ---
 
-## 26/11/26: Lucas Neves — [Não lançado]
+## 26/11/26: Lucas Neves — v11.0.0
 
 >- feat: `ProducaoPelaFichaTecnica`, a implementação de verdade do `ProducaoDoPedido`: cada item do pedido vira um `ItemProducao` com o produto do `ProdutoDAO`, e o `BaixaEstoqueService` (M03) confere as faltas (RN10), baixa o estoque (RN03) e registra a perda no cancelamento (RN08). Produto que não está cadastrado gera `RegraDeNegocioException`, sem mexer no estoque. As personalizações (RN07) ainda não mudam o consumo.
 >- test: `ProducaoPelaFichaTecnicaTest` (6) com o estoque de insumos em H2, inclusive o `PedidoService` liberando e cancelando um pedido com o estoque de verdade. 306 testes passando (5 do PostgreSQL pulados sem o banco).
