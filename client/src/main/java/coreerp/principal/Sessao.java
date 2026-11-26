@@ -10,8 +10,11 @@ import coreerp.usuario.UsuarioDTO;
  * um botão que só o Administrativo pode usar (RN04: exceção de saldo devedor).</p>
  *
  * <pre>{@code
- * if (Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN)) { ... }
+ * if (Sessao.temPapel(Papel.ADMINISTRATIVO)) { ... }
  * }</pre>
+ *
+ * <p>O Super Admin passa em toda checagem de papel, mesmo que a tela não o cite: o grupo decidiu
+ * que ele acessa todas as áreas do sistema, sem barreira em nenhum módulo (RN01: "acesso total").</p>
  */
 public final class Sessao {
 
@@ -47,11 +50,14 @@ public final class Sessao {
      * Confere se o usuário logado tem algum dos papéis.
      *
      * @param papeis os papéis aceitos
-     * @return {@code true} se houver alguém logado com um desses papéis
+     * @return {@code true} se houver alguém logado com um desses papéis, ou se ele for Super Admin
      */
     public static boolean temPapel(Papel... papeis) {
         if (usuario == null) {
             return false;
+        }
+        if (usuario.papel() == Papel.SUPER_ADMIN) {
+            return true;
         }
         for (Papel p : papeis) {
             if (usuario.papel() == p) {
