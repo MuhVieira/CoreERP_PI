@@ -1,5 +1,6 @@
 package coreerp.producao.service;
 
+import coreerp.comum.RegraDeNegocioException;
 import coreerp.insumo.enums.MotivoMovimentacao;
 import coreerp.insumo.model.Insumo;
 import coreerp.insumo.model.MovimentacaoEstoque;
@@ -133,7 +134,7 @@ class BaixaEstoqueServiceTest {
     void baixarOMesmoPedidoDuasVezesDaErro() {
         service.baixarEstoque(10, pedidoGrande());
 
-        assertThrows(IllegalStateException.class, () -> service.baixarEstoque(10, pedidoGrande()));
+        assertThrows(RegraDeNegocioException.class, () -> service.baixarEstoque(10, pedidoGrande()));
         assertValor("200", estoqueDe(farinha));
     }
 
@@ -144,7 +145,7 @@ class BaixaEstoqueServiceTest {
         Produto estranho = new Produto(4, "Produto estranho", new BigDecimal("10.00"));
         estranho.adicionarItemReceita(new ItemReceita(fantasma, BigDecimal.ONE));
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(RegraDeNegocioException.class,
                 () -> service.baixarEstoque(10, List.of(new ItemProducao(bolo, 1), new ItemProducao(estranho, 1))));
         assertValor("1000", estoqueDe(farinha));
         assertTrue(estoque.listarSaidasDoPedido(10).isEmpty());
@@ -152,7 +153,7 @@ class BaixaEstoqueServiceTest {
 
     @Test
     void quantidadeMenorQueUmDaErro() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(RegraDeNegocioException.class,
                 () -> service.calcularConsumo(List.of(new ItemProducao(bolo, 0))));
     }
 
@@ -174,11 +175,11 @@ class BaixaEstoqueServiceTest {
         for (MovimentacaoEstoque saida : estoque.listarSaidasDoPedido(10)) {
             assertEquals(MotivoMovimentacao.PERDA, saida.getMotivoMovimentacao());
         }
-        assertThrows(IllegalStateException.class, () -> service.baixarEstoque(10, pedidoGrande()));
+        assertThrows(RegraDeNegocioException.class, () -> service.baixarEstoque(10, pedidoGrande()));
     }
 
     @Test
     void cancelamentoSemBaixaDaErro() {
-        assertThrows(IllegalStateException.class, () -> service.registrarPerdaPorCancelamento(10));
+        assertThrows(RegraDeNegocioException.class, () -> service.registrarPerdaPorCancelamento(10));
     }
 }

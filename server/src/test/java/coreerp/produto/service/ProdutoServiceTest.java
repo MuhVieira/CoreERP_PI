@@ -1,5 +1,6 @@
 package coreerp.produto.service;
 
+import coreerp.comum.RegraDeNegocioException;
 import coreerp.produto.dao.ProdutoEmMemoriaDAO;
 import coreerp.produto.model.ItemReceita;
 import coreerp.produto.model.Produto;
@@ -49,19 +50,19 @@ class ProdutoServiceTest {
 
     @Test
     void nomeVazioDaErro() {
-        IllegalArgumentException erro = assertThrows(IllegalArgumentException.class,
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
                 () -> service.salvar(new Produto(0, "   ", new BigDecimal("10.00"))));
 
         assertEquals("O nome do produto não pode estar vazio.", erro.getMessage());
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(RegraDeNegocioException.class,
                 () -> service.salvar(new Produto(0, null, new BigDecimal("10.00"))));
     }
 
     @Test
     void precoZeroOuNegativoDaErro() {
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(RegraDeNegocioException.class,
                 () -> service.salvar(new Produto(0, "Pudim", BigDecimal.ZERO)));
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(RegraDeNegocioException.class,
                 () -> service.salvar(new Produto(0, "Pudim", new BigDecimal("-5.00"))));
     }
 
@@ -69,7 +70,7 @@ class ProdutoServiceTest {
     void nomeRepetidoDaErroMesmoComMaiusculasDiferentes() {
         service.salvar(boloComFichaTecnica());
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(RegraDeNegocioException.class,
                 () -> service.salvar(new Produto(0, "BOLO simples", new BigDecimal("50.00"))));
     }
 
@@ -78,7 +79,7 @@ class ProdutoServiceTest {
         Produto pudim = new Produto(0, "Pudim", new BigDecimal("30.00"));
         pudim.adicionarItemReceita(new ItemReceita(ovo, BigDecimal.ZERO));
 
-        assertThrows(IllegalArgumentException.class, () -> service.salvar(pudim));
+        assertThrows(RegraDeNegocioException.class, () -> service.salvar(pudim));
     }
 
     @Test
@@ -87,7 +88,7 @@ class ProdutoServiceTest {
         pudim.adicionarItemReceita(new ItemReceita(ovo, new BigDecimal("2")));
         pudim.adicionarItemReceita(new ItemReceita(ovo, new BigDecimal("1")));
 
-        assertThrows(IllegalArgumentException.class, () -> service.salvar(pudim));
+        assertThrows(RegraDeNegocioException.class, () -> service.salvar(pudim));
     }
 
     @Test
@@ -97,7 +98,7 @@ class ProdutoServiceTest {
 
         Produto tortaRenomeada = new Produto(2, "Bolo simples", new BigDecimal("80.00"));
 
-        assertThrows(IllegalStateException.class, () -> service.atualizar(tortaRenomeada));
+        assertThrows(RegraDeNegocioException.class, () -> service.atualizar(tortaRenomeada));
     }
 
     @Test
@@ -111,7 +112,7 @@ class ProdutoServiceTest {
 
     @Test
     void deletarProdutoInexistenteDaErro() {
-        assertThrows(IllegalArgumentException.class, () -> service.deletar(99));
+        assertThrows(RegraDeNegocioException.class, () -> service.deletar(99));
     }
 
     @Test

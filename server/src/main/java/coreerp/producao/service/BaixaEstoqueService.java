@@ -1,5 +1,6 @@
 package coreerp.producao.service;
 
+import coreerp.comum.RegraDeNegocioException;
 import coreerp.insumo.enums.MotivoMovimentacao;
 import coreerp.insumo.model.Insumo;
 import coreerp.insumo.model.MovimentacaoEstoque;
@@ -45,16 +46,16 @@ public class BaixaEstoqueService {
      *
      * @param itens os produtos e as quantidades a produzir
      * @return a quantidade de cada insumo, pelo identificador do insumo
-     * @throws IllegalArgumentException se algum item não tiver produto ou tiver quantidade menor que 1
+     * @throws RegraDeNegocioException se algum item não tiver produto ou tiver quantidade menor que 1
      */
     public Map<Integer, BigDecimal> calcularConsumo(List<ItemProducao> itens) {
         Map<Integer, BigDecimal> consumo = new LinkedHashMap<>();
         for (ItemProducao item : itens) {
             if (item.produto() == null) {
-                throw new IllegalArgumentException("Todo item de produção precisa de um produto.");
+                throw new RegraDeNegocioException("Todo item de produção precisa de um produto.");
             }
             if (item.quantidade() < 1) {
-                throw new IllegalArgumentException("A quantidade de \"" + item.produto().getNome() + "\" deve ser pelo menos 1.");
+                throw new RegraDeNegocioException("A quantidade de \"" + item.produto().getNome() + "\" deve ser pelo menos 1.");
             }
             BigDecimal quantidadeProduto = BigDecimal.valueOf(item.quantidade());
             for (ItemReceita itemReceita : item.produto().getItensReceita()) {
@@ -71,7 +72,7 @@ public class BaixaEstoqueService {
      *
      * @param itens os produtos e as quantidades a produzir
      * @return os insumos que faltam; lista vazia se o estoque for suficiente
-     * @throws IllegalArgumentException se um item for inválido ou um insumo da ficha técnica não existir no estoque
+     * @throws RegraDeNegocioException se um item for inválido ou um insumo da ficha técnica não existir no estoque
      */
     public List<FaltaInsumo> verificarFaltas(List<ItemProducao> itens) {
         List<FaltaInsumo> faltas = new ArrayList<>();
@@ -93,12 +94,11 @@ public class BaixaEstoqueService {
      *
      * @param idPedido o pedido que está entrando em produção
      * @param itens    os produtos e as quantidades do pedido
-     * @throws IllegalArgumentException se um item for inválido ou um insumo da ficha técnica não existir no estoque
-     * @throws IllegalStateException    se o pedido já tiver baixa de estoque (de produção ou de perda)
+     * @throws RegraDeNegocioException se um item for inválido ou um insumo da ficha técnica não existir no estoque, ou se o pedido já tiver baixa de estoque (de produção ou de perda)
      */
     public void baixarEstoque(int idPedido, List<ItemProducao> itens) {
         if (!estoque.listarSaidasDoPedido(idPedido).isEmpty()) {
-            throw new IllegalStateException("O estoque do pedido " + idPedido + " já foi baixado.");
+            throw new RegraDeNegocioException("O estoque do pedido " + idPedido + " já foi baixado.");
         }
         Map<Integer, BigDecimal> consumo = calcularConsumo(itens);
         for (Integer idInsumo : consumo.keySet()) {
@@ -116,12 +116,12 @@ public class BaixaEstoqueService {
      *
      * @param idPedido o pedido cancelado
      * @return o valor perdido: a soma da quantidade de cada insumo vezes o custo unitário atual
-     * @throws IllegalStateException se o pedido não tiver baixa de produção a registrar como perda
+     * @throws RegraDeNegocioException se o pedido não tiver baixa de produção a registrar como perda
      */
     public BigDecimal registrarPerdaPorCancelamento(int idPedido) {
         List<MovimentacaoEstoque> saidas = saidasDeProducao(idPedido);
         if (saidas.isEmpty()) {
-            throw new IllegalStateException("O pedido " + idPedido + " não tem baixa de produção para registrar como perda.");
+            throw new RegraDeNegocioException("O pedido " + idPedido + " não tem baixa de produção para registrar como perda.");
         }
         BigDecimal valorPerdido = BigDecimal.ZERO;
         for (MovimentacaoEstoque saida : saidas) {
@@ -153,12 +153,12 @@ public class BaixaEstoqueService {
      *
      * @param idInsumo o identificador do insumo
      * @return o insumo encontrado
-     * @throws IllegalArgumentException se o insumo não existir no estoque
+     * @throws RegraDeNegocioException se o insumo não existir no estoque
      */
     private Insumo buscarInsumoObrigatorio(int idInsumo) {
         Insumo insumo = estoque.buscarInsumo(idInsumo);
         if (insumo == null) {
-            throw new IllegalArgumentException("O insumo com ID " + idInsumo + " da ficha técnica não existe no estoque.");
+            throw new RegraDeNegocioException("O insumo com ID " + idInsumo + " da ficha técnica não existe no estoque.");
         }
         return insumo;
     }

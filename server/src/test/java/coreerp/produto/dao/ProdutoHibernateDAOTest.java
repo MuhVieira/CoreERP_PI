@@ -1,5 +1,6 @@
 package coreerp.produto.dao;
 
+import coreerp.comum.RegraDeNegocioException;
 import coreerp.insumo.model.Insumo;
 import coreerp.produto.model.ItemReceita;
 import coreerp.produto.model.Produto;
@@ -159,7 +160,7 @@ class ProdutoHibernateDAOTest {
         ProdutoService service = new ProdutoService(dao);
         service.salvar(boloComFichaTecnica());
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(RegraDeNegocioException.class,
                 () -> service.salvar(new Produto(0, "bolo SIMPLES", new BigDecimal("50.00"))));
         assertValor("4.35", service.calcularCusto(service.listarTodos().get(0).getIdProduto()));
     }
