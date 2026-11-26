@@ -2,6 +2,7 @@ package coreerp.principal;
 
 import coreerp.comum.Rede;
 import coreerp.financeiro.FinanceiroRemoto;
+import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
 
 import java.rmi.Remote;
@@ -40,6 +41,16 @@ public final class ConexaoHost {
      */
     public static UsuarioRemoto usuarios() {
         return remoto(UsuarioRemoto.class);
+    }
+
+    /**
+     * A gestão de usuários (M01): cadastrar, trocar o papel e redefinir a senha.
+     * O servidor só aceita os pedidos do Super Admin.
+     *
+     * @return o contrato da aba "Usuários e papéis" no servidor
+     */
+    public static GestaoDeUsuariosRemoto gestaoDeUsuarios() {
+        return remoto(GestaoDeUsuariosRemoto.class);
     }
 
     /**

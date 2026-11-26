@@ -1,5 +1,6 @@
 package coreerp.configuracao;
 
+import coreerp.principal.ConexaoHost;
 import coreerp.principal.Sessao;
 import coreerp.principal.Tela;
 import coreerp.usuario.Papel;
@@ -42,7 +43,8 @@ import java.util.List;
  * <ul>
  *   <li><b>Regras de negócio</b> (RF14): sinal mínimo, o que é grande encomenda e quando o
  *       estoque é baixado. Cada regra mostra um <i>exemplo do efeito</i> que muda na hora;</li>
- *   <li><b>Usuários e papéis</b> (RF17, RN01): quem acessa o sistema e o que cada papel vê;</li>
+ *   <li><b>Usuários e papéis</b> (RF17, RN01): quem acessa o sistema e o que cada papel vê.
+ *       Fica na {@link AbaUsuarios} e só aparece para o Super Admin;</li>
  *   <li><b>Pagamentos e taxas</b>: a taxa de cada forma de pagamento (usada no lucro real);</li>
  *   <li><b>Loja</b>: dados da empresa.</li>
  * </ul>
@@ -77,13 +79,21 @@ public class TelaConfiguracoes extends JPanel implements Tela {
     private final JPanel exemplosSinal = Blocos.coluna(Tema.SP_3);
     private final JPanel exemplosGrande = Blocos.coluna(Tema.SP_3);
 
-    /** Monta a tela. */
+    private final JTabbedPane abas = new JTabbedPane();
+    private final AbaUsuarios abaUsuarios;
+
+    /**
+     * Monta a tela. A aba de usuários só é criada para o Super Admin (RN01); para os outros
+     * papéis ela nem aparece.
+     */
     public TelaConfiguracoes() {
         super(new BorderLayout());
         setOpaque(false);
-        JTabbedPane abas = new JTabbedPane();
+        abaUsuarios = Sessao.temPapel(Papel.SUPER_ADMIN) ? new AbaUsuarios(ConexaoHost.gestaoDeUsuarios()) : null;
         abas.addTab("Regras de negócio", Icone.SCALE.icone(16), criarRegras());
-        abas.addTab("Usuários e papéis", Icone.SHIELD.icone(16), criarUsuarios());
+        if (abaUsuarios != null) {
+            abas.addTab("Usuários e papéis", Icone.SHIELD.icone(16), abaUsuarios);
+        }
         abas.addTab("Pagamentos e taxas", Icone.CREDIT_CARD.icone(16), criarPagamentos());
         abas.addTab("Loja", Icone.STORE.icone(16), criarLoja());
         add(abas, BorderLayout.CENTER);
@@ -285,64 +295,6 @@ public class TelaConfiguracoes extends JPanel implements Tela {
     }
 
     // ------------------------------------------------------------------
-    // Aba: usuários e papéis (M01)
-    // ------------------------------------------------------------------
-
-    private JComponent criarUsuarios() {
-        Tabela usuarios = new Tabela("Usuário", "Login", "Papel", "Último acesso", "Situação", "Ações");
-        usuarios.setRowHeight(60);
-        usuarios.colunaDireita(5);
-        usuarios.largura(0, 300, false).largura(5, 120, true);
-        usuarios.linha(new Tabela.Pessoa("Lucas", "Dono", List.of()), Tabela.Texto.suave("lucas"),
-                new Tabela.Selo("Administrativo", SeloStatus.Tom.AZUL), new Tabela.Duas("12/10/2026", "07:58"),
-                new Tabela.Selo("Ativo", SeloStatus.Tom.VERDE), new Tabela.Acao("Editar", Icone.PENCIL));
-        usuarios.linha(new Tabela.Pessoa("Leonor", "Atendimento WhatsApp e Instagram", List.of()), Tabela.Texto.suave("leonor"),
-                new Tabela.Selo("Operacional", SeloStatus.Tom.CINZA), new Tabela.Duas("12/10/2026", "08:40"),
-                new Tabela.Selo("Ativo", SeloStatus.Tom.VERDE), new Tabela.Acao("Editar", Icone.PENCIL));
-        usuarios.linha(new Tabela.Pessoa("José", "Produção e estoque", List.of()), Tabela.Texto.suave("jose"),
-                new Tabela.Selo("Operacional", SeloStatus.Tom.CINZA), new Tabela.Duas("12/10/2026", "06:55"),
-                new Tabela.Selo("Ativo", SeloStatus.Tom.VERDE), new Tabela.Acao("Editar", Icone.PENCIL));
-        usuarios.linha(new Tabela.Pessoa("Administrador", "Suporte do sistema", List.of()), Tabela.Texto.suave("admin"),
-                new Tabela.Selo("Super Admin", SeloStatus.Tom.ROXO), new Tabela.Duas("01/10/2026", "19:20"),
-                new Tabela.Selo("Ativo", SeloStatus.Tom.VERDE), new Tabela.Acao("Editar", Icone.PENCIL));
-        Cartao cartaoUsuarios = usuarios.emCartao(null, Blocos.texto(
-                "Senha guardada como hash no Host; ninguém vê a senha. Usuário que sai é inativado, não apagado.",
-                Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2));
-        cartaoUsuarios.setPreferredSize(new Dimension(800, 60 * 4 + 44 + 48));
-
-        // Matriz de permissões (RN01). No MVP os 3 papéis são fixos.
-        Tabela matriz = new Tabela("Área", "Operacional", "Administrativo", "Super Admin");
-        matriz.setRowHeight(44);
-        matriz.largura(0, 380, false);
-        String[][] linhas = {
-                {"Pedidos, cozinha e clientes", "s", "s", "s"},
-                {"Estoque (baixa, entrada, perda)", "s", "s", "s"},
-                {"Valores em R$ (financeiro, lucro, dashboard)", "n", "s", "s"},
-                {"Exceção de saldo devedor (RN04)", "n", "s", "s"},
-                {"Regras de negócio (M12)", "n", "s", "s"},
-                {"Usuários e papéis", "n", "n", "s"}};
-        for (String[] l : linhas) {
-            Object[] linha = new Object[4];
-            linha[0] = l[0];
-            for (int i = 1; i < 4; i++) {
-                linha[i] = l[i].equals("s") ? new Tabela.Selo("Pode", SeloStatus.Tom.VERDE, Icone.CHECK)
-                        : new Tabela.Selo("Não vê", SeloStatus.Tom.CINZA, Icone.BAN);
-            }
-            matriz.linha(linha);
-        }
-        Cartao cartaoMatriz = matriz.emCartao(null, null);
-        cartaoMatriz.setPreferredSize(new Dimension(800, 44 * 6 + 44));
-
-        JPanel conteudo = Blocos.coluna(Tema.SP_5,
-                cartaoUsuarios,
-                Blocos.tituloCartao("O que cada papel pode fazer (RN01)"),
-                cartaoMatriz,
-                new Alerta(Alerta.Tipo.INFORMACAO, "Permissões configuráveis por papel ficam como melhoria; no MVP os 3 papéis são fixos.", null, null));
-        conteudo.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, Tema.SP_5, 0));
-        return Blocos.rolavel(conteudo);
-    }
-
-    // ------------------------------------------------------------------
     // Aba: pagamentos e taxas
     // ------------------------------------------------------------------
 
@@ -404,15 +356,33 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         return Blocos.rolavel(p);
     }
 
-    /** Botão "Cadastrar usuário" do cabeçalho. */
+    /** Botão "Cadastrar usuário" do cabeçalho: vai para a aba de usuários e abre o cadastro. */
     @Override
     public void acaoPrincipal() {
-        if (!Sessao.temPapel(Papel.SUPER_ADMIN)) {
+        if (abaUsuarios == null) {
             JOptionPane.showMessageDialog(this, "Só o Super Admin cadastra usuários (RN01).",
                     "Cadastrar usuário", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        JOptionPane.showMessageDialog(this, "Cadastro: nome, login, papel e senha inicial (o usuário troca no primeiro acesso).",
-                "Cadastrar usuário", JOptionPane.INFORMATION_MESSAGE);
+        abas.setSelectedComponent(abaUsuarios);
+        abaUsuarios.cadastrar();
+    }
+
+    /**
+     * O botão "Cadastrar usuário" só aparece para o Super Admin.
+     *
+     * @return {@code true} se quem entrou é Super Admin
+     */
+    @Override
+    public boolean mostrarAcaoPrincipal() {
+        return abaUsuarios != null;
+    }
+
+    /** Toda vez que a tela abre, a lista de usuários é buscada de novo no servidor. */
+    @Override
+    public void aoAbrir() {
+        if (abaUsuarios != null) {
+            abaUsuarios.recarregar();
+        }
     }
 }
