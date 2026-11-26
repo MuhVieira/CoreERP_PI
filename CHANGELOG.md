@@ -263,7 +263,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `PedidoServiceTest` (31) com o DAO em memória e pagamentos e produção falsos, cobrindo os cenários CT06 a CT08, CT10, CT11, CT13 a CT17 e CT21 do escopo. 243 testes passando (4 do PostgreSQL pulados sem o banco).
 ---
 
-## 26/11/26: Jefferson Lima — [Não lançado]
+## 26/11/26: Jefferson Lima — v9.0.0
 
 >- feat!: `ProdutoService` e `BaixaEstoqueService` passam a lançar `RegraDeNegocioException` (do `shared`) em vez de `IllegalArgumentException` e `IllegalStateException`, como o README pede para erros de regra: é a exceção que chega à tela pela rede com a mensagem para o usuário. Os DAOs continuam com `IllegalArgumentException`, porque o service confere antes de chamá-los.
 ---
