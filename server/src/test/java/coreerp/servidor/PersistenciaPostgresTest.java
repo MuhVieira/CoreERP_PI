@@ -1,8 +1,12 @@
 package coreerp.servidor;
 
+import coreerp.usuario.model.Funcionario;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -30,6 +34,18 @@ class PersistenciaPostgresTest {
 
             assertTrue(insumos > 0, "a tabela insumo está vazia: rode o 03_dados.sql");
             assertTrue(produtos > 0, "a tabela produto está vazia: rode o 03_dados.sql");
+        }
+    }
+
+    @Test
+    void leOsFuncionariosMesmoComPapelAntigoNoBanco() {
+        try (Persistencia persistencia = Persistencia.conectar(ConfiguracaoBanco.lerDoAmbiente())) {
+            List<Funcionario> funcionarios = persistencia.consultar(em ->
+                    em.createQuery("select f from Funcionario f order by f.idFuncionario", Funcionario.class)
+                            .getResultList());
+
+            assertFalse(funcionarios.isEmpty(), "a tabela funcionario está vazia: rode o 03_dados.sql");
+            assertTrue(funcionarios.stream().allMatch(f -> f.getSetor() != null && f.getCargo() != null));
         }
     }
 }

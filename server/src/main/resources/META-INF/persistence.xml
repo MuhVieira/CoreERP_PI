@@ -16,6 +16,10 @@
         <class>coreerp.cliente.model.Cliente</class>
         <class>coreerp.cliente.model.Endereco</class>
         <class>coreerp.cliente.model.TelefoneCliente</class>
+        <class>coreerp.usuario.model.Setor</class>
+        <class>coreerp.usuario.model.Cargo</class>
+        <class>coreerp.usuario.model.Funcionario</class>
+        <class>coreerp.usuario.model.LogAuditoria</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>
