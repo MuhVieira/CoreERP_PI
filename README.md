@@ -86,7 +86,7 @@ A estação nunca acessa o banco. As telas usam um **contrato** do `shared` (uma
 ```
 Estação                                     Servidor
 TelaLogin                                   AppServidor (publica os módulos na porta 1099)
-  └ ConexaoHost.usuarios() ──── RMI ────►     └ UsuarioRemotoProvisorio  (depois: UsuarioRemotoImpl → service → DAO → PostgreSQL)
+  └ ConexaoHost.usuarios() ──── RMI ────►     └ UsuarioRemotoImpl → UsuarioService → FuncionarioHibernateDAO → PostgreSQL
         .entrar(login, senha)  ◄── UsuarioDTO ou RegraDeNegocioException
 ```
 
@@ -146,7 +146,7 @@ O banco de referência é o `server/src/main/resources/banco/01_schema.sql`, que
    ```
    O `PersistenciaPostgresTest` falha com `Schema-validation: missing column [...] in table [...]` se o mapeamento não bater com o banco. Sem o `-Dcoreerp.banco.testar=true`, esses testes são pulados (`Skipped`), para quem não tem o PostgreSQL instalado.
 
-Entidades no `persistence.xml` hoje: `Insumo`, `MovimentacaoEstoque`, `Produto`, `ItemReceita`, `Fornecedor`, `TelefoneFornecedor`, `Cliente`, `Endereco` e `TelefoneCliente`. O `Pedido` (com `ItemPedido` e `Personalizacao`) entra quando o mapeamento dele bater com o `01_schema.sql`.
+Entidades no `persistence.xml` hoje: `Insumo`, `MovimentacaoEstoque`, `Produto`, `ItemReceita`, `Fornecedor`, `TelefoneFornecedor`, `Cliente`, `Endereco`, `TelefoneCliente`, `Setor`, `Cargo`, `Funcionario` e `LogAuditoria`. O `Pedido` (com `ItemPedido` e `Personalizacao`) entra quando o mapeamento dele bater com o `01_schema.sql`.
 
 ---
 
@@ -229,13 +229,13 @@ Servidor do CoreERP no ar.
   IP:     192.168.0.10
   Porta:  1099
   Banco:  PostgreSQL 18.6 em jdbc:postgresql://localhost:5432/sabor_magia (usuário erpcore_user, senha do arquivo de senhas)
-  Módulos: UsuarioRemoto, FinanceiroRemoto
+  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, FinanceiroRemoto
 Nas estações: -Dcoreerp.servidor=192.168.0.10
 ```
 
-Sem o PostgreSQL, o servidor abre assim mesmo: aparece um `AVISO:` com o motivo e a linha `Banco:  NÃO conectado`, e só os módulos que não usam o banco ficam disponíveis.
+Sem o PostgreSQL, o servidor abre assim mesmo: aparece um `AVISO:` com o motivo e a linha `Banco:  NÃO conectado`, e só os módulos que não usam o banco ficam disponíveis. O login usa o banco: **sem ele, ninguém entra nas estações**.
 
-Enquanto o login de verdade (M01) não fica pronto, o servidor aceita os usuários de teste `lucas`/`1234`, `leonor`/`1234`, `jose`/`1234` e `admin`/`admin`.
+O login confere os funcionários da tabela `funcionario`. Na primeira vez, crie o primeiro Super Admin ([Primeiro Super Admin](#primeiro-super-admin)); os outros usuários ele cadastra pela tela.
 
 **Em máquinas diferentes** (servidor numa, estação em outra, na mesma rede):
 
@@ -289,6 +289,28 @@ psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 -f server/sr
 ```
 
 No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\18\bin` (troque o 18 pela sua versão): coloque essa pasta no `PATH` ou rode o comando pelo **Git Bash** com o caminho completo. Para começar do zero, rode antes o `server/src/main/resources/banco/00_reset.sql` do mesmo jeito. Conferir: `psql -h localhost -U erpcore_user -d sabor_magia -c '\dt'` precisa listar 20 tabelas.
+
+### Primeiro Super Admin
+
+O `03_dados.sql` não tem nenhum Super Admin, e só o Super Admin cadastra usuários (RN01). Por isso o primeiro entra direto no banco, uma vez só (no piloto, é o Lucas, que acumula Administrativo e Super Admin). Troque `escolha-uma-senha` por uma senha de pelo menos 8 caracteres e rode no **terminal** (no Windows, pelo **Git Bash**):
+
+```bash
+psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 -v senha='escolha-uma-senha' <<'SQL'
+INSERT INTO funcionario (id_setor, id_cargo, nome, cpf, email, data_nascimento, data_admissao, login, senha_hash, papel_acesso)
+VALUES ((SELECT id_setor FROM setor WHERE nome_setor = 'Administrativo'),
+        (SELECT id_cargo FROM cargo WHERE nome_cargo = 'Gerente Administrativo'),
+        'Lucas', '00000000000', 'lucas@saboremagia.com.br', '1990-01-01', '2020-01-01',
+        'lucas', encode(sha256(convert_to(:'senha', 'UTF8')), 'hex'), 'SUPER_ADMIN');
+SQL
+```
+
+Depois:
+
+1. Abra o `AppServidor` e o `AppCliente` e entre com `lucas` e a senha escolhida.
+2. Em **Configurações › Usuários e papéis**, clique em **Redefinir senha** na sua linha. A senha passa a ser guardada em PBKDF2, que é mais seguro que o SHA-256 do comando acima.
+3. Cadastre os outros usuários com **Cadastrar usuário**.
+
+Os funcionários do `03_dados.sql` vêm com papéis antigos (`PRODUCAO`, `GERENTE`...) e aparecem como **Sem papel válido**: eles só entram depois que o Super Admin usa **Trocar papel** e **Redefinir senha** (as senhas de teste do script não são conhecidas).
 
 ---
 
@@ -467,6 +489,8 @@ git fetch origin --tags --force
 **O `AppServidor` não abre: `Port already in use: 1099`.** Já tem um servidor aberto. Pare o anterior no IntelliJ (botão ■ vermelho) e rode de novo.
 
 **O servidor mostra um IP errado** (`127.0.1.1`, ou o IP de Docker, VirtualBox ou VPN). Rode o `AppServidor` com `-Djava.rmi.server.hostname=IP_CERTO` nas VM options, e use esse mesmo IP no `-Dcoreerp.servidor` das estações.
+
+**O login diz "Usuário ou senha inválidos" para todo mundo.** O banco ainda não tem usuário com senha conhecida. Se o console do servidor mostra `AVISO: nenhum Super Admin no banco`, crie o primeiro ([Primeiro Super Admin](#primeiro-super-admin)).
 
 **Erro "O servidor ... não publicou o XxxRemoto".** Falta a linha `servidor.publicar(XxxRemoto.class, ...)` no `AppServidor.publicarModulos` ([Ligar o seu módulo na rede](#ligar-o-seu-módulo-na-rede)).
 

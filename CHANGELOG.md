@@ -267,3 +267,17 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 
 >- feat!: `ProdutoService` e `BaixaEstoqueService` passam a lançar `RegraDeNegocioException` (do `shared`) em vez de `IllegalArgumentException` e `IllegalStateException`, como o README pede para erros de regra: é a exceção que chega à tela pela rede com a mensagem para o usuário. Os DAOs continuam com `IllegalArgumentException`, porque o service confere antes de chamá-los.
 ---
+
+## 26/11/26: Lucas Neves — [Não lançado]
+
+>- fix: `Sessao.temPapel` deixa o Super Admin passar em toda checagem de papel, mesmo quando a tela não o cita (decisão do grupo: ele acessa todas as áreas; RN01, "acesso total").
+>- feat: M01 mapeado igual ao banco: `Setor`, `Cargo`, `Funcionario` (sem `n_dependentes` e telefones, que o login não usa) e `LogAuditoria`, no `persistence.xml` e conferidos pelo `validate`. O `PapelDoBanco` lê como "sem papel" os valores antigos do `03_dados.sql` (`PRODUCAO`, `GERENTE`...), para o servidor não quebrar e o Super Admin corrigir pela tela.
+>- feat: `FuncionarioDAO` com `FuncionarioHibernateDAO` (um `EntityManager` por operação; o funcionário e a linha do log de auditoria gravados na mesma transação) e `FuncionarioEmMemoriaDAO` para os testes.
+>- feat: `UsuarioService` (UC01, UC03, UC04, UC05): `autenticar` (mesma mensagem para login inexistente e senha errada; sem papel válido não entra), `cadastrar` (nome, CPF com 11 dígitos, e-mail, datas, login em minúsculas sem espaço, papel, setor, cargo e senha de pelo menos 8 caracteres; login, CPF e e-mail sem repetir), `atribuirPapel` (não deixa o sistema ficar sem Super Admin) e `redefinirSenha`. Só o Super Admin gerencia usuários, conferido no servidor pelo papel gravado no banco, e toda mudança vai para o `log_auditoria`.
+>- feat: `HashDeSenha` com PBKDF2-SHA256 (600.000 repetições e sal aleatório), guardado como `pbkdf2_sha256$repetições$sal$hash` (RNF09). Também confere o SHA-256 em hexadecimal que o `03_dados.sql` usa.
+>- feat: contrato `GestaoDeUsuariosRemoto` no `shared`, com `NovoUsuarioDTO`, `UsuarioCadastradoDTO` e `OpcaoDTO` (setor e cargo do formulário). O `UsuarioRemoto` continua só com o `entrar`.
+>- feat!: `UsuarioRemotoImpl` e `GestaoDeUsuariosRemotoImpl` no lugar do `UsuarioRemotoProvisorio` (excluído): os usuários de teste `lucas`/`1234` e outros não existem mais. O `AppServidor.publicarModulos` recebe a persistência e só publica o login com o banco conectado; sem Super Admin no banco, avisa no console.
+>- feat: aba "Usuários e papéis" (`AbaUsuarios`, só para o Super Admin) com a lista do banco, "Cadastrar usuário" (o formulário volta com o que foi digitado se o servidor recusar), "Trocar papel" e "Redefinir senha"; a matriz da RN01 continua. Sai a tabela fixa de quatro usuários e o texto "Usuário que sai é inativado", porque a tabela `funcionario` não tem uma coluna para isso. `ConexaoHost.gestaoDeUsuarios()`. Alterado na `TelaConfiguracoes` do Guilherme, a pedido.
+>- docs: README com o caminho do login, a lista de entidades, os módulos publicados, como criar o primeiro Super Admin e o problema "Usuário ou senha inválidos".
+>- test: `PapelDoBancoTest` (3), `FuncionarioHibernateDAOTest` com H2 (8), `HashDeSenhaTest` (8), `UsuarioServiceTest` (25), `UsuarioRemotoImplTest` (2), `GestaoDeUsuariosRemotoImplTest` (6), `SessaoTest` (4), `AbaUsuariosTest` (2), `ServidorRmiTest` com o login real e `PersistenciaPostgresTest` lendo os funcionários do banco. 300 testes (289 no servidor e 11 na estação), com 5 do PostgreSQL pulados sem o banco.
+---
