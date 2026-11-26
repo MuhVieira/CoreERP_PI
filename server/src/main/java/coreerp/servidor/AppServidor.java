@@ -11,8 +11,13 @@ import coreerp.financeiro.service.ContaPagarService;
 import coreerp.financeiro.service.ContaReceberService;
 import coreerp.financeiro.service.FluxoDeCaixaService;
 import coreerp.provisorio.FinanceiroDeExemplo;
+import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
-import coreerp.usuario.remoto.UsuarioRemotoProvisorio;
+import coreerp.usuario.dao.FuncionarioHibernateDAO;
+import coreerp.usuario.remoto.GestaoDeUsuariosRemotoImpl;
+import coreerp.usuario.remoto.UsuarioRemotoImpl;
+import coreerp.usuario.service.HashDeSenha;
+import coreerp.usuario.service.UsuarioService;
 
 import java.math.BigDecimal;
 import java.rmi.RemoteException;
@@ -31,7 +36,8 @@ import java.util.logging.Logger;
  * fechado (Ctrl+C ou o botão de parar da IDE).</p>
  *
  * <p>Se o banco não estiver disponível, o servidor abre assim mesmo, avisa no console e publica
- * só os módulos que não usam o banco.</p>
+ * só os módulos que não usam o banco. O login (M01) usa o banco: sem ele, ninguém consegue entrar
+ * nas estações.</p>
  *
  * <p>Opções de linha de comando:</p>
  * <ul>
@@ -66,7 +72,7 @@ public class AppServidor {
         Optional<Persistencia> banco = conectarAoBanco(configuracaoBanco);
         ServidorRmi servidor = ServidorRmi.iniciar(Rede.portaDoServidor());
 
-        publicarModulos(servidor);
+        publicarModulos(servidor, banco);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             servidor.close();
@@ -103,12 +109,37 @@ public class AppServidor {
      * Publica na rede um objeto para cada contrato do {@code shared}.
      * Cada módulo novo entra aqui com uma linha.
      *
+     * <p>Os módulos que usam o banco só são publicados quando ele está conectado.</p>
+     *
      * @param servidor o registro RMI já iniciado
+     * @param banco    a persistência, ou vazio se o servidor abriu sem banco
      * @throws RemoteException se algum objeto não puder ser publicado
      */
-    static void publicarModulos(ServidorRmi servidor) throws RemoteException {
-        servidor.publicar(UsuarioRemoto.class, new UsuarioRemotoProvisorio());
-        servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(Clock.systemDefaultZone()));
+    static void publicarModulos(ServidorRmi servidor, Optional<Persistencia> banco) throws RemoteException {
+        Clock relogio = Clock.systemDefaultZone();
+        if (banco.isPresent()) {
+            UsuarioService usuarios = criarUsuarios(banco.get(), relogio);
+            servidor.publicar(UsuarioRemoto.class, new UsuarioRemotoImpl(usuarios));
+            servidor.publicar(GestaoDeUsuariosRemoto.class, new GestaoDeUsuariosRemotoImpl(usuarios));
+            if (!usuarios.existeSuperAdmin()) {
+                System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
+                        + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
+            }
+        } else {
+            System.err.println("AVISO: sem banco, o login não foi publicado: ninguém consegue entrar nas estações.");
+        }
+        servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(relogio));
+    }
+
+    /**
+     * Monta o M01 (login e usuários) sobre o banco: DAO, hash de senha e service.
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a hora gravada no log de auditoria
+     * @return o service pronto para as duas implementações remotas do M01
+     */
+    static UsuarioService criarUsuarios(Persistencia banco, Clock relogio) {
+        return new UsuarioService(new FuncionarioHibernateDAO(banco.fabrica()), new HashDeSenha(), relogio);
     }
 
     /**

@@ -5,7 +5,14 @@ import coreerp.comum.Rede;
 import coreerp.usuario.Papel;
 import coreerp.usuario.UsuarioDTO;
 import coreerp.usuario.UsuarioRemoto;
-import coreerp.usuario.remoto.UsuarioRemotoProvisorio;
+import coreerp.usuario.model.Cargo;
+import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.model.LogAuditoria;
+import coreerp.usuario.model.Setor;
+import coreerp.usuario.remoto.UsuarioRemotoImpl;
+import coreerp.usuario.service.CenarioDeUsuarios;
+import org.hibernate.SessionFactory;
+import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +25,7 @@ import java.rmi.registry.LocateRegistry;
 import java.rmi.registry.Registry;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,9 +49,9 @@ class ServidorRmiTest {
 
     @Test
     void estacaoEntraPelaRedeComUsuarioCerto() throws Exception {
-        servidor.publicar(UsuarioRemoto.class, new UsuarioRemotoProvisorio());
+        servidor.publicar(UsuarioRemoto.class, loginComALeonor());
 
-        UsuarioDTO usuario = buscarNaRede().entrar("leonor", "1234".toCharArray());
+        UsuarioDTO usuario = buscarNaRede().entrar("leonor", "senha-da-leonor".toCharArray());
 
         assertEquals("leonor", usuario.login());
         assertEquals(Papel.OPERACIONAL, usuario.papel());
@@ -51,7 +59,7 @@ class ServidorRmiTest {
 
     @Test
     void regraDeNegocioAtravessaARedeComAMensagem() throws Exception {
-        servidor.publicar(UsuarioRemoto.class, new UsuarioRemotoProvisorio());
+        servidor.publicar(UsuarioRemoto.class, loginComALeonor());
         UsuarioRemoto remoto = buscarNaRede();
 
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
@@ -61,17 +69,27 @@ class ServidorRmiTest {
     }
 
     @Test
-    void publicaComONomeDoContrato() throws Exception {
-        AppServidor.publicarModulos(servidor);
+    void comBancoPublicaOLoginEAGestaoDeUsuarios() throws Exception {
+        try (Persistencia banco = new Persistencia(bancoH2())) {
+            AppServidor.publicarModulos(servidor, Optional.of(banco));
 
-        assertEquals(List.of("UsuarioRemoto", "FinanceiroRemoto"), servidor.nomesPublicados());
-        assertEquals(List.of("FinanceiroRemoto", "UsuarioRemoto"),
-                Arrays.stream(LocateRegistry.getRegistry("localhost", porta).list()).sorted().toList());
+            assertEquals(List.of("UsuarioRemoto", "GestaoDeUsuariosRemoto", "FinanceiroRemoto"),
+                    servidor.nomesPublicados());
+            assertEquals(List.of("FinanceiroRemoto", "GestaoDeUsuariosRemoto", "UsuarioRemoto"),
+                    Arrays.stream(LocateRegistry.getRegistry("localhost", porta).list()).sorted().toList());
+        }
+    }
+
+    @Test
+    void semBancoNaoPublicaOLogin() throws Exception {
+        AppServidor.publicarModulos(servidor, Optional.empty());
+
+        assertEquals(List.of("FinanceiroRemoto"), servidor.nomesPublicados());
     }
 
     @Test
     void publicarDeNovoTrocaAImplementacao() throws Exception {
-        servidor.publicar(UsuarioRemoto.class, new UsuarioRemotoProvisorio());
+        servidor.publicar(UsuarioRemoto.class, loginComALeonor());
         servidor.publicar(UsuarioRemoto.class, (login, senha) -> new UsuarioDTO(9, login, "Outro", Papel.SUPER_ADMIN));
 
         assertEquals("Outro", buscarNaRede().entrar("x", new char[]{'1'}).nome());
@@ -80,7 +98,7 @@ class ServidorRmiTest {
 
     @Test
     void depoisDeFecharAPortaFicaLivre() throws Exception {
-        servidor.publicar(UsuarioRemoto.class, new UsuarioRemotoProvisorio());
+        servidor.publicar(UsuarioRemoto.class, loginComALeonor());
         servidor.close();
 
         servidor = assertDoesNotThrow(() -> ServidorRmi.iniciar(porta));
@@ -89,6 +107,27 @@ class ServidorRmiTest {
     @Test
     void segundoServidorNaMesmaPortaFalha() {
         assertThrows(RemoteException.class, () -> ServidorRmi.iniciar(porta));
+    }
+
+    private static UsuarioRemoto loginComALeonor() {
+        CenarioDeUsuarios cenario = new CenarioDeUsuarios();
+        cenario.gravar("Leonor", "leonor", "senha-da-leonor", Papel.OPERACIONAL);
+        return new UsuarioRemotoImpl(cenario.service);
+    }
+
+    private static SessionFactory bancoH2() {
+        Configuration configuracao = new Configuration();
+        configuracao.addAnnotatedClass(Setor.class);
+        configuracao.addAnnotatedClass(Cargo.class);
+        configuracao.addAnnotatedClass(Funcionario.class);
+        configuracao.addAnnotatedClass(LogAuditoria.class);
+        configuracao.setProperty("hibernate.connection.driver_class", "org.h2.Driver");
+        configuracao.setProperty("hibernate.connection.url",
+                "jdbc:h2:mem:servidor_teste_" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
+        configuracao.setProperty("hibernate.connection.username", "sa");
+        configuracao.setProperty("hibernate.connection.password", "");
+        configuracao.setProperty("hibernate.hbm2ddl.auto", "create-drop");
+        return configuracao.buildSessionFactory();
     }
 
     private UsuarioRemoto buscarNaRede() throws RemoteException, NotBoundException {
