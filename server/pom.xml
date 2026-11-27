@@ -15,7 +15,7 @@
     <parent>
         <groupId>coreerp</groupId>
         <artifactId>CoreERP_PI</artifactId>
-        <version>12.0.0</version>
+        <version>13.0.0</version>
     </parent>
 
     <artifactId>server</artifactId>

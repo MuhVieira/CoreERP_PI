@@ -307,7 +307,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `ParametroServiceTest` (6), `ParametrosEmArquivoDAOTest` (4), `PedidoServiceTest` (+5: sinal padrão, Super Admin, papel vindo do banco, log e justificativa longa) e `PedidoHibernateDAOTest` (+2: pedido e log juntos, e nada gravado quando o usuário não existe). 387 testes, todos verdes também com o PostgreSQL 18; o CT10 completo (sinal de 40% configurado, liberação, exceção pela Patrícia e linha no `log_auditoria`) foi conferido num banco temporário.
 ---
 
-## 27/11/26: Lucas Neves — [Não lançado]
+## 27/11/26: Lucas Neves — v13.0.0
 
 >- refactor!: `StatusPedido`, `TipoPedido` e `FormaEntrega` vão para o `shared`, no pacote `coreerp.pedido`, porque as telas de pedidos e a Cozinha precisam ver esses valores (README, seção 1). **Quebra:** quem importava `coreerp.pedido.enums.StatusPedido` (e os outros dois) passa a importar `coreerp.pedido.StatusPedido`. O `TipoPersonalizacao` continua no servidor, em `coreerp.pedido.enums`.
 >- feat: passo 4 da base técnica, começando pelos pedidos (M05). Contrato `PedidoRemoto` no `shared` (listar todos, listar por status, buscar, registrar, verificar faltas, liberar para a cozinha, pronto, saiu para entrega, concluir, concluir com exceção de saldo e cancelar), com `PedidoDTO`, `ItemPedidoDTO`, `NovoPedidoDTO`, `NovoItemDTO` e `FaltaInsumoDTO`. O `PedidoRemotoImpl` monta o pedido com o cliente do M04 e o **preço do produto cadastrado** (a estação não manda preço) e devolve o pedido com o nome dos produtos, o total pago (M06), o saldo e o sinal mínimo atual. O `PedidoService` ganhou `listarTodos` e `calcularSaldoDevedor(Pedido)`.
