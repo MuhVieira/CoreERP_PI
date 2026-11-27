@@ -11,6 +11,7 @@ import coreerp.pedido.model.ItemPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.usuario.Papel;
 import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.model.LogAuditoria;
 import coreerp.usuario.service.CenarioDeUsuarios;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -350,12 +351,38 @@ class PedidoServiceTest {
     }
 
     @Test
+    void excecaoDeSaldoEhGravadaNoLogComOUsuarioADataEAHora() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+        pagamentos.pagar(pedido.getIdPedido(), "30.00");
+
+        service.concluirComExcecao(pedido.getIdPedido(), gerente.getIdFuncionario(), "Cliente fiel");
+
+        assertEquals(1, dao.registros().size());
+        LogAuditoria registro = dao.registros().get(0);
+        assertSame(gerente, registro.getFuncionario());
+        assertEquals("pedido", registro.getTabelaAfetada());
+        assertEquals(AGORA, registro.getDataHora());
+        assertEquals("Concluiu o pedido #" + pedido.getIdPedido() + " com saldo devedor de R$ 50,00. "
+                + "Justificativa: Cliente fiel", registro.getAcaoRealizada());
+    }
+
+    @Test
+    void justificativaLongaCabeNaColunaDoLog() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+
+        service.concluirComExcecao(pedido.getIdPedido(), gerente.getIdFuncionario(), "x".repeat(300));
+
+        assertEquals(LogAuditoria.TAMANHO_MAXIMO_ACAO, dao.registros().get(0).getAcaoRealizada().length());
+    }
+
+    @Test
     void operacionalNaoRegistraExcecaoDeSaldo() {
         Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
 
         assertThrows(RegraDeNegocioException.class, () -> service.concluirComExcecao(pedido.getIdPedido(),
                 atendente.getIdFuncionario(), "Cliente pediu"));
         assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
+        assertTrue(dao.registros().isEmpty());
     }
 
     @Test

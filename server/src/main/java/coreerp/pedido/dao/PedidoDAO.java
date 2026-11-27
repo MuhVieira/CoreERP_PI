@@ -1,6 +1,7 @@
 package coreerp.pedido.dao;
 import coreerp.pedido.enums.StatusPedido;
 import coreerp.pedido.model.Pedido;
+import coreerp.usuario.model.LogAuditoria;
 import java.util.List;
 
 /**
@@ -20,6 +21,15 @@ public interface PedidoDAO {
      * @param pedido o pedido com os dados alterados
      */
     void atualizar (Pedido pedido);
+
+    /**
+     * Grava as alterações de um pedido junto com uma linha do log de auditoria (ex.: a exceção de
+     * saldo, RN04 e CT10). As duas coisas são gravadas juntas ou nenhuma é gravada.
+     *
+     * @param pedido   o pedido com os dados alterados
+     * @param registro a linha do log de auditoria
+     */
+    void atualizar (Pedido pedido, LogAuditoria registro);
 
     /**
      * Apaga um pedido.

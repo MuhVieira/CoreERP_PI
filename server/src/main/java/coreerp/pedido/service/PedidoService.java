@@ -12,6 +12,7 @@ import coreerp.producao.model.FaltaInsumo;
 import coreerp.usuario.Papel;
 import coreerp.usuario.dao.FuncionarioDAO;
 import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.model.LogAuditoria;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -39,6 +40,7 @@ public class PedidoService {
     private static final Locale BRASIL = Locale.of("pt", "BR");
     private static final BigDecimal CEM = new BigDecimal("100");
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+    private static final String TABELA_DO_PEDIDO = "pedido";
 
     private final PedidoDAO dao;
     private final PagamentosDoPedido pagamentos;
@@ -286,7 +288,9 @@ public class PedidoService {
      * justificativa (RN04, CT10).
      *
      * <p>O papel de quem autoriza é lido do banco pelo identificador do funcionário logado, como no
-     * M01: a estação não informa o papel, então não consegue se passar por Administrativo.</p>
+     * M01: a estação não informa o papel, então não consegue se passar por Administrativo. A
+     * exceção é gravada no log de auditoria com o usuário, a data e a hora, junto com o pedido
+     * concluído.</p>
      *
      * @param idPedido       o identificador do pedido
      * @param idQuemAutoriza o identificador do funcionário logado, que precisa ser
@@ -315,10 +319,12 @@ public class PedidoService {
         if (saldo.signum() == 0) {
             throw new RegraDeNegocioException("O pedido #" + idPedido + " não tem saldo devedor: conclua sem exceção.");
         }
+        LocalDateTime agora = LocalDateTime.now(relogio);
         pedido.avancarPara(StatusPedido.CONCLUIDO);
-        dao.atualizar(pedido);
-        return new ExcecaoDeSaldo(idPedido, saldo, quemAutoriza.getLogin(), papel, justificativa.trim(),
-                LocalDateTime.now(relogio));
+        dao.atualizar(pedido, new LogAuditoria(quemAutoriza, "Concluiu o pedido #" + idPedido
+                + " com saldo devedor de " + emReais(saldo) + ". Justificativa: " + justificativa.trim(),
+                TABELA_DO_PEDIDO, agora));
+        return new ExcecaoDeSaldo(idPedido, saldo, quemAutoriza.getLogin(), papel, justificativa.trim(), agora);
     }
 
     /**

@@ -3,6 +3,7 @@ package coreerp.pedido.dao;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.pedido.enums.StatusPedido;
 import coreerp.pedido.model.Pedido;
+import coreerp.usuario.model.LogAuditoria;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.PersistenceException;
@@ -76,6 +77,17 @@ public class PedidoHibernateDAO implements PedidoDAO {
      * @throws RegraDeNegocioException se o pedido já tiver pagamento, entrega ou movimentação de
      *         estoque registrados
      */
+    @Override
+    public void atualizar(Pedido pedido, LogAuditoria registro) {
+        executarEmTransacao(em -> {
+            if (em.find(Pedido.class, pedido.getIdPedido()) == null) {
+                throw new IllegalArgumentException("Pedido com ID " + pedido.getIdPedido() + " não foi encontrado.");
+            }
+            em.merge(pedido);
+            em.persist(registro);
+        }, "Não foi possível gravar o pedido e o log de auditoria: o usuário do registro não está cadastrado.");
+    }
+
     @Override
     public void deletar(int idPedido) {
         executarEmTransacao(em -> {

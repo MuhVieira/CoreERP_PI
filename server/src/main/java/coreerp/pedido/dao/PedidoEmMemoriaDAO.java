@@ -2,8 +2,10 @@ package coreerp.pedido.dao;
 
 import coreerp.pedido.enums.StatusPedido;
 import coreerp.pedido.model.Pedido;
+import coreerp.usuario.model.LogAuditoria;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +19,7 @@ import java.util.Map;
 public class PedidoEmMemoriaDAO implements PedidoDAO {
 
     private final Map<Integer, Pedido> pedidos = new LinkedHashMap<>();
+    private final List<LogAuditoria> registros = new ArrayList<>();
     private int proximoId = 1;
 
     /**
@@ -38,6 +41,21 @@ public class PedidoEmMemoriaDAO implements PedidoDAO {
             throw new IllegalArgumentException("Pedido com ID " + pedido.getIdPedido() + " não foi encontrado.");
         }
         pedidos.put(pedido.getIdPedido(), pedido);
+    }
+
+    @Override
+    public void atualizar(Pedido pedido, LogAuditoria registro) {
+        atualizar(pedido);
+        registros.add(registro);
+    }
+
+    /**
+     * As linhas de log gravadas até agora, na ordem em que entraram.
+     *
+     * @return a lista, sem poder ser alterada por fora
+     */
+    public List<LogAuditoria> registros() {
+        return Collections.unmodifiableList(registros);
     }
 
     @Override

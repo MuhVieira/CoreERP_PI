@@ -12,6 +12,11 @@ import coreerp.pedido.enums.TipoPersonalizacao;
 import coreerp.pedido.model.ItemPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.pedido.model.Personalizacao;
+import coreerp.usuario.Papel;
+import coreerp.usuario.model.Cargo;
+import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.model.LogAuditoria;
+import coreerp.usuario.model.Setor;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.AfterEach;
@@ -48,6 +53,10 @@ class PedidoHibernateDAOTest {
         configuracao.addAnnotatedClass(TelefoneCliente.class);
         configuracao.addAnnotatedClass(Pedido.class);
         configuracao.addAnnotatedClass(ItemPedido.class);
+        configuracao.addAnnotatedClass(Setor.class);
+        configuracao.addAnnotatedClass(Cargo.class);
+        configuracao.addAnnotatedClass(Funcionario.class);
+        configuracao.addAnnotatedClass(LogAuditoria.class);
         configuracao.setProperty("hibernate.connection.driver_class", "org.h2.Driver");
         configuracao.setProperty("hibernate.connection.url",
                 "jdbc:h2:mem:pedido_teste_" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
@@ -96,6 +105,27 @@ class PedidoHibernateDAOTest {
         return sessionFactory.fromSession(sessao -> sessao.createNativeQuery(sql, Object.class)
                 .setParameter("id", idPedido)
                 .getSingleResult());
+    }
+
+    private Funcionario gerenteGravado() {
+        Setor administrativo = new Setor("Administrativo");
+        Cargo gerente = new Cargo("Gerente Administrativo", new BigDecimal("4500.00"));
+        Funcionario jose = new Funcionario("José Almeida", "22222222222", "jose@saboremagia.com.br",
+                LocalDate.of(1985, 6, 2), LocalDate.of(2021, 3, 1), "jose", Papel.ADMINISTRATIVO);
+        jose.setSetor(administrativo);
+        jose.setCargo(gerente);
+        jose.setSenhaHash("pbkdf2_sha256$1000$sal$hash");
+        sessionFactory.inTransaction(sessao -> {
+            sessao.persist(administrativo);
+            sessao.persist(gerente);
+            sessao.persist(jose);
+        });
+        return jose;
+    }
+
+    private long linhasDoLog() {
+        return sessionFactory.fromSession(sessao ->
+                sessao.createQuery("SELECT COUNT(l) FROM LogAuditoria l", Long.class).getSingleResult());
     }
 
     @Test
@@ -178,6 +208,35 @@ class PedidoHibernateDAOTest {
         Pedido relido = dao.buscarPorId(pedido.getIdPedido());
         assertEquals(2, relido.getItens().size());
         assertEquals(new BigDecimal("259.90"), relido.calcularTotal());
+    }
+
+    @Test
+    void atualizarComLogGravaOStatusEOLogJuntos() {
+        Funcionario jose = gerenteGravado();
+        Pedido pedido = balcao(MANHA);
+        dao.salvar(pedido);
+        pedido.avancarPara(StatusPedido.EM_PRODUCAO);
+
+        dao.atualizar(pedido, new LogAuditoria(jose, "Concluiu o pedido com saldo devedor", "pedido", MANHA));
+
+        assertEquals(StatusPedido.EM_PRODUCAO, dao.buscarPorId(pedido.getIdPedido()).getStatusPedido());
+        assertEquals(1L, linhasDoLog());
+    }
+
+    @Test
+    void logComUsuarioQueNaoEstaNoBancoNaoGravaNemOPedido() {
+        Pedido pedido = balcao(MANHA);
+        dao.salvar(pedido);
+        pedido.avancarPara(StatusPedido.EM_PRODUCAO);
+        Funcionario fantasma = new Funcionario("Fantasma", "99999999999", "fantasma@saboremagia.com.br",
+                LocalDate.of(1990, 1, 1), LocalDate.of(2024, 1, 1), "fantasma", Papel.ADMINISTRATIVO);
+        fantasma.setIdFuncionario(999);
+
+        assertThrows(RegraDeNegocioException.class,
+                () -> dao.atualizar(pedido, new LogAuditoria(fantasma, "Exceção de saldo", "pedido", MANHA)));
+
+        assertEquals(StatusPedido.AGUARDANDO_PAGAMENTO, dao.buscarPorId(pedido.getIdPedido()).getStatusPedido());
+        assertEquals(0L, linhasDoLog());
     }
 
     @Test
