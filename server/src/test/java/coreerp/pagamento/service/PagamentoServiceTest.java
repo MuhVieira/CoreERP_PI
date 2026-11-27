@@ -17,7 +17,7 @@ import coreerp.pedido.service.ParametrosDoPedido;
 import coreerp.pedido.service.PedidoService;
 import coreerp.pedido.service.ProducaoDoPedido;
 import coreerp.producao.model.FaltaInsumo;
-import coreerp.usuario.Papel;
+import coreerp.usuario.service.CenarioDeUsuarios;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -46,6 +46,7 @@ class PagamentoServiceTest {
     private PagamentoEmMemoriaDAO dao;
     private PagamentoService service;
     private PedidoService pedidos;
+    private final CenarioDeUsuarios usuarios = new CenarioDeUsuarios();
 
     private static final ProducaoDoPedido PRODUCAO_SEM_FALTAS = new ProducaoDoPedido() {
         @Override
@@ -72,7 +73,7 @@ class PagamentoServiceTest {
         dao = new PagamentoEmMemoriaDAO();
         service = new PagamentoService(dao, pedidoDAO, new TaxasDePagamento(percentuais), relogio);
         pedidos = new PedidoService(pedidoDAO, service, PRODUCAO_SEM_FALTAS,
-                new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00")), relogio);
+                new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00")), usuarios.dao, relogio);
     }
 
     private int pedidoDe(TipoPedido tipo, String total) {
@@ -180,7 +181,7 @@ class PagamentoServiceTest {
         int id = pedidoDe(TipoPedido.BALCAO, "89.90");
         pedidos.liberarParaProducao(id, false);
         pedidos.marcarComoPronto(id);
-        pedidos.concluirComExcecao(id, "lucas", Papel.ADMINISTRATIVO, "Cliente pagou na entrega");
+        pedidos.concluirComExcecao(id, usuarios.lucas.getIdFuncionario(), "Cliente pagou na entrega");
 
         assertThrows(RegraDeNegocioException.class,
                 () -> pagar(id, "89.90", FormaPagamento.PIX, TipoPagamento.INTEGRAL));

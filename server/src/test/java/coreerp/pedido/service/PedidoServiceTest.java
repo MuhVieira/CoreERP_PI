@@ -10,6 +10,8 @@ import coreerp.pedido.enums.TipoPedido;
 import coreerp.pedido.model.ItemPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.usuario.Papel;
+import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.service.CenarioDeUsuarios;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +34,9 @@ class PedidoServiceTest {
     private PedidoEmMemoriaDAO dao;
     private PagamentosFalsos pagamentos;
     private ProducaoFalsa producao;
+    private CenarioDeUsuarios usuarios;
+    private Funcionario gerente;
+    private Funcionario atendente;
     private PedidoService service;
 
     @BeforeEach
@@ -39,9 +44,12 @@ class PedidoServiceTest {
         dao = new PedidoEmMemoriaDAO();
         pagamentos = new PagamentosFalsos();
         producao = new ProducaoFalsa();
+        usuarios = new CenarioDeUsuarios();
+        gerente = usuarios.gravar("José Almeida", "jose", "senha-do-jose", Papel.ADMINISTRATIVO);
+        atendente = usuarios.gravar("Leonor Martins", "leonor", "senha-da-leonor", Papel.OPERACIONAL);
         ParametrosDoPedido parametros = new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00"));
         Clock relogio = Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO);
-        service = new PedidoService(dao, pagamentos, producao, parametros, relogio);
+        service = new PedidoService(dao, pagamentos, producao, parametros, usuarios.dao, relogio);
     }
 
     private static Cliente clienteComEndereco(String nome, String cpf) {
@@ -329,13 +337,14 @@ class PedidoServiceTest {
         Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
         pagamentos.pagar(pedido.getIdPedido(), "30.00");
 
-        ExcecaoDeSaldo excecao = service.concluirComExcecao(pedido.getIdPedido(), "lucas", Papel.ADMINISTRATIVO,
+        ExcecaoDeSaldo excecao = service.concluirComExcecao(pedido.getIdPedido(), gerente.getIdFuncionario(),
                 "  Cliente fiel, paga na próxima compra  ");
 
         assertEquals(StatusPedido.CONCLUIDO, pedido.getStatusPedido());
         assertEquals(pedido.getIdPedido(), excecao.idPedido());
         assertEquals(new BigDecimal("50.00"), excecao.saldoDevedor());
-        assertEquals("lucas", excecao.usuario());
+        assertEquals("jose", excecao.usuario());
+        assertEquals(Papel.ADMINISTRATIVO, excecao.papel());
         assertEquals("Cliente fiel, paga na próxima compra", excecao.justificativa());
         assertEquals(AGORA, excecao.dataHora());
     }
@@ -345,19 +354,42 @@ class PedidoServiceTest {
         Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
 
         assertThrows(RegraDeNegocioException.class, () -> service.concluirComExcecao(pedido.getIdPedido(),
-                "leonor", Papel.OPERACIONAL, "Cliente pediu"));
+                atendente.getIdFuncionario(), "Cliente pediu"));
         assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
     }
 
     @Test
-    void excecaoDeSaldoExigeJustificativaEUsuario() {
+    void superAdminConcluiComExcecaoDeSaldo() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+
+        ExcecaoDeSaldo excecao = service.concluirComExcecao(pedido.getIdPedido(),
+                usuarios.lucas.getIdFuncionario(), "Cortesia da casa");
+
+        assertEquals("lucas", excecao.usuario());
+        assertEquals(Papel.SUPER_ADMIN, excecao.papel());
+        assertEquals(StatusPedido.CONCLUIDO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void oPapelDaExcecaoVemDoBancoNaHoraDeAutorizar() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+        usuarios.service.atribuirPapel(usuarios.lucas.getIdFuncionario(), gerente.getIdFuncionario(),
+                Papel.OPERACIONAL);
+
+        assertThrows(RegraDeNegocioException.class, () -> service.concluirComExcecao(pedido.getIdPedido(),
+                gerente.getIdFuncionario(), "Cliente fiel"));
+        assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void excecaoDeSaldoExigeJustificativaEUsuarioCadastrado() {
         Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
         int id = pedido.getIdPedido();
 
         assertThrows(RegraDeNegocioException.class,
-                () -> service.concluirComExcecao(id, "lucas", Papel.ADMINISTRATIVO, "  "));
+                () -> service.concluirComExcecao(id, gerente.getIdFuncionario(), "  "));
         assertThrows(RegraDeNegocioException.class,
-                () -> service.concluirComExcecao(id, null, Papel.ADMINISTRATIVO, "Cliente fiel"));
+                () -> service.concluirComExcecao(id, 999, "Cliente fiel"));
         assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
     }
 
@@ -406,7 +438,7 @@ class PedidoServiceTest {
     @Test
     void padraoCobraOSinalDeTodaEncomenda() {
         PedidoService comPadrao = new PedidoService(dao, pagamentos, producao, ParametrosDoPedido.padrao(),
-                Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO));
+                usuarios.dao, Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO));
 
         Pedido pequena = comPadrao.registrar(pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "89.90"));
         Pedido casamento = comPadrao.registrar(pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "1200.00"));

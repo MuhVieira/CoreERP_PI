@@ -17,6 +17,7 @@ import coreerp.producao.service.BaixaEstoqueService;
 import coreerp.produto.dao.ProdutoEmMemoriaDAO;
 import coreerp.produto.model.ItemReceita;
 import coreerp.produto.model.Produto;
+import coreerp.usuario.dao.FuncionarioEmMemoriaDAO;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.AfterEach;
@@ -157,7 +158,8 @@ class ProducaoPelaFichaTecnicaTest {
     @Test
     void pedidoServiceLiberaECancelaComOEstoqueDeVerdade() {
         PedidoService service = new PedidoService(new PedidoEmMemoriaDAO(), new PagamentosFalsos(), producao,
-                new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00")), Clock.systemDefaultZone());
+                new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00")), new FuncionarioEmMemoriaDAO(),
+                Clock.systemDefaultZone());
         Pedido pedido = new Pedido();
         pedido.adicionarItem(item(bolo, 2));
         pedido.setCliente(new Cliente("Ana Paula Ribeiro", "32165498791", LocalDate.of(1990, 4, 12)));

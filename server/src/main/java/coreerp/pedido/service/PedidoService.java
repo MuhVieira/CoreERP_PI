@@ -10,6 +10,8 @@ import coreerp.pedido.enums.TipoPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.producao.model.FaltaInsumo;
 import coreerp.usuario.Papel;
+import coreerp.usuario.dao.FuncionarioDAO;
+import coreerp.usuario.model.Funcionario;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -42,6 +44,7 @@ public class PedidoService {
     private final PagamentosDoPedido pagamentos;
     private final ProducaoDoPedido producao;
     private final Supplier<ParametrosDoPedido> parametros;
+    private final FuncionarioDAO funcionarios;
     private final Clock relogio;
 
     /**
@@ -50,12 +53,13 @@ public class PedidoService {
      * @param dao        onde os pedidos são gravados
      * @param pagamentos a consulta dos pagamentos de cada pedido
      * @param producao   a baixa e a perda de estoque dos pedidos
-     * @param parametros o percentual do sinal e o critério de grande encomenda
-     * @param relogio    o relógio usado na data e hora do pedido e da exceção de saldo
+     * @param parametros   o percentual do sinal e o critério de grande encomenda
+     * @param funcionarios de onde vem o papel de quem autoriza a exceção de saldo
+     * @param relogio      o relógio usado na data e hora do pedido e da exceção de saldo
      */
     public PedidoService(PedidoDAO dao, PagamentosDoPedido pagamentos, ProducaoDoPedido producao,
-                         ParametrosDoPedido parametros, Clock relogio) {
-        this(dao, pagamentos, producao, () -> parametros, relogio);
+                         ParametrosDoPedido parametros, FuncionarioDAO funcionarios, Clock relogio) {
+        this(dao, pagamentos, producao, () -> parametros, funcionarios, relogio);
     }
 
     /**
@@ -65,15 +69,17 @@ public class PedidoService {
      * @param dao        onde os pedidos são gravados
      * @param pagamentos a consulta dos pagamentos de cada pedido
      * @param producao   a baixa e a perda de estoque dos pedidos
-     * @param parametros de onde vêm os parâmetros atuais (ex.: {@code parametroService::parametrosDoPedido})
-     * @param relogio    o relógio usado na data e hora do pedido e da exceção de saldo
+     * @param parametros   de onde vêm os parâmetros atuais (ex.: {@code parametroService::parametrosDoPedido})
+     * @param funcionarios de onde vem o papel de quem autoriza a exceção de saldo
+     * @param relogio      o relógio usado na data e hora do pedido e da exceção de saldo
      */
     public PedidoService(PedidoDAO dao, PagamentosDoPedido pagamentos, ProducaoDoPedido producao,
-                         Supplier<ParametrosDoPedido> parametros, Clock relogio) {
+                         Supplier<ParametrosDoPedido> parametros, FuncionarioDAO funcionarios, Clock relogio) {
         this.dao = dao;
         this.pagamentos = pagamentos;
         this.producao = producao;
         this.parametros = parametros;
+        this.funcionarios = funcionarios;
         this.relogio = relogio;
     }
 
@@ -279,22 +285,26 @@ public class PedidoService {
      * Conclui o pedido com saldo devedor, autorizado por um usuário Administrativo com
      * justificativa (RN04, CT10).
      *
-     * @param idPedido      o identificador do pedido
-     * @param usuario       o login de quem autoriza
-     * @param papel         o papel de quem autoriza ({@link Papel#ADMINISTRATIVO} ou
-     *                      {@link Papel#SUPER_ADMIN})
-     * @param justificativa o motivo da exceção
+     * <p>O papel de quem autoriza é lido do banco pelo identificador do funcionário logado, como no
+     * M01: a estação não informa o papel, então não consegue se passar por Administrativo.</p>
+     *
+     * @param idPedido       o identificador do pedido
+     * @param idQuemAutoriza o identificador do funcionário logado, que precisa ser
+     *                       {@link Papel#ADMINISTRATIVO} ou {@link Papel#SUPER_ADMIN} no banco
+     * @param justificativa  o motivo da exceção
      * @return o registro da exceção, com o saldo, o usuário e a data e hora
-     * @throws RegraDeNegocioException se o pedido não existir ou não estiver na etapa de conclusão,
-     *         se o papel não puder autorizar, se faltar o usuário ou a justificativa, ou se o pedido
-     *         não tiver saldo devedor
+     * @throws RegraDeNegocioException se quem autoriza não estiver cadastrado ou não for
+     *         Administrativo nem Super Admin, se faltar a justificativa, se o pedido não existir ou
+     *         não estiver na etapa de conclusão, ou se o pedido não tiver saldo devedor
      */
-    public ExcecaoDeSaldo concluirComExcecao(int idPedido, String usuario, Papel papel, String justificativa) {
+    public ExcecaoDeSaldo concluirComExcecao(int idPedido, int idQuemAutoriza, String justificativa) {
+        Funcionario quemAutoriza = funcionarios.buscarPorId(idQuemAutoriza);
+        if (quemAutoriza == null) {
+            throw new RegraDeNegocioException("O usuário que autorizou a exceção de saldo não está cadastrado.");
+        }
+        Papel papel = quemAutoriza.getPapel();
         if (papel != Papel.ADMINISTRATIVO && papel != Papel.SUPER_ADMIN) {
             throw new RegraDeNegocioException("Só um usuário Administrativo pode concluir um pedido com saldo devedor.");
-        }
-        if (usuario == null || usuario.isBlank()) {
-            throw new RegraDeNegocioException("Informe quem autorizou a exceção de saldo.");
         }
         if (justificativa == null || justificativa.isBlank()) {
             throw new RegraDeNegocioException("Informe a justificativa da exceção de saldo.");
@@ -307,7 +317,7 @@ public class PedidoService {
         }
         pedido.avancarPara(StatusPedido.CONCLUIDO);
         dao.atualizar(pedido);
-        return new ExcecaoDeSaldo(idPedido, saldo, usuario.trim(), papel, justificativa.trim(),
+        return new ExcecaoDeSaldo(idPedido, saldo, quemAutoriza.getLogin(), papel, justificativa.trim(),
                 LocalDateTime.now(relogio));
     }
 

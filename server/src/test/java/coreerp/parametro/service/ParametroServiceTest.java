@@ -102,7 +102,7 @@ class ParametroServiceTest {
     @Test
     void pedidoServiceUsaOPercentualNovoSemReiniciar() {
         PedidoService pedidos = new PedidoService(new PedidoEmMemoriaDAO(), idPedido -> BigDecimal.ZERO,
-                SEM_FALTAS, service::parametrosDoPedido, Clock.systemDefaultZone());
+                SEM_FALTAS, service::parametrosDoPedido, usuarios.dao, Clock.systemDefaultZone());
         Pedido encomenda = pedidos.registrar(encomendaDe("200.00"));
 
         assertEquals(new BigDecimal("100.00"), pedidos.calcularSinalMinimo(encomenda));
