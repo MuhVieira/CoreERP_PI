@@ -1,0 +1,45 @@
+package coreerp.pedido;
+
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * Um pedido já registrado (M05), como as telas de pedidos e a Cozinha mostram.
+ *
+ * <p>Os valores são calculados pelo servidor a cada consulta: o total pelos itens, o pago pelos
+ * pagamentos registrados (M06) e o sinal mínimo pelos parâmetros atuais (RN02, RF14). A estação
+ * só mostra; quem confere as regras é o servidor, nas chamadas do {@link PedidoRemoto}.</p>
+ *
+ * @param id            o número do pedido
+ * @param idCliente     o identificador do cliente
+ * @param cliente       o nome do cliente
+ * @param telefone      o primeiro telefone do cliente, ou {@code null} se ele não tiver
+ * @param dataHora      quando o pedido foi registrado
+ * @param tipo          balcão ou encomenda
+ * @param formaEntrega  retirada ou entrega
+ * @param status        a etapa atual do pedido
+ * @param endereco      o endereço de entrega por extenso, ou {@code null} na retirada
+ * @param bairro        o bairro da entrega, ou {@code null} na retirada
+ * @param observacoes   as observações do pedido, ou {@code null} se não houver
+ * @param itens         os itens, na ordem do produto
+ * @param total         a soma dos subtotais dos itens
+ * @param totalPago     a soma dos pagamentos registrados
+ * @param saldoDevedor  o total menos o pago; {@code 0.00} se o pedido estiver quitado
+ * @param sinalMinimo   quanto precisa estar pago para o pedido ir à cozinha; {@code 0.00} quando
+ *                      o pedido não é grande encomenda
+ */
+public record PedidoDTO(int id, int idCliente, String cliente, String telefone, LocalDateTime dataHora,
+                        TipoPedido tipo, FormaEntrega formaEntrega, StatusPedido status, String endereco,
+                        String bairro, String observacoes, List<ItemPedidoDTO> itens, BigDecimal total,
+                        BigDecimal totalPago, BigDecimal saldoDevedor, BigDecimal sinalMinimo)
+        implements Serializable {
+
+    /**
+     * Guarda uma cópia que não pode ser alterada da lista de itens.
+     */
+    public PedidoDTO {
+        itens = itens == null ? List.of() : List.copyOf(itens);
+    }
+}

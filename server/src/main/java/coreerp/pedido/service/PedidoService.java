@@ -153,6 +153,15 @@ public class PedidoService {
     }
 
     /**
+     * Lista todos os pedidos, para a tela de pedidos.
+     *
+     * @return os pedidos, na ordem em que foram registrados
+     */
+    public List<Pedido> listarTodos() {
+        return dao.listarPedidos();
+    }
+
+    /**
      * Diz se o pedido é uma grande encomenda (RN02): do tipo {@link TipoPedido#ENCOMENDA} e com
      * total a partir do valor mínimo dos parâmetros.
      *
@@ -189,6 +198,17 @@ public class PedidoService {
      */
     public BigDecimal calcularSaldoDevedor(int idPedido) {
         return saldoDe(buscar(idPedido));
+    }
+
+    /**
+     * Calcula o saldo devedor de um pedido que já está em mãos, sem buscar de novo no banco
+     * (ex.: para cada pedido de uma lista).
+     *
+     * @param pedido o pedido
+     * @return o saldo, com 2 casas; {@code 0.00} se o pedido estiver quitado
+     */
+    public BigDecimal calcularSaldoDevedor(Pedido pedido) {
+        return saldoDe(pedido);
     }
 
     /**
