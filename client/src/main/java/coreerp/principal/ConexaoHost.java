@@ -2,6 +2,7 @@ package coreerp.principal;
 
 import coreerp.comum.Rede;
 import coreerp.financeiro.FinanceiroRemoto;
+import coreerp.pagamento.PagamentoRemoto;
 import coreerp.pedido.PedidoRemoto;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
@@ -70,6 +71,15 @@ public final class ConexaoHost {
      */
     public static PedidoRemoto pedidos() {
         return remoto(PedidoRemoto.class);
+    }
+
+    /**
+     * Os pagamentos dos pedidos (M06): registrar e ver o histórico.
+     *
+     * @return o contrato dos pagamentos no servidor
+     */
+    public static PagamentoRemoto pagamentos() {
+        return remoto(PagamentoRemoto.class);
     }
 
     /**
