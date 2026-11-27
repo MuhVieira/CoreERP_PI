@@ -1,5 +1,10 @@
 package coreerp.servidor;
 
+import coreerp.pagamento.dao.PagamentoHibernateDAO;
+import coreerp.pagamento.model.Pagamento;
+import coreerp.pagamento.service.PagamentoService;
+import coreerp.pagamento.service.TaxasDePagamento;
+import coreerp.pedido.dao.PedidoHibernateDAO;
 import coreerp.pedido.enums.TipoPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.usuario.model.Funcionario;
@@ -7,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -70,6 +76,25 @@ class PersistenciaPostgresTest {
             assertEquals(new BigDecimal("191.90"), pedidos.get(0).calcularTotal());
             assertEquals(pedidos.get(0).getCliente().getIdCliente(),
                     pedidos.get(0).getEndereco().getCliente().getIdCliente());
+        }
+    }
+
+    /**
+     * Lê os pagamentos de exemplo pelo {@link PagamentoService}. No {@code 03_dados.sql}, o pedido 3
+     * tem um sinal de R$ 153,00 no Pix e a quitação de R$ 153,00 no crédito, com taxa de R$ 5,36.
+     */
+    @Test
+    void leOsPagamentosDoPedidoComATaxa() {
+        try (Persistencia persistencia = Persistencia.conectar(ConfiguracaoBanco.lerDoAmbiente())) {
+            PagamentoService pagamentos = new PagamentoService(new PagamentoHibernateDAO(persistencia.fabrica()),
+                    new PedidoHibernateDAO(persistencia.fabrica()), TaxasDePagamento.padrao(), Clock.systemDefaultZone());
+
+            List<Pagamento> doPedido3 = pagamentos.listarDoPedido(3);
+
+            assertEquals(2, doPedido3.size(), "o pedido 3 não tem os 2 pagamentos: rode o 03_dados.sql");
+            assertEquals(new BigDecimal("306.00"), pagamentos.totalPago(3));
+            assertEquals(new BigDecimal("5.36"), doPedido3.get(1).getTaxaAplicada());
+            assertEquals(new BigDecimal("147.64"), doPedido3.get(1).getValorLiquido());
         }
     }
 }
