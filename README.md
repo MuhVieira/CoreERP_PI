@@ -111,7 +111,7 @@ Andamento da base técnica:
 | 1 | Login pela rede (ainda sem banco) | ✅ |
 | 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | ✅ |
 | 3 | Avisos do servidor para as estações (callback) | a fazer |
-| 4 | Contratos dos módulos do MVP | a fazer |
+| 4 | Contratos dos módulos do MVP | em andamento: pedidos ✅; faltam pagamentos, parâmetros, clientes, produtos e insumos |
 | 5 | `.jar` e scripts para rodar sem o IntelliJ | a fazer |
 
 ### Ligar o seu módulo na rede
@@ -229,11 +229,12 @@ Servidor do CoreERP no ar.
   IP:     192.168.0.10
   Porta:  1099
   Banco:  PostgreSQL 18.6 em jdbc:postgresql://localhost:5432/sabor_magia (usuário erpcore_user, senha do arquivo de senhas)
-  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, FinanceiroRemoto
+  Parâmetros: /home/loja/.coreerp/parametros.properties
+  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, PedidoRemoto, FinanceiroRemoto
 Nas estações: -Dcoreerp.servidor=192.168.0.10
 ```
 
-Sem o PostgreSQL, o servidor abre assim mesmo: aparece um `AVISO:` com o motivo e a linha `Banco:  NÃO conectado`, e só os módulos que não usam o banco ficam disponíveis. O login usa o banco: **sem ele, ninguém entra nas estações**.
+Sem o PostgreSQL, o servidor abre assim mesmo: aparece um `AVISO:` com o motivo e a linha `Banco:  NÃO conectado`, e só os módulos que não usam o banco ficam disponíveis. O login e os pedidos usam o banco: **sem ele, ninguém entra nas estações**.
 
 O login confere os funcionários da tabela `funcionario`. Na primeira vez, crie o primeiro Super Admin ([Primeiro Super Admin](#primeiro-super-admin)); os outros usuários ele cadastra pela tela.
 
@@ -256,6 +257,7 @@ As opções aceitas:
 | `-Dcoreerp.banco.url=jdbc:postgresql://localhost:5432/sabor_magia` | servidor | Endereço do banco (esse é o padrão) |
 | `-Dcoreerp.banco.usuario=erpcore_user` | servidor | Usuário do banco (esse é o padrão) |
 | `-Dcoreerp.banco.senha=...` | servidor | Senha do banco. Prefira o arquivo de senhas (abaixo), para a senha não ficar na configuração do IntelliJ |
+| `-Dcoreerp.parametros=C:\CoreERP\parametros.properties` | servidor | Arquivo dos parâmetros do M12, como o percentual do sinal (padrão: `.coreerp/parametros.properties` na pasta do usuário). Só é criado quando o gerente muda um parâmetro; sem ele, vale o padrão de 50% |
 
 Cada opção do banco também pode vir de uma variável de ambiente: `COREERP_BANCO_URL`, `COREERP_BANCO_USUARIO` e `COREERP_BANCO_SENHA`. A opção `-D` vale mais que a variável.
 
