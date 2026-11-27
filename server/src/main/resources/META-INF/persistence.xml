@@ -18,6 +18,7 @@
         <class>coreerp.cliente.model.TelefoneCliente</class>
         <class>coreerp.pedido.model.Pedido</class>
         <class>coreerp.pedido.model.ItemPedido</class>
+        <class>coreerp.pagamento.model.Pagamento</class>
         <class>coreerp.usuario.model.Setor</class>
         <class>coreerp.usuario.model.Cargo</class>
         <class>coreerp.usuario.model.Funcionario</class>
