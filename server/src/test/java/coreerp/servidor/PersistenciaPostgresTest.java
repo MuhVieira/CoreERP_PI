@@ -5,7 +5,7 @@ import coreerp.pagamento.model.Pagamento;
 import coreerp.pagamento.service.PagamentoService;
 import coreerp.pagamento.service.TaxasDePagamento;
 import coreerp.pedido.dao.PedidoHibernateDAO;
-import coreerp.pedido.enums.TipoPedido;
+import coreerp.pedido.TipoPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.usuario.model.Funcionario;
 import org.junit.jupiter.api.Test;

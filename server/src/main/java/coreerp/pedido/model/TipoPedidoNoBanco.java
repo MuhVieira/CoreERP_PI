@@ -1,6 +1,6 @@
 package coreerp.pedido.model;
 
-import coreerp.pedido.enums.TipoPedido;
+import coreerp.pedido.TipoPedido;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 

@@ -6,7 +6,7 @@ import coreerp.pagamento.TipoPagamento;
 import coreerp.pagamento.dao.PagamentoDAO;
 import coreerp.pagamento.model.Pagamento;
 import coreerp.pedido.dao.PedidoDAO;
-import coreerp.pedido.enums.StatusPedido;
+import coreerp.pedido.StatusPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.pedido.service.PagamentosDoPedido;
 

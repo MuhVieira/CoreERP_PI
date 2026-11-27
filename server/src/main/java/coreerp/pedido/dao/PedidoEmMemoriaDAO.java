@@ -1,6 +1,6 @@
 package coreerp.pedido.dao;
 
-import coreerp.pedido.enums.StatusPedido;
+import coreerp.pedido.StatusPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.usuario.model.LogAuditoria;
 

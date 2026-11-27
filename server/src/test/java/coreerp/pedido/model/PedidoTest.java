@@ -1,6 +1,6 @@
 package coreerp.pedido.model;
 import coreerp.comum.RegraDeNegocioException;
-import coreerp.pedido.enums.StatusPedido;
+import coreerp.pedido.StatusPedido;
 import coreerp.pedido.enums.TipoPersonalizacao;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

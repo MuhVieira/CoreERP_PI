@@ -1,4 +1,4 @@
-package coreerp.pedido.enums;
+package coreerp.pedido;
 
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;

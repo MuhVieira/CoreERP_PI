@@ -1,4 +1,4 @@
-package coreerp.pedido.enums;
+package coreerp.pedido;
 
 /**
  * Como o pedido chega ao cliente.

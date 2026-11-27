@@ -3,9 +3,9 @@ import jakarta.persistence.*;
 import coreerp.cliente.model.Cliente;
 import coreerp.cliente.model.Endereco;
 import coreerp.comum.RegraDeNegocioException;
-import coreerp.pedido.enums.FormaEntrega;
-import coreerp.pedido.enums.StatusPedido;
-import coreerp.pedido.enums.TipoPedido;
+import coreerp.pedido.FormaEntrega;
+import coreerp.pedido.StatusPedido;
+import coreerp.pedido.TipoPedido;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 

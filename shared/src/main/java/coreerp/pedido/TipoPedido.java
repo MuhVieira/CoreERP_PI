@@ -1,4 +1,4 @@
-package coreerp.pedido.enums;
+package coreerp.pedido;
 
 /**
  * Tipo do pedido, conforme o momento em que ele é atendido.

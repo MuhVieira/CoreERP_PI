@@ -1,4 +1,4 @@
-package coreerp.pedido.enums;
+package coreerp.pedido;
 
 /**
  * Etapas do ciclo de vida de um pedido (fluxo de status da seção 5.5 do escopo).
