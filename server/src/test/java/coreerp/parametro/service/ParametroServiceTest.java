@@ -1,0 +1,123 @@
+package coreerp.parametro.service;
+
+import coreerp.cliente.model.Cliente;
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.parametro.dao.ParametrosEmMemoriaDAO;
+import coreerp.pedido.dao.PedidoEmMemoriaDAO;
+import coreerp.pedido.enums.FormaEntrega;
+import coreerp.pedido.enums.TipoPedido;
+import coreerp.pedido.model.ItemPedido;
+import coreerp.pedido.model.Pedido;
+import coreerp.pedido.service.PagamentosDoPedido;
+import coreerp.pedido.service.PedidoService;
+import coreerp.pedido.service.ProducaoDoPedido;
+import coreerp.producao.model.FaltaInsumo;
+import coreerp.usuario.Papel;
+import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.service.CenarioDeUsuarios;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ParametroServiceTest {
+
+    private static final ProducaoDoPedido SEM_FALTAS = new ProducaoDoPedido() {
+        @Override
+        public List<FaltaInsumo> verificarFaltas(Pedido pedido) {
+            return List.of();
+        }
+
+        @Override
+        public void baixarEstoque(Pedido pedido) {
+        }
+
+        @Override
+        public BigDecimal registrarPerda(int idPedido) {
+            return BigDecimal.ZERO;
+        }
+    };
+
+    private CenarioDeUsuarios usuarios;
+    private ParametrosEmMemoriaDAO dao;
+    private ParametroService service;
+    private Funcionario gerente;
+    private Funcionario atendente;
+
+    @BeforeEach
+    void prepararDados() {
+        usuarios = new CenarioDeUsuarios();
+        gerente = usuarios.gravar("José Almeida", "jose", "senha-do-jose", Papel.ADMINISTRATIVO);
+        atendente = usuarios.gravar("Leonor Martins", "leonor", "senha-da-leonor", Papel.OPERACIONAL);
+        dao = new ParametrosEmMemoriaDAO();
+        service = new ParametroService(dao, usuarios.dao);
+    }
+
+    @Test
+    void semMudancaUsaOSinalDe50PorCentoEmTodaEncomenda() {
+        assertEquals(0, new BigDecimal("50").compareTo(service.parametrosDoPedido().percentualSinal()));
+        assertEquals(0, service.parametrosDoPedido().valorMinimoGrandeEncomenda().signum());
+    }
+
+    @Test
+    void gerenteMudaOPercentualDoSinal() {
+        service.alterarPercentualSinal(gerente.getIdFuncionario(), new BigDecimal("30"));
+
+        assertEquals(0, new BigDecimal("30").compareTo(service.parametrosDoPedido().percentualSinal()));
+        assertEquals(0, new BigDecimal("30").compareTo(dao.buscarPercentualSinal()));
+    }
+
+    @Test
+    void superAdminTambemMudaOPercentual() {
+        service.alterarPercentualSinal(usuarios.lucas.getIdFuncionario(), new BigDecimal("40.5"));
+
+        assertEquals(0, new BigDecimal("40.5").compareTo(service.parametrosDoPedido().percentualSinal()));
+    }
+
+    @Test
+    void operacionalOuDesconhecidoNaoMudaOPercentual() {
+        assertThrows(RegraDeNegocioException.class,
+                () -> service.alterarPercentualSinal(atendente.getIdFuncionario(), new BigDecimal("10")));
+        assertThrows(RegraDeNegocioException.class,
+                () -> service.alterarPercentualSinal(999, new BigDecimal("10")));
+        assertNull(dao.buscarPercentualSinal());
+    }
+
+    @Test
+    void recusaPercentualVazioForaDeZeroACemOuComMaisDeDuasCasas() {
+        int id = gerente.getIdFuncionario();
+
+        assertThrows(RegraDeNegocioException.class, () -> service.alterarPercentualSinal(id, null));
+        assertThrows(RegraDeNegocioException.class, () -> service.alterarPercentualSinal(id, new BigDecimal("-1")));
+        assertThrows(RegraDeNegocioException.class, () -> service.alterarPercentualSinal(id, new BigDecimal("100.01")));
+        assertThrows(RegraDeNegocioException.class, () -> service.alterarPercentualSinal(id, new BigDecimal("33.333")));
+        assertNull(dao.buscarPercentualSinal());
+    }
+
+    @Test
+    void pedidoServiceUsaOPercentualNovoSemReiniciar() {
+        PedidoService pedidos = new PedidoService(new PedidoEmMemoriaDAO(), idPedido -> BigDecimal.ZERO,
+                SEM_FALTAS, service::parametrosDoPedido, Clock.systemDefaultZone());
+        Pedido encomenda = pedidos.registrar(encomendaDe("200.00"));
+
+        assertEquals(new BigDecimal("100.00"), pedidos.calcularSinalMinimo(encomenda));
+
+        service.alterarPercentualSinal(gerente.getIdFuncionario(), new BigDecimal("30"));
+
+        assertEquals(new BigDecimal("60.00"), pedidos.calcularSinalMinimo(encomenda));
+    }
+
+    private static Pedido encomendaDe(String preco) {
+        Pedido pedido = new Pedido();
+        pedido.setCliente(new Cliente("Ana Paula Ribeiro", "32165498791", LocalDate.of(1990, 4, 12)));
+        pedido.setTipoPedido(TipoPedido.ENCOMENDA);
+        pedido.setFormaEntrega(FormaEntrega.RETIRADA);
+        pedido.adicionarItem(new ItemPedido(1, 1, new BigDecimal(preco)));
+        return pedido;
+    }
+}

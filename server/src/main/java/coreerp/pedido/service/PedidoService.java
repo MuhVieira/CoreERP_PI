@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * Regras do ciclo de vida do pedido (M05): registrar, liberar para a cozinha, avançar até a
@@ -40,11 +41,11 @@ public class PedidoService {
     private final PedidoDAO dao;
     private final PagamentosDoPedido pagamentos;
     private final ProducaoDoPedido producao;
-    private final ParametrosDoPedido parametros;
+    private final Supplier<ParametrosDoPedido> parametros;
     private final Clock relogio;
 
     /**
-     * Cria o service de pedidos.
+     * Cria o service de pedidos com parâmetros fixos.
      *
      * @param dao        onde os pedidos são gravados
      * @param pagamentos a consulta dos pagamentos de cada pedido
@@ -54,6 +55,21 @@ public class PedidoService {
      */
     public PedidoService(PedidoDAO dao, PagamentosDoPedido pagamentos, ProducaoDoPedido producao,
                          ParametrosDoPedido parametros, Clock relogio) {
+        this(dao, pagamentos, producao, () -> parametros, relogio);
+    }
+
+    /**
+     * Cria o service de pedidos com parâmetros que o usuário Administrativo pode mudar com o
+     * servidor no ar (RF14). Os parâmetros são consultados de novo a cada regra.
+     *
+     * @param dao        onde os pedidos são gravados
+     * @param pagamentos a consulta dos pagamentos de cada pedido
+     * @param producao   a baixa e a perda de estoque dos pedidos
+     * @param parametros de onde vêm os parâmetros atuais (ex.: {@code parametroService::parametrosDoPedido})
+     * @param relogio    o relógio usado na data e hora do pedido e da exceção de saldo
+     */
+    public PedidoService(PedidoDAO dao, PagamentosDoPedido pagamentos, ProducaoDoPedido producao,
+                         Supplier<ParametrosDoPedido> parametros, Clock relogio) {
         this.dao = dao;
         this.pagamentos = pagamentos;
         this.producao = producao;
@@ -136,8 +152,7 @@ public class PedidoService {
      * @return {@code true} se o pedido precisa do sinal mínimo para ir à cozinha
      */
     public boolean isGrandeEncomenda(Pedido pedido) {
-        return pedido.getTipoPedido() == TipoPedido.ENCOMENDA
-                && pedido.calcularTotal().compareTo(parametros.valorMinimoGrandeEncomenda()) >= 0;
+        return isGrandeEncomenda(pedido, parametros.get());
     }
 
     /**
@@ -148,11 +163,12 @@ public class PedidoService {
      *         nos demais pedidos
      */
     public BigDecimal calcularSinalMinimo(Pedido pedido) {
-        if (!isGrandeEncomenda(pedido)) {
+        ParametrosDoPedido atuais = parametros.get();
+        if (!isGrandeEncomenda(pedido, atuais)) {
             return ZERO;
         }
         return pedido.calcularTotal()
-                .multiply(parametros.percentualSinal())
+                .multiply(atuais.percentualSinal())
                 .divide(CEM, 2, RoundingMode.HALF_UP);
     }
 
@@ -317,6 +333,11 @@ public class PedidoService {
         pedido.cancelar();
         dao.atualizar(pedido);
         return perda;
+    }
+
+    private static boolean isGrandeEncomenda(Pedido pedido, ParametrosDoPedido atuais) {
+        return pedido.getTipoPedido() == TipoPedido.ENCOMENDA
+                && pedido.calcularTotal().compareTo(atuais.valorMinimoGrandeEncomenda()) >= 0;
     }
 
     private static boolean enderecoEhDoCliente(Endereco endereco, Cliente cliente) {
