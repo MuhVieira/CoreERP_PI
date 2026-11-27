@@ -292,3 +292,12 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- feat: `PedidoService.registrar` exige o cliente e, na entrega, um endereço do próprio cliente.
 >- test: `PedidoHibernateDAOTest` com H2 (11), `TipoPedidoNoBancoTest` (5), testes novos no `ItemPedidoTest`, `PersonalizacaoTest`, `PedidoTest` e `PedidoServiceTest`, e o `PersistenciaPostgresTest` lendo os pedidos do `03_dados.sql`. 335 testes, todos verdes também com o PostgreSQL 18 (`validate` e dados de exemplo).
 ---
+
+## 27/11/26: Lucas Neves — [Não lançado]
+
+>- feat: M06 Pagamentos no servidor (assumido pela Dupla 1). `Pagamento` mapeado igual à tabela `pagamento` e no `persistence.xml`: ao ser criado, calcula a taxa da forma de pagamento (2 casas, arredondando a partir da metade, como no `03_dados.sql`) e o valor líquido, e depois não muda. `FormaPagamento` (igual ao CHECK do banco) e `TipoPagamento` (sinal, integral, quitação) no `shared`, porque a tela vai usar.
+>- feat: `TaxasDePagamento` com o percentual de cada forma; até o M12 existir, o padrão é o dos dados do banco (dinheiro e Pix 0%, crédito 3,5%, débito 1,5%, boleto 1%).
+>- feat: `PagamentoDAO` com `PagamentoHibernateDAO` (um `EntityManager` por operação; pedido que não existe vira `RegraDeNegocioException`) e `PagamentoEmMemoriaDAO`.
+>- feat: `PagamentoService`, a implementação de verdade do `PagamentosDoPedido`: `registrar` (RF06, RN11; data e hora atuais ou informadas, nunca futuras; recusa pedido inexistente, cancelado, concluído ou já quitado, e valor acima do saldo; o tipo precisa combinar com o valor: integral é o total de uma vez, quitação zera o saldo depois de um pagamento, sinal deixa saldo), `totalPago` (soma o valor pago, sem descontar as taxas, RN04) e `listarDoPedido`. Ainda não está ligado no `AppServidor`.
+>- test: `PagamentoTest` (11), `TaxasDePagamentoTest` (4), `PagamentoServiceTest` (16, com o `PedidoService` de verdade: CT09 com débito a 2%, sinal da grande encomenda liberando a produção) e `PagamentoHibernateDAOTest` com H2 (3); o `PersistenciaPostgresTest` lê os pagamentos do pedido 3 do `03_dados.sql`. 370 testes, todos verdes também com o PostgreSQL 18 (`validate`, leitura e gravação).
+---
