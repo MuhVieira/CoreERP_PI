@@ -9,7 +9,7 @@ import java.math.BigDecimal;
  *
  * <p>Uma grande encomenda é um pedido do tipo {@code ENCOMENDA} com total a partir de
  * {@code valorMinimoGrandeEncomenda}; ela só vai para a cozinha com {@code percentualSinal}
- * do total pago. Enquanto o M12 (Parâmetros) não existe, o servidor usa {@link #padrao()}.</p>
+ * do total pago. Com o valor mínimo zero, toda encomenda é grande encomenda.</p>
  *
  * @param percentualSinal            o percentual mínimo de sinal, de 0 a 100 (ex.: {@code 50})
  * @param valorMinimoGrandeEncomenda o total a partir do qual a encomenda é grande
@@ -34,12 +34,12 @@ public record ParametrosDoPedido(BigDecimal percentualSinal, BigDecimal valorMin
     }
 
     /**
-     * Devolve os parâmetros usados até o M12 existir: sinal de 50% (texto da RN02) para
-     * encomendas a partir de R$ 500,00.
+     * Devolve os parâmetros padrão: sinal de 50% (texto da RN02) em toda encomenda, de qualquer
+     * valor, como nos pagamentos do {@code 03_dados.sql}. Pedidos de balcão não pedem sinal.
      *
      * @return os parâmetros padrão
      */
     public static ParametrosDoPedido padrao() {
-        return new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00"));
+        return new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("0.00"));
     }
 }

@@ -404,6 +404,21 @@ class PedidoServiceTest {
     }
 
     @Test
+    void padraoCobraOSinalDeTodaEncomenda() {
+        PedidoService comPadrao = new PedidoService(dao, pagamentos, producao, ParametrosDoPedido.padrao(),
+                Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO));
+
+        Pedido pequena = comPadrao.registrar(pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "89.90"));
+        Pedido casamento = comPadrao.registrar(pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "1200.00"));
+        Pedido balcao = comPadrao.registrar(pedido(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "1200.00"));
+
+        assertEquals(new BigDecimal("44.95"), comPadrao.calcularSinalMinimo(pequena));
+        assertEquals(new BigDecimal("600.00"), comPadrao.calcularSinalMinimo(casamento));
+        assertEquals(new BigDecimal("0.00"), comPadrao.calcularSinalMinimo(balcao));
+        assertThrows(RegraDeNegocioException.class, () -> comPadrao.liberarParaProducao(pequena.getIdPedido(), false));
+    }
+
+    @Test
     void parametrosRecusamPercentualForaDeZeroACem() {
         assertThrows(RegraDeNegocioException.class,
                 () -> new ParametrosDoPedido(new BigDecimal("120"), new BigDecimal("500.00")));
