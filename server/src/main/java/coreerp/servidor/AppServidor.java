@@ -1,5 +1,6 @@
 package coreerp.servidor;
 
+import coreerp.cliente.dao.ClienteHibernateDAO;
 import coreerp.comum.Rede;
 import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.financeiro.dao.ContaPagarDAO;
@@ -10,6 +11,19 @@ import coreerp.financeiro.remoto.FinanceiroRemotoImpl;
 import coreerp.financeiro.service.ContaPagarService;
 import coreerp.financeiro.service.ContaReceberService;
 import coreerp.financeiro.service.FluxoDeCaixaService;
+import coreerp.insumo.service.EstoqueInsumoServiceImpl;
+import coreerp.pagamento.dao.PagamentoHibernateDAO;
+import coreerp.pagamento.service.PagamentoService;
+import coreerp.pagamento.service.TaxasDePagamento;
+import coreerp.parametro.dao.ParametrosEmArquivoDAO;
+import coreerp.parametro.service.ParametroService;
+import coreerp.pedido.PedidoRemoto;
+import coreerp.pedido.dao.PedidoHibernateDAO;
+import coreerp.pedido.remoto.PedidoRemotoImpl;
+import coreerp.pedido.service.PedidoService;
+import coreerp.pedido.service.ProducaoPelaFichaTecnica;
+import coreerp.producao.service.BaixaEstoqueService;
+import coreerp.produto.dao.ProdutoHibernateDAO;
 import coreerp.provisorio.FinanceiroDeExemplo;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
@@ -18,12 +32,15 @@ import coreerp.usuario.remoto.GestaoDeUsuariosRemotoImpl;
 import coreerp.usuario.remoto.UsuarioRemotoImpl;
 import coreerp.usuario.service.HashDeSenha;
 import coreerp.usuario.service.UsuarioService;
+import jakarta.persistence.EntityManagerFactory;
 
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.rmi.RemoteException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -46,12 +63,18 @@ import java.util.logging.Logger;
  *   <li>{@code -Dcoreerp.porta=1099}: troca a porta</li>
  *   <li>{@code -Dcoreerp.banco.url}, {@code -Dcoreerp.banco.usuario} e {@code -Dcoreerp.banco.senha}:
  *       o banco (ver {@link ConfiguracaoBanco})</li>
+ *   <li>{@code -Dcoreerp.parametros=C:\CoreERP\parametros.properties}: o arquivo dos parâmetros
+ *       do M12, como o percentual do sinal (sem ela, {@code .coreerp/parametros.properties} na pasta
+ *       do usuário). O arquivo só é criado quando o gerente muda um parâmetro.</li>
  * </ul>
  */
 public class AppServidor {
 
     /** Saldo mínimo que a loja quer manter no caixa. Depois vem dos parâmetros (M12). */
     private static final BigDecimal RESERVA_MINIMA = new BigDecimal("3000.00");
+
+    /** Opção de linha de comando com o caminho do arquivo de parâmetros (M12). */
+    static final String PROPRIEDADE_PARAMETROS = "coreerp.parametros";
 
     /** Log do Hibernate: guardado aqui para o nível configurado não se perder. */
     private static final Logger LOG_HIBERNATE = Logger.getLogger("org.hibernate");
@@ -85,6 +108,7 @@ public class AppServidor {
         System.out.println("  Banco:  " + banco
                 .map(persistencia -> persistencia.descricaoDoBanco() + " em " + configuracaoBanco)
                 .orElse("NÃO conectado (veja o aviso acima)"));
+        System.out.println("  Parâmetros: " + arquivoDeParametros(System::getProperty).toAbsolutePath());
         System.out.println("  Módulos: " + String.join(", ", servidor.nomesPublicados()));
         System.out.println("Nas estações: -D" + Rede.PROPRIEDADE_SERVIDOR + "=" + ip);
     }
@@ -121,12 +145,15 @@ public class AppServidor {
             UsuarioService usuarios = criarUsuarios(banco.get(), relogio);
             servidor.publicar(UsuarioRemoto.class, new UsuarioRemotoImpl(usuarios));
             servidor.publicar(GestaoDeUsuariosRemoto.class, new GestaoDeUsuariosRemotoImpl(usuarios));
+            servidor.publicar(PedidoRemoto.class,
+                    criarPedidos(banco.get(), arquivoDeParametros(System::getProperty), relogio));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login não foi publicado: ninguém consegue entrar nas estações.");
+            System.err.println("AVISO: sem banco, o login e os pedidos não foram publicados: "
+                    + "ninguém consegue entrar nas estações.");
         }
         servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(relogio));
     }
@@ -140,6 +167,47 @@ public class AppServidor {
      */
     static UsuarioService criarUsuarios(Persistencia banco, Clock relogio) {
         return new UsuarioService(new FuncionarioHibernateDAO(banco.fabrica()), new HashDeSenha(), relogio);
+    }
+
+    /**
+     * Monta os pedidos (M05) sobre o banco, com o que eles usam dos outros módulos: os pagamentos
+     * (M06), os parâmetros do sinal (M12), a ficha técnica e a baixa de estoque (M03) e os
+     * clientes (M04).
+     *
+     * @param banco               a persistência do servidor
+     * @param arquivoDeParametros onde fica o percentual do sinal que o gerente configurou
+     * @param relogio             de onde vem a data e a hora do pedido e dos pagamentos
+     * @return a implementação pronta para publicar
+     */
+    static PedidoRemotoImpl criarPedidos(Persistencia banco, Path arquivoDeParametros, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        FuncionarioHibernateDAO funcionarios = new FuncionarioHibernateDAO(fabrica);
+        PedidoHibernateDAO pedidoDAO = new PedidoHibernateDAO(fabrica);
+        ProdutoHibernateDAO produtos = new ProdutoHibernateDAO(fabrica);
+        ParametroService parametros = new ParametroService(new ParametrosEmArquivoDAO(arquivoDeParametros),
+                funcionarios);
+        PagamentoService pagamentos = new PagamentoService(new PagamentoHibernateDAO(fabrica), pedidoDAO,
+                TaxasDePagamento.padrao(), relogio);
+        ProducaoPelaFichaTecnica producao = new ProducaoPelaFichaTecnica(produtos,
+                new BaixaEstoqueService(new EstoqueInsumoServiceImpl(fabrica)));
+        PedidoService pedidos = new PedidoService(pedidoDAO, pagamentos, producao, parametros::parametrosDoPedido,
+                funcionarios, relogio);
+        return new PedidoRemotoImpl(pedidos, pagamentos, new ClienteHibernateDAO(fabrica), produtos);
+    }
+
+    /**
+     * Descobre o arquivo de parâmetros (M12): o caminho de {@code -Dcoreerp.parametros} ou, sem ela,
+     * {@code .coreerp/parametros.properties} na pasta do usuário que roda o servidor.
+     *
+     * @param propriedades de onde ler as opções (no servidor, {@code System::getProperty})
+     * @return o caminho do arquivo, que pode ainda não existir
+     */
+    static Path arquivoDeParametros(UnaryOperator<String> propriedades) {
+        String valor = propriedades.apply(PROPRIEDADE_PARAMETROS);
+        if (valor != null && !valor.isBlank()) {
+            return Path.of(valor.trim());
+        }
+        return Path.of(propriedades.apply("user.home"), ".coreerp", "parametros.properties");
     }
 
     /**

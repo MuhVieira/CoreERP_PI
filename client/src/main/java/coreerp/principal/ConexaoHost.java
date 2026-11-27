@@ -2,6 +2,7 @@ package coreerp.principal;
 
 import coreerp.comum.Rede;
 import coreerp.financeiro.FinanceiroRemoto;
+import coreerp.pedido.PedidoRemoto;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
 
@@ -20,10 +21,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>O IP do servidor vem de {@code -Dcoreerp.servidor=192.168.0.10}
  * (sem ela, {@code localhost}, para rodar tudo numa máquina só).</p>
  *
- * <p>Para ligar um módulo novo, crie um método igual a {@link #usuarios()}:</p>
+ * <p>Para ligar um módulo novo, crie um método igual a {@link #pedidos()}:</p>
  * <pre>{@code
- * public static PedidoRemoto pedidos() {
- *     return remoto(PedidoRemoto.class);
+ * public static ProdutoRemoto produtos() {
+ *     return remoto(ProdutoRemoto.class);
  * }
  * }</pre>
  */
@@ -60,6 +61,15 @@ public final class ConexaoHost {
      */
     public static FinanceiroRemoto financeiro() {
         return remoto(FinanceiroRemoto.class);
+    }
+
+    /**
+     * Os pedidos (M05): registrar, acompanhar o status e a fila da Cozinha.
+     *
+     * @return o contrato dos pedidos no servidor
+     */
+    public static PedidoRemoto pedidos() {
+        return remoto(PedidoRemoto.class);
     }
 
     /**
