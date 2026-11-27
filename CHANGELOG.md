@@ -293,7 +293,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `PedidoHibernateDAOTest` com H2 (11), `TipoPedidoNoBancoTest` (5), testes novos no `ItemPedidoTest`, `PersonalizacaoTest`, `PedidoTest` e `PedidoServiceTest`, e o `PersistenciaPostgresTest` lendo os pedidos do `03_dados.sql`. 335 testes, todos verdes também com o PostgreSQL 18 (`validate` e dados de exemplo).
 ---
 
-## 27/11/26: Lucas Neves — [Não lançado]
+## 27/11/26: Lucas Neves — v12.0.0
 
 >- feat: M06 Pagamentos no servidor (assumido pela Dupla 1). `Pagamento` mapeado igual à tabela `pagamento` e no `persistence.xml`: ao ser criado, calcula a taxa da forma de pagamento (2 casas, arredondando a partir da metade, como no `03_dados.sql`) e o valor líquido, e depois não muda. `FormaPagamento` (igual ao CHECK do banco) e `TipoPagamento` (sinal, integral, quitação) no `shared`, porque a tela vai usar.
 >- feat: `TaxasDePagamento` com o percentual de cada forma; até o M12 existir, o padrão é o dos dados do banco (dinheiro e Pix 0%, crédito 3,5%, débito 1,5%, boleto 1%).
