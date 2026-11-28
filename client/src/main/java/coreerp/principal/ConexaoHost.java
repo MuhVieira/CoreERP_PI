@@ -3,6 +3,7 @@ package coreerp.principal;
 import coreerp.comum.Rede;
 import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.pagamento.PagamentoRemoto;
+import coreerp.parametro.ParametroRemoto;
 import coreerp.pedido.PedidoRemoto;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
@@ -80,6 +81,15 @@ public final class ConexaoHost {
      */
     public static PagamentoRemoto pagamentos() {
         return remoto(PagamentoRemoto.class);
+    }
+
+    /**
+     * Os parâmetros (M12): o percentual do sinal que vale agora e a mudança pelo gerente.
+     *
+     * @return o contrato dos parâmetros no servidor
+     */
+    public static ParametroRemoto parametros() {
+        return remoto(ParametroRemoto.class);
     }
 
     /**

@@ -17,7 +17,9 @@ import coreerp.pagamento.dao.PagamentoHibernateDAO;
 import coreerp.pagamento.remoto.PagamentoRemotoImpl;
 import coreerp.pagamento.service.PagamentoService;
 import coreerp.pagamento.service.TaxasDePagamento;
+import coreerp.parametro.ParametroRemoto;
 import coreerp.parametro.dao.ParametrosEmArquivoDAO;
+import coreerp.parametro.remoto.ParametroRemotoImpl;
 import coreerp.parametro.service.ParametroService;
 import coreerp.pedido.PedidoRemoto;
 import coreerp.pedido.dao.PedidoHibernateDAO;
@@ -151,12 +153,13 @@ public class AppServidor {
             ParametroService parametros = criarParametros(banco.get(), arquivoDeParametros(System::getProperty));
             servidor.publicar(PedidoRemoto.class, criarPedidos(banco.get(), pagamentos, parametros, relogio));
             servidor.publicar(PagamentoRemoto.class, new PagamentoRemotoImpl(pagamentos));
+            servidor.publicar(ParametroRemoto.class, new ParametroRemotoImpl(parametros));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login, os pedidos e os pagamentos não foram publicados: "
+            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos e os parâmetros não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
         servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(relogio));
@@ -192,7 +195,7 @@ public class AppServidor {
      *
      * @param banco               a persistência do servidor
      * @param arquivoDeParametros onde fica o percentual do sinal que o gerente configurou
-     * @return o service, usado pelos pedidos a cada regra do sinal
+     * @return o service, usado pela tela de parâmetros e pelos pedidos a cada regra do sinal
      */
     static ParametroService criarParametros(Persistencia banco, Path arquivoDeParametros) {
         return new ParametroService(new ParametrosEmArquivoDAO(arquivoDeParametros),
