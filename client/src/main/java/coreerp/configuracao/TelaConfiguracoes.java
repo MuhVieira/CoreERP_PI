@@ -1,9 +1,13 @@
 package coreerp.configuracao;
 
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.parametro.ParametroRemoto;
+import coreerp.parametro.ParametrosDoPedidoDTO;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Sessao;
 import coreerp.principal.Tela;
 import coreerp.usuario.Papel;
+import coreerp.usuario.UsuarioDTO;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
 import coreerp.visual.Botao;
@@ -28,6 +32,7 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
+import javax.swing.SwingWorker;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
@@ -36,7 +41,11 @@ import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.rmi.RemoteException;
+import java.text.NumberFormat;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutionException;
 
 /**
  * Configurações (Dupla 3 · M12 motor de regras e M01 usuários e papéis), com as abas:
@@ -49,9 +58,11 @@ import java.util.List;
  *   <li><b>Loja</b>: dados da empresa.</li>
  * </ul>
  *
- * <p>Só Administrativo e Super Admin alteram as regras (RN01). No sistema final, "Salvar"
- * envia os valores ao {@code ParametroService} no Host, que valida (ex.: percentual entre
- * 0 e 100) e grava na tabela de parâmetros.</p>
+ * <p>Só Administrativo e Super Admin alteram as regras (RN01). O sinal mínimo vem do servidor
+ * ({@link ParametroRemoto}) toda vez que a tela abre, e "Salvar regras" grava o percentual novo
+ * lá: quem confere o papel e o valor (0 a 100, até 2 casas) é o {@code ParametroService}. O
+ * critério de grande encomenda e o momento da baixa de estoque ainda não são configuráveis: a
+ * aba mostra o que o servidor usa, e os outros critérios ficam como melhoria.</p>
  */
 public class TelaConfiguracoes extends JPanel implements Tela {
 
@@ -64,16 +75,28 @@ public class TelaConfiguracoes extends JPanel implements Tela {
             new PedidoExemplo(1052, "Bolo de festa 2 kg + brigadeiro", new BigDecimal("480.00"), 101, "Festa"),
             new PedidoExemplo(1062, "60× Brigadeiro gourmet", new BigDecimal("120.00"), 60, "Comum"));
 
-    // Valores atuais das regras (virão do ParametroService)
-    private int percentualSinal = 50;
-    private final JCheckBox porValor = new JCheckBox("Valor do pedido acima de", true);
-    private final JTextField campoValor = Campos.estilizar(new JTextField("500,00"), "0,00");
+    private static final BigDecimal CEM = new BigDecimal("100");
+    private static final BigDecimal PASSO_DO_SINAL = new BigDecimal("5");
+    private static final Locale BRASIL = Locale.of("pt", "BR");
+
+    private final ParametroRemoto parametros;
+    private BigDecimal percentualSinal = new BigDecimal("50");
+    private boolean regrasCarregadas;
+    private final Segmentado atalhosSinal = new Segmentado(
+            t -> mudarSinal(t.equals("Integral") ? CEM : new BigDecimal(t.replace("%", ""))),
+            "30%", "50%", "70%", "Integral");
+    private final Botao salvarRegras = new Botao("Salvar regras", Icone.CHECK, Botao.Estilo.PRIMARIO);
+    private final JLabel rodapeRegras = Blocos.texto("Carregando as regras do servidor...",
+            Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2);
+    private final JPanel areaAlertaRegras = new JPanel(new BorderLayout());
+    private final JCheckBox porValor = new JCheckBox("Valor da encomenda a partir de", true);
+    private final JTextField campoValor = Campos.estilizar(new JTextField("0,00"), "0,00");
     private final JCheckBox porQuantidade = new JCheckBox("Quantidade de unidades acima de", false);
     private final JTextField campoQuantidade = Campos.estilizar(new JTextField("50"), "0");
-    private final JCheckBox porTipo = new JCheckBox("Tipo do pedido", true);
-    private final JCheckBox tipoFesta = new JCheckBox("Festa", true);
-    private final JCheckBox tipoCasamento = new JCheckBox("Casamento", true);
-    private boolean qualquerCriterio = true;
+    private final JCheckBox porTipo = new JCheckBox("Tipo do pedido", false);
+    private final JCheckBox tipoFesta = new JCheckBox("Festa", false);
+    private final JCheckBox tipoCasamento = new JCheckBox("Casamento", false);
+    private final boolean qualquerCriterio = true;
 
     private final JLabel valorSinal = Blocos.texto("", Tema.Peso.SEMINEGRITO, Tema.FS_H2, Tema.TEXTO_1);
     private final JPanel exemplosSinal = Blocos.coluna(Tema.SP_3);
@@ -84,11 +107,12 @@ public class TelaConfiguracoes extends JPanel implements Tela {
 
     /**
      * Monta a tela. A aba de usuários só é criada para o Super Admin (RN01); para os outros
-     * papéis ela nem aparece.
+     * papéis ela nem aparece. As regras são buscadas no servidor em {@link #aoAbrir()}.
      */
     public TelaConfiguracoes() {
         super(new BorderLayout());
         setOpaque(false);
+        parametros = ConexaoHost.parametros();
         abaUsuarios = Sessao.temPapel(Papel.SUPER_ADMIN) ? new AbaUsuarios(ConexaoHost.gestaoDeUsuarios()) : null;
         abas.addTab("Regras de negócio", Icone.SCALE.icone(16), criarRegras());
         if (abaUsuarios != null) {
@@ -108,12 +132,10 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         // Sinal mínimo
         Botao menos = new Botao("", Icone.MINUS, Botao.Estilo.SECUNDARIO).pequeno();
         Botao mais = new Botao("", Icone.PLUS, Botao.Estilo.SECUNDARIO).pequeno();
-        menos.addActionListener(e -> mudarSinal(percentualSinal - 5));
-        mais.addActionListener(e -> mudarSinal(percentualSinal + 5));
-        Segmentado atalhos = new Segmentado(t -> mudarSinal(t.equals("Integral") ? 100 : Integer.parseInt(t.replace("%", ""))),
-                "30%", "50%", "70%", "Integral");
-        atalhos.selecionar("50%");
-        JPanel controleSinal = Blocos.linha(Tema.SP_3, menos, valorSinal, mais, atalhos);
+        menos.addActionListener(e -> mudarSinal(percentualSinal.subtract(PASSO_DO_SINAL)));
+        mais.addActionListener(e -> mudarSinal(percentualSinal.add(PASSO_DO_SINAL)));
+        atalhosSinal.selecionar(rotuloDoAtalho(percentualSinal));
+        JPanel controleSinal = Blocos.linha(Tema.SP_3, menos, valorSinal, mais, atalhosSinal);
         JComponent sinal = secao(Icone.PERCENT, "Sinal mínimo",
                 "Quanto a cliente paga antes para a grande encomenda ir para a cozinha (RN02).",
                 controleSinal, exemplosSinal);
@@ -123,25 +145,24 @@ public class TelaConfiguracoes extends JPanel implements Tela {
             c.setOpaque(false);
             c.setFont(Tema.fonte(Tema.Peso.MEDIO, Tema.FS_CORPO));
             c.addActionListener(e -> atualizarExemplos());
+            c.setEnabled(false);
         }
         campoValor.setPreferredSize(new Dimension(110, Tema.ALTURA_CONTROLE));
         campoQuantidade.setPreferredSize(new Dimension(80, Tema.ALTURA_CONTROLE));
         for (JTextField f : new JTextField[]{campoValor, campoQuantidade}) {
+            f.setEnabled(false);
             f.getDocument().addDocumentListener(new DocumentListener() {
                 @Override public void insertUpdate(DocumentEvent e) { atualizarExemplos(); }
                 @Override public void removeUpdate(DocumentEvent e) { atualizarExemplos(); }
                 @Override public void changedUpdate(DocumentEvent e) { atualizarExemplos(); }
             });
         }
-        Segmentado modo = new Segmentado(t -> {
-            qualquerCriterio = t.startsWith("qualquer");
-            atualizarExemplos();
-        }, "qualquer critério marcado", "todos os critérios marcados");
         JPanel criterios = Blocos.coluna(Tema.SP_3,
                 Blocos.linha(Tema.SP_3, porValor, Blocos.texto("R$", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2), campoValor),
                 Blocos.linha(Tema.SP_3, porQuantidade, campoQuantidade, Blocos.texto("unidades", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2)),
                 Blocos.linha(Tema.SP_3, porTipo, tipoFesta, tipoCasamento),
-                Blocos.coluna(Tema.SP_2, Blocos.texto("Conta como grande encomenda quando", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2), modo));
+                Blocos.paragrafo("No MVP vale o critério do servidor: encomenda a partir deste valor exige sinal, "
+                        + "e pedido de balcão não. Os critérios por quantidade e por tipo ficam como melhoria.", 420, Tema.TEXTO_2));
         JComponent grande = secao(Icone.PARTY_POPPER, "O que é grande encomenda",
                 "Pedidos que exigem sinal antes da produção. Escolha um ou mais critérios.", criterios, exemplosGrande);
 
@@ -153,27 +174,25 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         for (JRadioButton r : new JRadioButton[]{aoAprovar, aoProduzir, aoConcluir}) {
             r.setOpaque(false);
             r.setFont(Tema.fonte(Tema.Peso.MEDIO, Tema.FS_CORPO));
+            r.setEnabled(false);
             grupo.add(r);
         }
         JComponent exemploBaixa = exemplo(true, "#1052 · Bolo de festa 2 kg",
                 "Ao clicar em \"Aprovar e enviar para produção\", saem 1 caixa de bolo 2 kg, 4 latas de leite condensado e 1 bandeja de morango.");
         JComponent baixa = secao(Icone.PACKAGE, "Quando o estoque é baixado",
                 "Em que momento os insumos da ficha técnica saem do estoque (RN03).",
-                Blocos.coluna(Tema.SP_2, aoAprovar, aoProduzir, aoConcluir), Blocos.coluna(Tema.SP_3, exemploBaixa));
+                Blocos.coluna(Tema.SP_2, aoAprovar, aoProduzir, aoConcluir,
+                        Blocos.paragrafo("No MVP a baixa é sempre ao entrar em produção; escolher o momento fica "
+                                + "como melhoria.", 420, Tema.TEXTO_2)),
+                Blocos.coluna(Tema.SP_3, exemploBaixa));
 
         // Salvar
-        boolean podeAlterar = Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN);
-        Botao salvar = new Botao("Salvar regras", Icone.CHECK, Botao.Estilo.PRIMARIO);
-        salvar.setEnabled(podeAlterar);
-        salvar.addActionListener(e -> JOptionPane.showMessageDialog(this,
-                "Regras salvas. Sinal mínimo: " + percentualSinal + "%.\nA mudança foi registrada na auditoria.",
-                "Regras salvas", JOptionPane.INFORMATION_MESSAGE));
-        JPanel rodape = Blocos.esquerdaDireita(Blocos.texto(podeAlterar
-                        ? "Só Administrativo e Super Admin alteram as regras (RN01). Toda mudança vai para a auditoria."
-                        : "Seu papel não pode alterar as regras (RN01).",
-                Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2), salvar);
+        salvarRegras.setEnabled(false);
+        salvarRegras.addActionListener(e -> salvarSinal());
+        JPanel rodape = Blocos.esquerdaDireita(rodapeRegras, salvarRegras);
 
-        JPanel conteudo = Blocos.coluna(Tema.SP_5, sinal, grande, baixa, rodape);
+        areaAlertaRegras.setOpaque(false);
+        JPanel conteudo = Blocos.coluna(Tema.SP_5, areaAlertaRegras, sinal, grande, baixa, rodape);
         conteudo.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, Tema.SP_5, 0));
         return Blocos.rolavel(conteudo);
     }
@@ -222,9 +241,159 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         return c;
     }
 
-    private void mudarSinal(int novo) {
-        percentualSinal = Math.max(0, Math.min(100, novo));
+    private void mudarSinal(BigDecimal novo) {
+        percentualSinal = limitarPercentual(novo);
+        atalhosSinal.selecionar(rotuloDoAtalho(percentualSinal));
         atualizarExemplos();
+    }
+
+    /** Busca no servidor o sinal mínimo e o valor da grande encomenda que valem agora. */
+    private void recarregarRegras() {
+        regrasCarregadas = false;
+        salvarRegras.setEnabled(false);
+        new SwingWorker<ParametrosDoPedidoDTO, Void>() {
+            @Override
+            protected ParametrosDoPedidoDTO doInBackground() throws Exception {
+                return parametros.buscarParametrosDoPedido();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    mostrarRegras(get());
+                } catch (ExecutionException e) {
+                    mostrarFalhaDasRegras(e.getCause());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
+    private void mostrarRegras(ParametrosDoPedidoDTO atuais) {
+        regrasCarregadas = true;
+        trocarAlertaDasRegras(null);
+        campoValor.setText(textoDoValor(atuais.valorMinimoGrandeEncomenda()));
+        mudarSinal(atuais.percentualSinal());
+        boolean podeAlterar = Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN);
+        salvarRegras.setEnabled(podeAlterar);
+        rodapeRegras.setText(podeAlterar
+                ? "Só Administrativo e Super Admin alteram o sinal mínimo (RN01). O valor novo vale a partir do "
+                + "próximo pedido liberado para a cozinha."
+                : "Seu papel não pode alterar as regras (RN01).");
+    }
+
+    private void mostrarFalhaDasRegras(Throwable causa) {
+        trocarAlertaDasRegras(new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar as regras do servidor",
+                mensagemDeFalha(causa) + " As regras voltam quando a tela for aberta de novo.", null));
+        rodapeRegras.setText("Sem conexão com o servidor: as regras não podem ser salvas agora.");
+    }
+
+    private void trocarAlertaDasRegras(JComponent alerta) {
+        areaAlertaRegras.removeAll();
+        if (alerta != null) {
+            areaAlertaRegras.add(alerta, BorderLayout.CENTER);
+        }
+        areaAlertaRegras.revalidate();
+        areaAlertaRegras.repaint();
+    }
+
+    private void salvarSinal() {
+        if (!regrasCarregadas) {
+            return;
+        }
+        BigDecimal novo = percentualSinal;
+        long quemPede = idDeQuemPede();
+        salvarRegras.setEnabled(false);
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                parametros.alterarPercentualSinal(quemPede, novo);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(TelaConfiguracoes.this, "Sinal mínimo salvo no servidor: "
+                                    + textoDoPercentual(novo) + ".\nVale a partir do próximo pedido liberado para a cozinha.",
+                            "Regras salvas", JOptionPane.INFORMATION_MESSAGE);
+                } catch (ExecutionException e) {
+                    JOptionPane.showMessageDialog(TelaConfiguracoes.this, mensagemDeFalha(e.getCause()),
+                            "Salvar regras", JOptionPane.WARNING_MESSAGE);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                recarregarRegras();
+            }
+        }.execute();
+    }
+
+    private static String mensagemDeFalha(Throwable causa) {
+        if (causa instanceof RegraDeNegocioException) {
+            return causa.getMessage();
+        }
+        if (causa instanceof RemoteException) {
+            return "Não foi possível falar com o servidor. Confira se o computador do servidor está ligado, "
+                    + "na mesma rede e com o banco conectado.";
+        }
+        return "Erro inesperado: " + causa.getMessage();
+    }
+
+    private static long idDeQuemPede() {
+        UsuarioDTO logado = Sessao.usuario();
+        return logado == null ? 0 : logado.id();
+    }
+
+    /**
+     * Mantém o percentual do sinal entre 0 e 100, como os botões de mais e menos precisam.
+     *
+     * @param percentual o percentual pedido
+     * @return o mesmo percentual, ou 0 ou 100 se ele passar dos limites
+     */
+    static BigDecimal limitarPercentual(BigDecimal percentual) {
+        if (percentual.signum() < 0) {
+            return BigDecimal.ZERO;
+        }
+        return percentual.compareTo(CEM) > 0 ? CEM : percentual;
+    }
+
+    /**
+     * Escreve o percentual como a loja lê, sem casas quando não precisa: {@code 50%}, {@code 40,5%}.
+     *
+     * @param percentual o percentual, de 0 a 100
+     * @return o texto do percentual
+     */
+    static String textoDoPercentual(BigDecimal percentual) {
+        NumberFormat f = NumberFormat.getNumberInstance(BRASIL);
+        f.setMinimumFractionDigits(0);
+        f.setMaximumFractionDigits(2);
+        return f.format(percentual) + "%";
+    }
+
+    /**
+     * Diz qual atalho do sinal fica marcado para um percentual.
+     *
+     * @param percentual o percentual atual
+     * @return {@code "Integral"} para 100%, ou o texto do percentual (ex.: {@code "30%"}); um
+     *         percentual sem atalho não marca nenhum
+     */
+    static String rotuloDoAtalho(BigDecimal percentual) {
+        return percentual.compareTo(CEM) == 0 ? "Integral" : textoDoPercentual(percentual);
+    }
+
+    /**
+     * Escreve um valor em reais sem o símbolo, como no campo: {@code 1.500,00}.
+     *
+     * @param valor o valor
+     * @return o texto com 2 casas
+     */
+    static String textoDoValor(BigDecimal valor) {
+        NumberFormat f = NumberFormat.getNumberInstance(BRASIL);
+        f.setMinimumFractionDigits(2);
+        f.setMaximumFractionDigits(2);
+        return f.format(valor);
     }
 
     private boolean ehGrande(PedidoExemplo p) {
@@ -232,7 +401,7 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         int unidades = lerInteiro(campoQuantidade.getText());
         boolean tipoMarcado = (p.tipo().equals("Festa") && tipoFesta.isSelected()) || (p.tipo().equals("Casamento") && tipoCasamento.isSelected());
         boolean[] marcados = {porValor.isSelected(), porQuantidade.isSelected(), porTipo.isSelected()};
-        boolean[] atende = {p.valor().compareTo(limite) > 0, p.unidades() > unidades, tipoMarcado};
+        boolean[] atende = {p.valor().compareTo(limite) >= 0, p.unidades() > unidades, tipoMarcado};
         boolean algum = false, todos = true, nenhumMarcado = true;
         for (int i = 0; i < 3; i++) {
             if (marcados[i]) {
@@ -245,11 +414,11 @@ public class TelaConfiguracoes extends JPanel implements Tela {
     }
 
     private void atualizarExemplos() {
-        valorSinal.setText(percentualSinal + "%");
+        valorSinal.setText(textoDoPercentual(percentualSinal));
         exemplosSinal.removeAll();
         BigDecimal casamento = new BigDecimal("1800.00");
         BigDecimal festa = new BigDecimal("480.00");
-        BigDecimal pct = BigDecimal.valueOf(percentualSinal);
+        BigDecimal pct = percentualSinal;
         exemplosSinal.add(exemplo(false, "Bolo de casamento de " + Formatos.moeda(casamento),
                 "Sinal mínimo de " + Formatos.moeda(porcento(casamento, pct)) + ". Até pagar, o pedido fica Bloqueado."));
         exemplosSinal.add(Box.createVerticalStrut(Tema.SP_3));
@@ -262,7 +431,7 @@ public class TelaConfiguracoes extends JPanel implements Tela {
             boolean grande = ehGrande(p);
             exemplosGrande.add(exemplo(!grande, "#" + p.numero() + " · " + p.descricao(),
                     Formatos.moeda(p.valor()) + " · " + p.unidades() + " un · " + p.tipo() + ". "
-                            + (grande ? "Exige sinal de " + percentualSinal + "%." : "Vai direto para aprovação.")));
+                            + (grande ? "Exige sinal de " + textoDoPercentual(percentualSinal) + "." : "Vai direto para aprovação.")));
             exemplosGrande.add(Box.createVerticalStrut(Tema.SP_3));
         }
         for (JPanel p : new JPanel[]{exemplosSinal, exemplosGrande}) {
@@ -378,9 +547,10 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         return abaUsuarios != null;
     }
 
-    /** Toda vez que a tela abre, a lista de usuários é buscada de novo no servidor. */
+    /** Toda vez que a tela abre, as regras e a lista de usuários são buscadas de novo no servidor. */
     @Override
     public void aoAbrir() {
+        recarregarRegras();
         if (abaUsuarios != null) {
             abaUsuarios.recarregar();
         }
