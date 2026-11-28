@@ -15,11 +15,14 @@ public class AppCliente {
     }
 
     /**
-     * Abre o CoreERP.
+     * Abre o CoreERP, ampliado conforme a resolução da tela ({@link EscalaDaTela}).
      *
      * @param args não usados
      */
     public static void main(String[] args) {
+        if (EscalaDaTela.reabrirAmpliada(AppCliente.class, args)) {
+            System.exit(0);
+        }
         Tema.instalar();
 
         // Toda criação e alteração de tela no Swing acontece na EDT
