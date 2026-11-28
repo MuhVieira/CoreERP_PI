@@ -263,6 +263,20 @@ class PedidoPelaRedeTest {
     }
 
     @Test
+    void pedidoCanceladoChegaSemSaldoNemSinalParaCobrar() throws Exception {
+        int id = encomendaDaMariana().id();
+        pagos.put(id, new BigDecimal("50.00"));
+
+        remoto.cancelar(id);
+        PedidoDTO cancelado = remoto.buscar(id);
+
+        assertEquals(StatusPedido.CANCELADO, cancelado.status());
+        assertEquals(new BigDecimal("50.00"), cancelado.totalPago());
+        assertEquals(new BigDecimal("0.00"), cancelado.saldoDevedor());
+        assertEquals(new BigDecimal("0.00"), cancelado.sinalMinimo());
+    }
+
+    @Test
     void pedidoQueNaoExisteChegaComoRegraDeNegocio() {
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> remoto.buscar(404));
 

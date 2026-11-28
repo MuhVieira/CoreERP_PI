@@ -444,6 +444,18 @@ class PedidoServiceTest {
     }
 
     @Test
+    void pedidoCanceladoNaoTemSaldoDevedorNemSinalMinimo() {
+        Pedido casamento = registrado(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "1200.00");
+        pagamentos.pagar(casamento.getIdPedido(), "100.00");
+
+        service.cancelar(casamento.getIdPedido());
+
+        assertEquals(new BigDecimal("0.00"), service.calcularSaldoDevedor(casamento.getIdPedido()));
+        assertEquals(new BigDecimal("0.00"), service.calcularSaldoDevedor(casamento));
+        assertEquals(new BigDecimal("0.00"), service.calcularSinalMinimo(casamento));
+    }
+
+    @Test
     void pedidoConcluidoNaoPodeSerCancelado() {
         Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
         pagamentos.pagar(pedido.getIdPedido(), "80.00");

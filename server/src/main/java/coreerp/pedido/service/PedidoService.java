@@ -177,11 +177,11 @@ public class PedidoService {
      *
      * @param pedido o pedido
      * @return o percentual do sinal aplicado ao total, com 2 casas, na grande encomenda; {@code 0.00}
-     *         nos demais pedidos
+     *         nos demais pedidos e no pedido cancelado, que não vai mais para a cozinha
      */
     public BigDecimal calcularSinalMinimo(Pedido pedido) {
         ParametrosDoPedido atuais = parametros.get();
-        if (!isGrandeEncomenda(pedido, atuais)) {
+        if (pedido.getStatusPedido() == StatusPedido.CANCELADO || !isGrandeEncomenda(pedido, atuais)) {
             return ZERO;
         }
         return pedido.calcularTotal()
@@ -193,7 +193,8 @@ public class PedidoService {
      * Calcula o saldo devedor do pedido: o total menos os pagamentos registrados (RN04, RF07).
      *
      * @param idPedido o identificador do pedido
-     * @return o saldo, com 2 casas; {@code 0.00} se o pedido estiver quitado
+     * @return o saldo, com 2 casas; {@code 0.00} se o pedido estiver quitado ou cancelado (o pedido
+     *         cancelado não recebe mais pagamento, e a devolução do sinal fica fora do sistema)
      * @throws RegraDeNegocioException se o pedido não existir
      */
     public BigDecimal calcularSaldoDevedor(int idPedido) {
@@ -205,7 +206,7 @@ public class PedidoService {
      * (ex.: para cada pedido de uma lista).
      *
      * @param pedido o pedido
-     * @return o saldo, com 2 casas; {@code 0.00} se o pedido estiver quitado
+     * @return o saldo, com 2 casas; {@code 0.00} se o pedido estiver quitado ou cancelado
      */
     public BigDecimal calcularSaldoDevedor(Pedido pedido) {
         return saldoDe(pedido);
@@ -397,6 +398,9 @@ public class PedidoService {
     }
 
     private BigDecimal saldoDe(Pedido pedido) {
+        if (pedido.getStatusPedido() == StatusPedido.CANCELADO) {
+            return ZERO;
+        }
         BigDecimal saldo = pedido.calcularTotal()
                 .subtract(pagamentos.totalPago(pedido.getIdPedido()))
                 .setScale(2, RoundingMode.HALF_UP);

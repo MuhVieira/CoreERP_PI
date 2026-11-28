@@ -26,9 +26,9 @@ import java.util.List;
  * @param itens         os itens, na ordem do produto
  * @param total         a soma dos subtotais dos itens
  * @param totalPago     a soma dos pagamentos registrados
- * @param saldoDevedor  o total menos o pago; {@code 0.00} se o pedido estiver quitado
+ * @param saldoDevedor  o total menos o pago; {@code 0.00} se o pedido estiver quitado ou cancelado
  * @param sinalMinimo   quanto precisa estar pago para o pedido ir à cozinha; {@code 0.00} quando
- *                      o pedido não é grande encomenda
+ *                      o pedido não é grande encomenda ou está cancelado
  */
 public record PedidoDTO(int id, int idCliente, String cliente, String telefone, LocalDateTime dataHora,
                         TipoPedido tipo, FormaEntrega formaEntrega, StatusPedido status, String endereco,
