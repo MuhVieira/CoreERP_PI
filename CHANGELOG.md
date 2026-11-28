@@ -327,3 +327,9 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- docs: README com o `ParametroRemoto` nos módulos publicados e no andamento do passo 4.
 >- test: `ParametroPelaRedeTest` (6, com RMI de verdade) e `ServidorRmiTest` com o `ParametroRemoto` publicado. 416 testes, todos verdes.
 ---
+
+## 28/11/26: Lucas Neves — [Não lançado]
+
+>- fix: RN04 e RN08 — pedido cancelado não tem mais saldo devedor nem sinal mínimo. Antes, o `PedidoService` calculava os dois sem olhar o status, e o `PedidoDTO` de um pedido cancelado chegava na estação com o total menos o pago para cobrar (e, na encomenda, com o sinal), embora o pedido cancelado não receba mais pagamento nem vá para a cozinha. Agora `calcularSaldoDevedor` e `calcularSinalMinimo` devolvem `0,00` no cancelado; o `totalPago` continua mostrando o que foi pago, porque a devolução do sinal fica fora do sistema.
+>- test: `PedidoServiceTest` (+1) e `PedidoPelaRedeTest` (+1) com o pedido cancelado. 418 testes, todos verdes.
+---
