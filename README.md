@@ -253,6 +253,7 @@ As opções aceitas:
 | :--- | :--- | :--- |
 | `-Dcoreerp.servidor=192.168.0.10` | estação | IP do servidor (padrão: `localhost`) |
 | `-Dcoreerp.porta=1099` | os dois | Trocar a porta (tem que ser a mesma nos dois lados) |
+| `-Dcoreerp.zoom=2` | estação | Escala das telas (1 a 4). Sem ela, a estação escolhe sozinha pela resolução: amplia em 2× (ou mais) quando a tela tem pelo menos o dobro de 1440 × 900 e o sistema não amplia (ex.: Linux com tela 4K). `1` desliga |
 | `-Djava.rmi.server.hostname=192.168.0.10` | servidor | Forçar o IP anunciado, se o descoberto sozinho estiver errado |
 | `-Dcoreerp.banco.url=jdbc:postgresql://localhost:5432/sabor_magia` | servidor | Endereço do banco (esse é o padrão) |
 | `-Dcoreerp.banco.usuario=erpcore_user` | servidor | Usuário do banco (esse é o padrão) |
