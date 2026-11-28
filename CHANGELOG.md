@@ -320,7 +320,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `PagamentoPelaRedeTest` (6, com RMI de verdade) e `ServidorRmiTest` com o `PagamentoRemoto` publicado. 410 testes, todos verdes também com o PostgreSQL 18; conferido de ponta a ponta num banco temporário com o `03_dados.sql` (histórico do pedido 3, sinal do pedido 9 no crédito com a taxa de 3,5%, o pedido liberado para a produção com a baixa do estoque, e os pagamentos recusados).
 ---
 
-## 28/11/26: Lucas Neves — [Não lançado]
+## 28/11/26: Lucas Neves — v13.1.0
 
 >- feat: contrato `ParametroRemoto` no `shared` (M12, RF14), com o `ParametrosDoPedidoDTO`: buscar os parâmetros dos pedidos que valem agora (percentual do sinal e valor a partir do qual a encomenda pede sinal) e mudar o percentual do sinal. O `ParametroRemotoImpl` passa a chamada para o `ParametroService`, que lê no banco o papel de quem pede (Administrativo ou Super Admin) e confere o percentual (0 a 100, até 2 casas).
 >- feat: o `AppServidor` publica o `ParametroRemoto` junto com os pedidos e os pagamentos, com o **mesmo** `ParametroService` que o `PedidoService` consulta: o percentual que o gerente muda vale no próximo pedido liberado, sem reiniciar o servidor. `ConexaoHost.parametros()` na estação.
