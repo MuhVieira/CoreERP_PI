@@ -5,9 +5,9 @@ import coreerp.visual.SeloStatus;
 /**
  * Como cada status do pedido aparece na tela (texto e cor do selo).
  *
- * <p>Os nomes são os mesmos do {@code StatusPedido} que a Dupla 1 criou
- * ({@code AGUARDANDO_PAGAMENTO}, {@code EM_PRODUCAO}...). Quando o {@code StatusPedido}
- * for para o módulo {@code shared}, esta classe pode virar só um método de lá.</p>
+ * <p>Os nomes são os mesmos do {@link StatusPedido} do {@code shared}, e {@link #de(StatusPedido)}
+ * converte o status que vem do servidor. O texto e a cor ficam aqui, na estação, porque o
+ * {@code shared} não conhece a parte visual.</p>
  */
 public enum StatusExibicao {
 
@@ -30,6 +30,16 @@ public enum StatusExibicao {
     StatusExibicao(String texto, SeloStatus.Tom tom) {
         this.texto = texto;
         this.tom = tom;
+    }
+
+    /**
+     * Converte o status que vem no {@code PedidoDTO}.
+     *
+     * @param status o status do pedido
+     * @return como esse status aparece na tela
+     */
+    public static StatusExibicao de(StatusPedido status) {
+        return valueOf(status.name());
     }
 
     /**

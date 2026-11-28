@@ -1,8 +1,18 @@
 package coreerp.pedido;
 
+import coreerp.pagamento.FormaPagamento;
+import coreerp.pagamento.NovoPagamentoDTO;
+import coreerp.pagamento.PagamentoDTO;
+import coreerp.pagamento.PagamentoRemoto;
+import coreerp.pagamento.TipoPagamento;
+import coreerp.principal.ConexaoHost;
+import coreerp.principal.Sessao;
+import coreerp.usuario.Papel;
+import coreerp.usuario.UsuarioDTO;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
 import coreerp.visual.Botao;
+import coreerp.visual.Campos;
 import coreerp.visual.Cartao;
 import coreerp.visual.Formatos;
 import coreerp.visual.Icone;
@@ -12,168 +22,159 @@ import coreerp.visual.Tema;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
+import javax.swing.SwingWorker;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.util.ArrayList;
+import java.text.NumberFormat;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 
 /**
- * Detalhe do pedido (prancheta 2 do design): linha do tempo do status, itens com
- * personalização e restrições, cliente, pagamentos com saldo devedor e lucro real do pedido.
+ * Detalhe do pedido (prancheta 2 do design): linha do tempo do status, itens com as observações,
+ * cliente, pagamentos com saldo devedor e o que a loja recebe depois das taxas.
  *
- * <p>Os botões funcionam com os dados de exemplo: aprovar e avançar o status, registrar
- * pagamento (o saldo cai) e cancelar com motivo. As regras aparecem na tela:</p>
+ * <p>O pedido e o histórico de pagamentos vêm do servidor ({@link PedidoRemoto} e
+ * {@link PagamentoRemoto}). Cada botão chama o servidor dentro de um {@link SwingWorker}, e depois
+ * a tela busca o pedido de novo. As regras são conferidas no servidor; quando uma delas impede a
+ * ação, a mensagem dele aparece para o operador:</p>
  * <ul>
- *   <li>RN02: grande encomenda sem 50% de sinal fica bloqueada e não vai para a cozinha;</li>
- *   <li>RN04: só conclui com saldo zero;</li>
- *   <li>RN07: remover ingrediente não muda o preço; restrição alimentar em destaque vermelho.</li>
+ *   <li>RN02: a grande encomenda sem o sinal mínimo fica bloqueada e não vai para a cozinha;</li>
+ *   <li>RN04: só conclui com saldo zero, ou com a exceção do Administrativo, com justificativa;</li>
+ *   <li>RN08: cancelar um pedido que já entrou em produção registra a perda dos insumos;</li>
+ *   <li>RN10: falta de estoque aparece num alerta antes de liberar para a cozinha.</li>
  * </ul>
- *
- * <p>Quando a Dupla 1 terminar o {@code PedidoService}, os dados de exemplo saem e cada
- * botão chama o service (dentro de um SwingWorker). As regras ficam no Host, não aqui.</p>
  */
 public class TelaDetalhePedido extends JPanel {
 
-    // --- dados de exemplo do pedido #1052 (Mariana Souza · Festa) ---------------------------
-
-    private record Adicional(String texto, BigDecimal preco) { }
-
-    private record Item(int qtd, String nome, String detalhe, BigDecimal preco,
-                        List<Adicional> adicionais, List<String> removidos, String restricao) { }
-
-    private record Pagamento(String forma, String quando, BigDecimal valor) { }
-
-    private static final BigDecimal PERCENTUAL_SINAL = new BigDecimal("50");    // virá do ParametroService (M12)
-    private static final BigDecimal LIMITE_GRANDE_ENCOMENDA = new BigDecimal("500.00"); // também do M12
-
-    private final int numero;
-    private final String cliente;
-    private final String telefone;
-    private final boolean entrega;
-    private final BigDecimal taxaEntrega;
+    private final PedidoRemoto pedidos;
+    private final PagamentoRemoto pagamentosRemoto;
     private final Runnable voltar;
-    private final List<Item> itens = new ArrayList<>();
-    private final List<Pagamento> pagamentos = new ArrayList<>();
-    private final boolean grandeEncomenda;
-    private final boolean exemploCompleto;
-    private StatusExibicao status;
-    private String motivoCancelamento;
+    private PedidoDTO pedido;
+    private List<PagamentoDTO> pagamentos = List.of();
+    private boolean pagamentosCarregados;
+    private boolean ocupado;
+    private String falha;
 
     /**
-     * Cria o detalhe a partir do pedido escolhido na lista.
-     *
-     * <p>O #1052 tem o exemplo completo do design (adicional, ingrediente removido,
-     * restrição alimentar). Os outros mostram os dados que a lista tem.</p>
+     * Cria o detalhe a partir do pedido escolhido na lista e busca no servidor a versão atual e os
+     * pagamentos.
      *
      * @param pedido o pedido escolhido na lista
      * @param voltar o que fazer em "Voltar para pedidos"
      */
-    TelaDetalhePedido(TelaPedidos.PedidoResumo pedido, Runnable voltar) {
+    TelaDetalhePedido(PedidoDTO pedido, Runnable voltar) {
         super(new BorderLayout());
-        this.numero = pedido.numero();
-        this.cliente = pedido.cliente();
-        this.telefone = pedido.telefone();
-        this.entrega = pedido.comoEntrega().startsWith("Entrega");
-        this.taxaEntrega = entrega ? new BigDecimal("12.00") : BigDecimal.ZERO;
+        this.pedidos = ConexaoHost.pedidos();
+        this.pagamentosRemoto = ConexaoHost.pagamentos();
+        this.pedido = pedido;
         this.voltar = voltar;
-        this.status = pedido.status();
-        this.grandeEncomenda = pedido.total().compareTo(LIMITE_GRANDE_ENCOMENDA) > 0 || numero == 1052;
-        this.exemploCompleto = numero == 1052;
         setOpaque(false);
-
-        if (exemploCompleto) {
-            preencherExemploCompleto();
-        } else {
-            itens.add(new Item(1, pedido.itens(), pedido.comoEntrega(), pedido.total().subtract(taxaEntrega),
-                    List.of(), List.of(), null));
-            if (pedido.pago().signum() > 0) {
-                pagamentos.add(new Pagamento("Pix", "registrado no pedido", pedido.pago()));
-            }
-        }
         montar();
+        recarregar();
     }
 
-    private void preencherExemploCompleto() {
-        itens.add(new Item(1, "Bolo de festa 2 kg", "Massa de chocolate · recheio de brigadeiro", new BigDecimal("260.00"),
-                List.of(new Adicional("Morango", new BigDecimal("18.00"))), List.of("Sem coco"),
-                "Vai em destaque na comanda. A ficha técnica deste bolo já desconta o coco ralado da baixa de estoque."));
-        itens.add(new Item(1, "Brigadeiro gourmet · cento", "Forminha nº 4", new BigDecimal("190.00"),
-                List.of(), List.of(), null));
-        pagamentos.add(new Pagamento("Pix · sinal", "12/10/2026 09:14", new BigDecimal("240.00")));
-    }
+    private record Carga(PedidoDTO pedido, List<PagamentoDTO> pagamentos) { }
 
-    // ------------------------------------------------------------------
-    // Contas (no sistema final, quem calcula é o Host)
-    // ------------------------------------------------------------------
-
-    private BigDecimal subtotal() {
-        BigDecimal s = BigDecimal.ZERO;
-        for (Item i : itens) {
-            s = s.add(i.preco().multiply(BigDecimal.valueOf(i.qtd())));
-            for (Adicional a : i.adicionais()) {
-                s = s.add(a.preco());
+    private void recarregar() {
+        int id = pedido.id();
+        new SwingWorker<Carga, Void>() {
+            @Override
+            protected Carga doInBackground() throws Exception {
+                return new Carga(pedidos.buscar(id), pagamentosRemoto.listarDoPedido(id));
             }
-        }
-        return s;
+
+            @Override
+            protected void done() {
+                try {
+                    Carga carga = get();
+                    pedido = carga.pedido();
+                    pagamentos = carga.pagamentos();
+                    pagamentosCarregados = true;
+                    falha = null;
+                } catch (ExecutionException e) {
+                    falha = TelaPedidos.mensagemDeFalha(e.getCause());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                ocupado = false;
+                montar();
+            }
+        }.execute();
     }
 
-    private BigDecimal total() {
-        return subtotal().add(taxaEntrega);
+    @FunctionalInterface
+    private interface Chamada<T> {
+        T executar() throws Exception;
     }
 
-    private BigDecimal pago() {
-        return pagamentos.stream().map(Pagamento::valor).reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
+    private <T> void noServidor(String titulo, Chamada<T> chamada, Consumer<T> depois) {
+        ocupado = true;
+        montar();
+        new SwingWorker<T, Void>() {
+            @Override
+            protected T doInBackground() throws Exception {
+                return chamada.executar();
+            }
 
-    private BigDecimal saldo() {
-        return total().subtract(pago());
+            @Override
+            protected void done() {
+                try {
+                    depois.accept(get());
+                } catch (ExecutionException e) {
+                    JOptionPane.showMessageDialog(TelaDetalhePedido.this, TelaPedidos.mensagemDeFalha(e.getCause()),
+                            titulo, JOptionPane.WARNING_MESSAGE);
+                    recarregar();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
     }
-
-    private BigDecimal sinalMinimo() {
-        return total().multiply(PERCENTUAL_SINAL).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-    }
-
-    private boolean bloqueadoSemSinal() {
-        return grandeEncomenda && status == StatusExibicao.AGUARDANDO_PAGAMENTO && pago().compareTo(sinalMinimo()) < 0;
-    }
-
-    // ------------------------------------------------------------------
-    // Montagem (refeita a cada mudança de status ou pagamento)
-    // ------------------------------------------------------------------
 
     private void montar() {
         removeAll();
-        JPanel pagina = new JPanel(new BorderLayout(Tema.SP_6, Tema.SP_5));
-        pagina.setOpaque(false);
-
         JPanel topo = Blocos.coluna(Tema.SP_4, Blocos.link("Voltar para pedidos", Icone.ARROW_LEFT, voltar), criarTitulo());
-        if (bloqueadoSemSinal()) {
+        if (falha != null) {
             topo = Blocos.coluna(Tema.SP_4, topo, new Alerta(Alerta.Tipo.PERIGO,
-                    "Bloqueado: falta " + Formatos.moeda(sinalMinimo().subtract(pago())) + " de sinal para ir para a cozinha",
-                    "Grande encomenda exige " + PERCENTUAL_SINAL + "% de sinal (RN02). Registre o pagamento para liberar.", null));
+                    "Não foi possível atualizar o pedido pelo servidor", falha, null));
         }
-        if (status == StatusExibicao.CANCELADO) {
+        if (TelaPedidos.faltaSinal(pedido)) {
+            topo = Blocos.coluna(Tema.SP_4, topo, new Alerta(Alerta.Tipo.PERIGO,
+                    "Bloqueado: falta " + Formatos.moeda(pedido.sinalMinimo().subtract(pedido.totalPago()))
+                            + " de sinal para ir para a cozinha",
+                    "A grande encomenda exige " + Formatos.moeda(pedido.sinalMinimo())
+                            + " de sinal (RN02). Registre o pagamento para liberar.", null));
+        }
+        if (pedido.status() == StatusPedido.CANCELADO) {
             topo = Blocos.coluna(Tema.SP_4, topo, new Alerta(Alerta.Tipo.PERIGO, "Pedido cancelado",
-                    "Motivo: " + motivoCancelamento, null));
+                    "Não recebe mais pagamentos nem vai para a cozinha.", null));
         }
 
         JPanel colunas = new JPanel(new BorderLayout(Tema.SP_5, 0));
         colunas.setOpaque(false);
         colunas.add(criarItens(), BorderLayout.CENTER);
-        JPanel direita = Blocos.coluna(Tema.SP_5, criarCliente(), criarPagamentos(), criarLucro());
+        JPanel direita = Blocos.coluna(Tema.SP_5, criarCliente(), criarPagamentos(), criarRecebido());
         direita.setPreferredSize(new Dimension(420, direita.getPreferredSize().height));
         colunas.add(direita, BorderLayout.EAST);
 
@@ -184,42 +185,32 @@ public class TelaDetalhePedido extends JPanel {
     }
 
     private JComponent criarTitulo() {
-        // O número do pedido já aparece no título do cabeçalho; aqui fica o status
-        SeloStatus selo = bloqueadoSemSinal()
+        StatusExibicao status = StatusExibicao.de(pedido.status());
+        SeloStatus selo = TelaPedidos.faltaSinal(pedido)
                 ? new SeloStatus("Bloqueado · sem sinal", SeloStatus.Tom.VERMELHO, Icone.LOCK)
                 : new SeloStatus(status.getTexto(), status.getTom());
-
-        SeloStatus tipo = grandeEncomenda
-                ? new SeloStatus(exemploCompleto ? "Festa · grande encomenda" : "Grande encomenda", SeloStatus.Tom.CINZA, Icone.PARTY_POPPER)
-                : new SeloStatus("Pedido comum", SeloStatus.Tom.CINZA, Icone.SHOPPING_BAG);
-        JLabel criado = Blocos.texto(exemploCompleto ? "Criado em 12/10/2026 às 08:52 pelo WhatsApp · registrado por Leonor"
-                        : "Pedido de exemplo · os detalhes completos virão do PedidoService",
-                Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2);
-        JPanel linha1 = Blocos.linha(Tema.SP_3, selo, tipo);
-        JPanel esquerda = Blocos.coluna(Tema.SP_3, linha1, criado);
+        SeloStatus tipo = switch (pedido.tipo()) {
+            case ENCOMENDA -> pedido.sinalMinimo().signum() > 0
+                    ? new SeloStatus("Grande encomenda", SeloStatus.Tom.CINZA, Icone.PARTY_POPPER)
+                    : new SeloStatus("Encomenda", SeloStatus.Tom.CINZA, Icone.PARTY_POPPER);
+            case BALCAO -> new SeloStatus("Balcão", SeloStatus.Tom.CINZA, Icone.SHOPPING_BAG);
+        };
+        JLabel criado = Blocos.texto("Registrado em " + Formatos.dataHora(pedido.dataHora()) + " · "
+                + TelaPedidos.comoEntrega(pedido), Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2);
+        JPanel esquerda = Blocos.coluna(Tema.SP_3, Blocos.linha(Tema.SP_3, selo, tipo), criado);
 
         JPanel botoes = new JPanel(new FlowLayout(FlowLayout.RIGHT, Tema.SP_3, 0));
         botoes.setOpaque(false);
-        if (status != StatusExibicao.CONCLUIDO && status != StatusExibicao.CANCELADO) {
+        if (!pedido.status().isFinal()) {
             Botao cancelar = new Botao("Cancelar pedido", Icone.BAN, Botao.Estilo.SECUNDARIO_PERIGO);
+            cancelar.setEnabled(!ocupado);
             cancelar.addActionListener(e -> cancelar());
             botoes.add(cancelar);
         }
-        Botao imprimir = new Botao("Imprimir comanda", Icone.PRINTER, Botao.Estilo.SECUNDARIO);
-        imprimir.addActionListener(e -> JOptionPane.showMessageDialog(this,
-                "A comanda sai em tela ou PDF no MVP (impressão térmica fica como melhoria).",
-                "Imprimir comanda", JOptionPane.INFORMATION_MESSAGE));
-        botoes.add(imprimir);
-        String textoAvancar = switch (status) {
-            case AGUARDANDO_PAGAMENTO -> "Aprovar e enviar para produção";
-            case EM_PRODUCAO -> "Marcar como pronto";
-            case PRONTO -> "Saiu para entrega";
-            case EM_ROTA -> "Concluir pedido";
-            default -> null;
-        };
+        String textoAvancar = textoDoAvanco(pedido.status(), pedido.formaEntrega());
         if (textoAvancar != null) {
             Botao avancar = new Botao(textoAvancar, Icone.CHEF_HAT, Botao.Estilo.PRIMARIO);
-            avancar.setEnabled(!bloqueadoSemSinal());
+            avancar.setEnabled(!ocupado && !TelaPedidos.faltaSinal(pedido));
             avancar.addActionListener(e -> avancar());
             botoes.add(avancar);
         }
@@ -233,51 +224,42 @@ public class TelaDetalhePedido extends JPanel {
     private JComponent criarAndamento() {
         Cartao c = new Cartao(new BorderLayout(0, Tema.SP_4));
         c.add(Blocos.tituloCartao("Andamento"), BorderLayout.NORTH);
-        c.add(new LinhaDoTempo(status), BorderLayout.CENTER);
+        c.add(new LinhaDoTempo(pedido.status(), pedido.dataHora()), BorderLayout.CENTER);
         return c;
     }
 
     private JComponent criarItens() {
         Cartao c = new Cartao(null);
         c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
-        int quantidade = itens.stream().mapToInt(Item::qtd).sum();
+        int quantidade = pedido.itens().stream().mapToInt(ItemPedidoDTO::quantidade).sum();
         c.add(Blocos.esquerdaDireita(Blocos.tituloCartao("Itens"),
-                Blocos.texto(quantidade + " itens", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2)));
+                Blocos.texto(quantidade + (quantidade == 1 ? " unidade" : " unidades"),
+                        Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2)));
 
-        for (Item item : itens) {
+        for (ItemPedidoDTO item : pedido.itens()) {
             c.add(Box.createVerticalStrut(Tema.SP_4));
             c.add(Blocos.divisoria());
             c.add(Box.createVerticalStrut(Tema.SP_4));
-            JLabel nome = Blocos.texto(item.qtd() + "×  " + item.nome(), Tema.Peso.SEMINEGRITO, Tema.FS_H3, Tema.TEXTO_1);
-            c.add(Blocos.esquerdaDireita(nome, Blocos.texto(Formatos.moeda(item.preco()), Tema.Peso.MEDIO, Tema.FS_CORPO, Tema.TEXTO_1)));
-            c.add(recuo(Blocos.texto(item.detalhe(), Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2)));
-            for (Adicional a : item.adicionais()) {
-                c.add(Box.createVerticalStrut(Tema.SP_2));
-                JPanel l = Blocos.linha(Tema.SP_3, new SeloStatus(a.texto(), SeloStatus.Tom.VERDE, Icone.PLUS),
-                        Blocos.texto("Adicional", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2));
-                c.add(recuo(Blocos.esquerdaDireita(l, Blocos.texto(Formatos.moeda(a.preco()), Tema.Peso.MEDIO, Tema.FS_CORPO, Tema.TEXTO_1))));
-            }
-            for (String r : item.removidos()) {
-                c.add(Box.createVerticalStrut(Tema.SP_2));
-                JPanel l = Blocos.linha(Tema.SP_3, new SeloStatus(r, SeloStatus.Tom.CINZA, Icone.MINUS),
-                        Blocos.texto("Ingrediente removido · não muda o preço (RN07)", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2));
-                c.add(recuo(Blocos.esquerdaDireita(l, Blocos.texto("—", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_3))));
-            }
-            if (item.restricao() != null) {
+            JLabel nome = Blocos.texto(item.quantidade() + "×  " + item.produto(), Tema.Peso.SEMINEGRITO, Tema.FS_H3, Tema.TEXTO_1);
+            c.add(Blocos.esquerdaDireita(nome, Blocos.texto(Formatos.moeda(item.subtotal()), Tema.Peso.MEDIO, Tema.FS_CORPO, Tema.TEXTO_1)));
+            c.add(recuo(Blocos.texto(Formatos.moeda(item.precoUnitario()) + " cada", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2)));
+            if (item.observacao() != null && !item.observacao().isBlank()) {
                 c.add(Box.createVerticalStrut(Tema.SP_3));
-                Alerta restricao = new Alerta(Alerta.Tipo.PERIGO, "Restrição alimentar: "
-                        + item.removidos().get(0).toLowerCase(), item.restricao(), null);
-                c.add(recuo(restricao));
+                c.add(recuo(new Alerta(Alerta.Tipo.ATENCAO, "Restrições e personalizações", item.observacao(), null)));
             }
+        }
+        if (pedido.observacoes() != null && !pedido.observacoes().isBlank()) {
+            c.add(Box.createVerticalStrut(Tema.SP_4));
+            c.add(Blocos.divisoria());
+            c.add(Box.createVerticalStrut(Tema.SP_4));
+            c.add(Blocos.texto("Observações do pedido", Tema.Peso.SEMINEGRITO, Tema.FS_CORPO, Tema.TEXTO_1));
+            c.add(Box.createVerticalStrut(Tema.SP_2));
+            c.add(Blocos.texto(pedido.observacoes(), Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2));
         }
         c.add(Box.createVerticalStrut(Tema.SP_4));
         c.add(Blocos.divisoria());
         c.add(Box.createVerticalStrut(Tema.SP_4));
-        c.add(Blocos.linhaValor("Subtotal", Formatos.moeda(subtotal()), false));
-        c.add(Box.createVerticalStrut(Tema.SP_2));
-        c.add(Blocos.linhaValor("Taxa de entrega", Formatos.moeda(taxaEntrega), false));
-        c.add(Box.createVerticalStrut(Tema.SP_2));
-        c.add(Blocos.linhaValor("Total", Formatos.moeda(total()), true));
+        c.add(Blocos.linhaValor("Total", Formatos.moeda(pedido.total()), true));
         alinharEsquerda(c);
         JPanel topo = new JPanel(new BorderLayout());
         topo.setOpaque(false);
@@ -288,26 +270,23 @@ public class TelaDetalhePedido extends JPanel {
     private JComponent criarCliente() {
         Cartao c = new Cartao(null);
         c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
-        c.add(Blocos.esquerdaDireita(Blocos.tituloCartao("Cliente"), exemploCompleto
-                ? new SeloStatus("Recorrente · 7 pedidos", SeloStatus.Tom.VERDE, Icone.REPEAT) : null));
+        c.add(Blocos.tituloCartao("Cliente"));
         c.add(Box.createVerticalStrut(Tema.SP_3));
-        c.add(Blocos.texto(cliente, Tema.Peso.SEMINEGRITO, Tema.FS_H3 + 1, Tema.TEXTO_1));
+        c.add(Blocos.texto(pedido.cliente(), Tema.Peso.SEMINEGRITO, Tema.FS_H3 + 1, Tema.TEXTO_1));
         c.add(Box.createVerticalStrut(Tema.SP_3));
-        JLabel fone = Blocos.texto(telefone, Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_1);
+        JLabel fone = Blocos.texto(pedido.telefone() == null ? "Sem telefone no cadastro" : TelaPedidos.telefone(pedido.telefone()),
+                Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_1);
         fone.setIcon(Icone.PHONE.icone(16, Tema.TEXTO_2));
         fone.setIconTextGap(Tema.SP_2);
-        c.add(Blocos.linha(Tema.SP_3, fone, Blocos.link("Abrir WhatsApp", null, () -> { })));
+        c.add(fone);
         c.add(Box.createVerticalStrut(Tema.SP_2));
-        String textoEndereco = !entrega ? "Retirada no balcão"
-                : exemploCompleto ? "<html>Rua das Acácias, 214, ap. 32<br>Jardim Primavera</html>" : "Endereço do cadastro do cliente";
-        JLabel endereco = Blocos.texto(textoEndereco,
-                Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_1);
+        String textoEndereco = pedido.formaEntrega() == FormaEntrega.RETIRADA ? "Retirada no balcão"
+                : "<html>" + (pedido.endereco() == null ? "Endereço não informado" : pedido.endereco())
+                + (pedido.bairro() == null ? "" : "<br>" + pedido.bairro()) + "</html>";
+        JLabel endereco = Blocos.texto(textoEndereco, Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_1);
         endereco.setIcon(Icone.MAP_PIN.icone(16, Tema.TEXTO_2));
         endereco.setIconTextGap(Tema.SP_2);
         c.add(endereco);
-        c.add(Box.createVerticalStrut(Tema.SP_3));
-        JLabel historico = Blocos.link("Ver histórico de pedidos", null, () -> { });
-        c.add(historico);
         alinharEsquerda(c);
         return c;
     }
@@ -317,34 +296,56 @@ public class TelaDetalhePedido extends JPanel {
         c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
         c.add(Blocos.tituloCartao("Pagamentos"));
         c.add(Box.createVerticalStrut(Tema.SP_4));
-        c.add(Blocos.linhaValor("Total do pedido", Formatos.moeda(total()), false));
-        for (Pagamento p : pagamentos) {
+        c.add(Blocos.linhaValor("Total do pedido", Formatos.moeda(pedido.total()), false));
+        if (!pagamentosCarregados) {
+            c.add(Box.createVerticalStrut(Tema.SP_3));
+            c.add(Blocos.texto(falha == null ? "Buscando os pagamentos..." : "Pagamentos indisponíveis sem o servidor.",
+                    Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2));
+        } else if (pagamentos.isEmpty()) {
+            c.add(Box.createVerticalStrut(Tema.SP_3));
+            c.add(Blocos.texto("Nenhum pagamento registrado.", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2));
+        }
+        for (PagamentoDTO p : pagamentos) {
             c.add(Box.createVerticalStrut(Tema.SP_3));
             c.add(Blocos.divisoria());
             c.add(Box.createVerticalStrut(Tema.SP_3));
-            JLabel forma = Blocos.texto("<html>" + p.forma() + "<br><span style='font-size:9px;color:#64748B'>"
-                    + p.quando() + "</span></html>", Tema.Peso.MEDIO, Tema.FS_CORPO, Tema.TEXTO_1);
-            forma.setIcon(Icone.QR_CODE.icone(18, new Color(0x166534)));
+            JLabel forma = Blocos.texto("<html>" + p.forma().getNomeExibicao() + " · " + p.tipo().getNomeExibicao()
+                    + "<br><span style='font-size:9px;color:#64748B'>" + Formatos.dataHora(p.dataHora())
+                    + "</span></html>", Tema.Peso.MEDIO, Tema.FS_CORPO, Tema.TEXTO_1);
+            forma.setIcon(iconeDaForma(p.forma()).icone(18, new Color(0x166534)));
             forma.setIconTextGap(Tema.SP_3);
-            c.add(Blocos.esquerdaDireita(forma, Blocos.texto(Formatos.moeda(p.valor()), Tema.Peso.MEDIO, Tema.FS_CORPO, Tema.TEXTO_1)));
+            c.add(Blocos.esquerdaDireita(forma, Blocos.texto(Formatos.moeda(p.valorPago()), Tema.Peso.MEDIO, Tema.FS_CORPO, Tema.TEXTO_1)));
         }
         c.add(Box.createVerticalStrut(Tema.SP_3));
         c.add(Blocos.divisoria());
         c.add(Box.createVerticalStrut(Tema.SP_3));
-        JLabel saldo = Blocos.texto(Formatos.moeda(saldo()), Tema.Peso.SEMINEGRITO, 24f,
-                saldo().signum() > 0 ? Tema.TEXTO_1 : new Color(0x166534));
-        c.add(Blocos.esquerdaDireita(Blocos.texto("Saldo devedor", Tema.Peso.SEMINEGRITO, Tema.FS_CORPO, Tema.TEXTO_1), saldo));
-        c.add(Box.createVerticalStrut(Tema.SP_3));
 
-        boolean sinalOk = pago().compareTo(sinalMinimo()) >= 0;
-        String textoSinal = "Sinal mínimo (" + PERCENTUAL_SINAL + "%): " + Formatos.moeda(sinalMinimo())
-                + (sinalOk ? " · pago" : " · falta " + Formatos.moeda(sinalMinimo().subtract(pago())));
-        c.add(new SeloStatus(textoSinal, sinalOk ? SeloStatus.Tom.VERDE : SeloStatus.Tom.VERMELHO,
-                sinalOk ? Icone.CIRCLE_CHECK : Icone.LOCK));
+        if (pedido.status() == StatusPedido.CANCELADO) {
+            c.add(Blocos.linhaValor("Total pago", Formatos.moeda(pedido.totalPago()), true));
+            c.add(Box.createVerticalStrut(Tema.SP_3));
+            c.add(new SeloStatus("Pedido cancelado · sem saldo a receber", SeloStatus.Tom.CINZA, Icone.BAN));
+            alinharEsquerda(c);
+            return c;
+        }
 
-        if (saldo().signum() > 0 && status != StatusExibicao.CANCELADO) {
+        BigDecimal saldo = pedido.saldoDevedor();
+        JLabel valorSaldo = Blocos.texto(Formatos.moeda(saldo), Tema.Peso.SEMINEGRITO, 24f,
+                saldo.signum() > 0 ? Tema.TEXTO_1 : new Color(0x166534));
+        c.add(Blocos.esquerdaDireita(Blocos.texto("Saldo devedor", Tema.Peso.SEMINEGRITO, Tema.FS_CORPO, Tema.TEXTO_1), valorSaldo));
+
+        if (pedido.sinalMinimo().signum() > 0) {
+            c.add(Box.createVerticalStrut(Tema.SP_3));
+            boolean sinalOk = pedido.totalPago().compareTo(pedido.sinalMinimo()) >= 0;
+            String textoSinal = "Sinal mínimo: " + Formatos.moeda(pedido.sinalMinimo())
+                    + (sinalOk ? " · pago" : " · falta " + Formatos.moeda(pedido.sinalMinimo().subtract(pedido.totalPago())));
+            c.add(new SeloStatus(textoSinal, sinalOk ? SeloStatus.Tom.VERDE : SeloStatus.Tom.VERMELHO,
+                    sinalOk ? Icone.CIRCLE_CHECK : Icone.LOCK));
+        }
+
+        if (saldo.signum() > 0 && !pedido.status().isFinal()) {
             c.add(Box.createVerticalStrut(Tema.SP_4));
             Botao registrar = new Botao("Registrar pagamento", Icone.BANKNOTE, Botao.Estilo.SECUNDARIO);
+            registrar.setEnabled(!ocupado && pagamentosCarregados);
             registrar.addActionListener(e -> registrarPagamento());
             c.add(registrar);
         }
@@ -352,101 +353,252 @@ public class TelaDetalhePedido extends JPanel {
         return c;
     }
 
-    private JComponent criarLucro() {
-        // D3: lucro real = receita − taxa da forma de pagamento − insumos/embalagem (ficha) − entrega − imposto estimado
-        BigDecimal receita = total();
-        BigDecimal taxaPix = receita.multiply(new BigDecimal("0.0099")).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal insumos = exemploCompleto ? new BigDecimal("151.20")   // custo pela ficha técnica (Dupla 2)
-                : subtotal().multiply(new BigDecimal("0.315")).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal imposto = receita.multiply(new BigDecimal("0.06")).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal lucro = receita.subtract(taxaPix).subtract(insumos).subtract(taxaEntrega).subtract(imposto);
-        BigDecimal margem = lucro.multiply(new BigDecimal("100")).divide(receita, 1, RoundingMode.HALF_UP);
+    private JComponent criarRecebido() {
+        BigDecimal taxas = pagamentos.stream().map(PagamentoDTO::taxaAplicada).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal liquido = pagamentos.stream().map(PagamentoDTO::valorLiquido).reduce(BigDecimal.ZERO, BigDecimal::add);
 
         Cartao c = new Cartao(null);
         c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
-        c.add(Blocos.esquerdaDireita(Blocos.tituloCartao("Lucro do pedido"),
-                new SeloStatus(Formatos.percentual(margem) + " de margem", SeloStatus.Tom.VERDE, Icone.TRENDING_UP)));
+        c.add(Blocos.tituloCartao("O que a loja recebe"));
         c.add(Box.createVerticalStrut(Tema.SP_4));
-        c.add(Blocos.linhaValor("Receita", Formatos.moeda(receita), false));
+        c.add(Blocos.linhaValor("Recebido do cliente", Formatos.moeda(pedido.totalPago()), false));
         c.add(Box.createVerticalStrut(Tema.SP_2));
-        c.add(Blocos.linhaValor("Taxa do Pix (0,99%)", "− " + Formatos.moeda(taxaPix), false));
-        c.add(Box.createVerticalStrut(Tema.SP_2));
-        c.add(Blocos.linhaValor("Insumos e embalagem (ficha)", "− " + Formatos.moeda(insumos), false));
-        c.add(Box.createVerticalStrut(Tema.SP_2));
-        if (entrega) {
-            c.add(Blocos.linhaValor("Entrega (Rafael)", "− " + Formatos.moeda(taxaEntrega), false));
-        }
-        c.add(Box.createVerticalStrut(Tema.SP_2));
-        c.add(Blocos.linhaValor("Imposto estimado (6% Simples)", "− " + Formatos.moeda(imposto), false));
+        c.add(Blocos.linhaValor("Taxas das formas de pagamento (RN05)", "− " + Formatos.moeda(taxas), false));
         c.add(Box.createVerticalStrut(Tema.SP_3));
         c.add(Blocos.divisoria());
         c.add(Box.createVerticalStrut(Tema.SP_3));
-        c.add(Blocos.linhaValor("Lucro", Formatos.moeda(lucro), true));
+        c.add(Blocos.linhaValor("Líquido", Formatos.moeda(liquido), true));
         alinharEsquerda(c);
         return c;
     }
 
-    // ------------------------------------------------------------------
-    // Ações
-    // ------------------------------------------------------------------
-
     private void avancar() {
-        if (status == StatusExibicao.EM_ROTA && saldo().signum() > 0) {
+        int id = pedido.id();
+        switch (pedido.status()) {
+            case AGUARDANDO_PAGAMENTO -> noServidor("Enviar para produção", () -> pedidos.verificarFaltas(id),
+                    this::liberarConferindoFaltas);
+            case EM_PRODUCAO -> noServidor("Marcar como pronto", () -> {
+                pedidos.marcarComoPronto(id);
+                return null;
+            }, _ -> recarregar());
+            case PRONTO -> {
+                if (pedido.formaEntrega() == FormaEntrega.ENTREGA) {
+                    noServidor("Saiu para entrega", () -> {
+                        pedidos.sairParaEntrega(id);
+                        return null;
+                    }, _ -> recarregar());
+                } else {
+                    concluir();
+                }
+            }
+            case EM_ROTA -> concluir();
+            default -> { }
+        }
+    }
+
+    private void liberarConferindoFaltas(List<FaltaInsumoDTO> faltas) {
+        boolean confirmou = false;
+        if (!faltas.isEmpty()) {
+            StringBuilder texto = new StringBuilder("Falta estoque para produzir este pedido (RN10):\n\n");
+            for (FaltaInsumoDTO f : faltas) {
+                texto.append("• ").append(f.insumo()).append(": precisa de ")
+                        .append(Formatos.quantidade(f.necessario())).append(' ').append(f.unidadeMedida())
+                        .append(", tem ").append(Formatos.quantidade(f.disponivel())).append('\n');
+            }
+            texto.append("\nEnviar para a cozinha mesmo assim?");
+            int resposta = JOptionPane.showConfirmDialog(this, texto.toString(), "Estoque insuficiente",
+                    JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+            if (resposta != JOptionPane.YES_OPTION) {
+                recarregar();
+                return;
+            }
+            confirmou = true;
+        }
+        boolean comConfirmacao = confirmou;
+        int id = pedido.id();
+        noServidor("Enviar para produção", () -> {
+            pedidos.liberarParaProducao(id, comConfirmacao);
+            return null;
+        }, _ -> {
             JOptionPane.showMessageDialog(this,
-                    "Ainda falta receber " + Formatos.moeda(saldo()) + ".\nRegistre o pagamento antes de concluir (RN04).",
+                    "Pedido enviado para a cozinha. O estoque foi baixado pela ficha técnica (RN03).",
+                    "Enviado para produção", JOptionPane.INFORMATION_MESSAGE);
+            recarregar();
+        });
+    }
+
+    private void concluir() {
+        int id = pedido.id();
+        if (pedido.saldoDevedor().signum() == 0) {
+            noServidor("Concluir pedido", () -> {
+                pedidos.concluir(id);
+                return null;
+            }, _ -> recarregar());
+            return;
+        }
+        String falta = Formatos.moeda(pedido.saldoDevedor());
+        if (!Sessao.temPapel(Papel.ADMINISTRATIVO)) {
+            JOptionPane.showMessageDialog(this, "Ainda falta receber " + falta + ".\n"
+                            + "Registre o pagamento antes de concluir (RN04). Só o Administrativo pode concluir "
+                            + "com saldo devedor, com justificativa.",
                     "Não dá para concluir", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        if (status == StatusExibicao.AGUARDANDO_PAGAMENTO) {
-            JOptionPane.showMessageDialog(this,
-                    "Pedido enviado para a cozinha. A baixa de estoque pela ficha técnica acontece agora (RN03).",
-                    "Enviado para produção", JOptionPane.INFORMATION_MESSAGE);
+        String justificativa = JOptionPane.showInputDialog(this, "Ainda falta receber " + falta + ".\n"
+                        + "Para concluir com saldo devedor (RN04), escreva a justificativa. Ela vai para o log de auditoria.",
+                "Concluir com exceção", JOptionPane.WARNING_MESSAGE);
+        if (justificativa == null || justificativa.isBlank()) {
+            return;
         }
-        status = switch (status) {
-            case AGUARDANDO_PAGAMENTO -> StatusExibicao.EM_PRODUCAO;
-            case EM_PRODUCAO -> StatusExibicao.PRONTO;
-            case PRONTO -> StatusExibicao.EM_ROTA;
-            case EM_ROTA -> StatusExibicao.CONCLUIDO;
-            default -> status;
-        };
-        montar();
+        long quemAutoriza = idDeQuemEstaLogado();
+        String motivo = justificativa.trim();
+        noServidor("Concluir com exceção", () -> {
+            pedidos.concluirComExcecao(id, quemAutoriza, motivo);
+            return null;
+        }, _ -> recarregar());
     }
 
     private void registrarPagamento() {
-        String digitado = JOptionPane.showInputDialog(this, "Valor recebido (saldo: " + Formatos.moeda(saldo()) + "):",
-                saldo().toPlainString().replace('.', ','));
-        if (digitado == null) {
+        BigDecimal saldo = pedido.saldoDevedor();
+        BigDecimal sugerido = TelaPedidos.faltaSinal(pedido)
+                ? pedido.sinalMinimo().subtract(pedido.totalPago()) : saldo;
+        JTextField campoValor = Campos.estilizar(new JTextField(textoDoValor(sugerido)), "0,00");
+        JComboBox<FormaPagamento> campoForma = new JComboBox<>(FormaPagamento.values());
+        campoForma.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> lista, Object valor, int indice,
+                                                          boolean selecionado, boolean focado) {
+                super.getListCellRendererComponent(lista, valor, indice, selecionado, focado);
+                if (valor instanceof FormaPagamento forma) {
+                    setText(forma.getNomeExibicao());
+                }
+                return this;
+            }
+        });
+        campoForma.setSelectedItem(FormaPagamento.PIX);
+        JPanel formulario = new JPanel(new GridLayout(0, 1, 0, Tema.SP_2));
+        formulario.add(new JLabel("Saldo devedor: " + Formatos.moeda(saldo)));
+        formulario.add(new JLabel("Valor recebido:"));
+        formulario.add(campoValor);
+        formulario.add(new JLabel("Forma de pagamento:"));
+        formulario.add(campoForma);
+
+        int resposta = JOptionPane.showConfirmDialog(this, formulario, "Registrar pagamento do pedido #" + pedido.id(),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (resposta != JOptionPane.OK_OPTION) {
             return;
         }
-        try {
-            BigDecimal valor = new BigDecimal(digitado.trim().replace(".", "").replace(',', '.'));
-            if (valor.signum() <= 0 || valor.compareTo(saldo()) > 0) {
-                JOptionPane.showMessageDialog(this, "Digite um valor maior que zero e até o saldo devedor.",
-                        "Valor inválido", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            pagamentos.add(new Pagamento("Pix", "agora", valor));
-            montar();
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(this, "Digite só o número, ex.: 240,00.", "Valor inválido", JOptionPane.WARNING_MESSAGE);
+        BigDecimal valor = lerValor(campoValor.getText());
+        if (valor == null || valor.signum() <= 0 || valor.compareTo(saldo) > 0) {
+            JOptionPane.showMessageDialog(this, "Digite um valor maior que zero e até o saldo devedor, ex.: 240,00.",
+                    "Valor inválido", JOptionPane.WARNING_MESSAGE);
+            return;
         }
+        FormaPagamento forma = (FormaPagamento) campoForma.getSelectedItem();
+        TipoPagamento tipo = tipoDoPagamento(pedido.totalPago(), saldo, valor);
+        NovoPagamentoDTO novo = new NovoPagamentoDTO(pedido.id(), valor, forma, tipo, null);
+        noServidor("Registrar pagamento", () -> pagamentosRemoto.registrar(novo), registrado -> {
+            JOptionPane.showMessageDialog(this, tipo.getNomeExibicao() + " de " + Formatos.moeda(registrado.valorPago())
+                            + " registrado (" + registrado.forma().getNomeExibicao() + ").\nTaxa da forma de pagamento: "
+                            + Formatos.moeda(registrado.taxaAplicada()) + " · líquido: " + Formatos.moeda(registrado.valorLiquido()) + ".",
+                    "Pagamento registrado", JOptionPane.INFORMATION_MESSAGE);
+            recarregar();
+        });
     }
 
     private void cancelar() {
-        String motivo = JOptionPane.showInputDialog(this,
-                "Por que o pedido está sendo cancelado? (obrigatório)", "Cancelar pedido #" + numero, JOptionPane.WARNING_MESSAGE);
-        if (motivo == null || motivo.isBlank()) {
+        int resposta = JOptionPane.showConfirmDialog(this, "Cancelar o pedido #" + pedido.id() + " de " + pedido.cliente() + "?\n"
+                        + "Se ele já entrou em produção, os insumos baixados viram perda (RN08). Não dá para desfazer.",
+                "Cancelar pedido", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (resposta != JOptionPane.YES_OPTION) {
             return;
         }
-        if (status == StatusExibicao.EM_PRODUCAO || status == StatusExibicao.PRONTO) {
-            motivo += " · perda registrada (RN08)";
-        }
-        motivoCancelamento = motivo.trim();
-        status = StatusExibicao.CANCELADO;
-        montar();
+        int id = pedido.id();
+        noServidor("Cancelar pedido", () -> pedidos.cancelar(id), perda -> {
+            JOptionPane.showMessageDialog(this, perda.signum() > 0
+                            ? "Pedido cancelado. Perda de insumos registrada: " + Formatos.moeda(perda) + " (RN08)."
+                            : "Pedido cancelado.",
+                    "Cancelar pedido", JOptionPane.INFORMATION_MESSAGE);
+            recarregar();
+        });
     }
 
-    // ------------------------------------------------------------------
+    private static long idDeQuemEstaLogado() {
+        UsuarioDTO logado = Sessao.usuario();
+        return logado == null ? 0 : logado.id();
+    }
+
+    private static Icone iconeDaForma(FormaPagamento forma) {
+        return switch (forma) {
+            case PIX -> Icone.QR_CODE;
+            case DINHEIRO -> Icone.BANKNOTE;
+            case CARTAO_CREDITO, CARTAO_DEBITO -> Icone.CREDIT_CARD;
+            case BOLETO -> Icone.RECEIPT;
+        };
+    }
+
+    /**
+     * O texto do botão que leva o pedido para a próxima etapa.
+     *
+     * @param status       a etapa atual
+     * @param formaEntrega retirada ou entrega, que decide o que vem depois de "Pronto"
+     * @return o texto do botão, ou {@code null} se o pedido já terminou
+     */
+    static String textoDoAvanco(StatusPedido status, FormaEntrega formaEntrega) {
+        return switch (status) {
+            case AGUARDANDO_PAGAMENTO -> "Enviar para produção";
+            case EM_PRODUCAO -> "Marcar como pronto";
+            case PRONTO -> formaEntrega == FormaEntrega.ENTREGA ? "Saiu para entrega" : "Concluir retirada";
+            case EM_ROTA -> "Concluir pedido";
+            case CONCLUIDO, CANCELADO -> null;
+        };
+    }
+
+    /**
+     * O tipo do pagamento que combina com o valor, como o servidor confere (RN11).
+     *
+     * @param totalPago o que já foi pago no pedido
+     * @param saldo     o saldo devedor antes deste pagamento
+     * @param valor     o valor recebido agora
+     * @return integral se é o primeiro pagamento e quita o pedido, quitação se quita depois de outro
+     *         pagamento, ou sinal se ainda deixa saldo
+     */
+    static TipoPagamento tipoDoPagamento(BigDecimal totalPago, BigDecimal saldo, BigDecimal valor) {
+        if (valor.compareTo(saldo) < 0) {
+            return TipoPagamento.SINAL;
+        }
+        return totalPago.signum() == 0 ? TipoPagamento.INTEGRAL : TipoPagamento.QUITACAO;
+    }
+
+    /**
+     * Escreve um valor em reais sem o símbolo, como no campo: {@code 1.234,56}.
+     *
+     * @param valor o valor
+     * @return o texto com 2 casas
+     */
+    static String textoDoValor(BigDecimal valor) {
+        NumberFormat f = NumberFormat.getNumberInstance(Locale.of("pt", "BR"));
+        f.setMinimumFractionDigits(2);
+        f.setMaximumFractionDigits(2);
+        return f.format(valor);
+    }
+
+    /**
+     * Lê um valor digitado no jeito brasileiro, ex.: "1.234,56" ou "240".
+     *
+     * @param texto o que foi digitado
+     * @return o valor, ou {@code null} se o texto não for um número
+     */
+    static BigDecimal lerValor(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(texto.replaceAll("[^0-9,.-]", "").replace(".", "").replace(',', '.'));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 
     private static JComponent recuo(JComponent c) {
         JPanel p = new JPanel(new BorderLayout());
@@ -458,7 +610,7 @@ public class TelaDetalhePedido extends JPanel {
     }
 
     private static void alinharEsquerda(JPanel painel) {
-        for (java.awt.Component comp : painel.getComponents()) {
+        for (Component comp : painel.getComponents()) {
             if (comp instanceof JComponent j) {
                 j.setAlignmentX(LEFT_ALIGNMENT);
                 if (j instanceof JPanel) {
@@ -468,17 +620,17 @@ public class TelaDetalhePedido extends JPanel {
         }
     }
 
-    // ------------------------------------------------------------------
-
     /** A linha do tempo com os 5 passos do pedido. */
     private static final class LinhaDoTempo extends JComponent {
 
-        private static final String[] PASSOS = {"Aguardando pagamento/aprovação", "Em produção", "Pronto", "Em rota", "Concluído"};
+        private static final String[] PASSOS = {"Aguardando pagamento", "Em produção", "Pronto", "Em rota", "Concluído"};
         private final int atual;
         private final boolean cancelado;
+        private final String registro;
 
-        LinhaDoTempo(StatusExibicao status) {
-            this.cancelado = status == StatusExibicao.CANCELADO;
+        LinhaDoTempo(StatusPedido status, LocalDateTime dataHora) {
+            this.cancelado = status == StatusPedido.CANCELADO;
+            this.registro = Formatos.dataHora(dataHora);
             this.atual = switch (status) {
                 case AGUARDANDO_PAGAMENTO, CANCELADO -> 0;
                 case EM_PRODUCAO -> 1;
@@ -500,7 +652,7 @@ public class TelaDetalhePedido extends JPanel {
             for (int i = 0; i < n; i++) {
                 int cx = i * largura + r + 2;
                 int cy = r + 2;
-                if (i < n - 1) { // linha até o próximo passo
+                if (i < n - 1) {
                     g2.setColor(i < atual ? new Color(0x16A34A) : Tema.BORDA_FORTE);
                     g2.setStroke(new BasicStroke(2));
                     g2.drawLine(cx + r + 6, cy, cx + largura - r - 6, cy);
@@ -538,7 +690,8 @@ public class TelaDetalhePedido extends JPanel {
                 g2.drawString(cortar(texto, fm, largura - 12), cx - r, cy + r + 24);
                 g2.setFont(Tema.fonte(Tema.Peso.REGULAR, Tema.FS_LEGENDA));
                 g2.setColor(Tema.TEXTO_3);
-                g2.drawString(i == 0 ? "12/10/2026 08:52" : (i <= atual ? "agora" : "—"), cx - r, cy + r + 44);
+                String legenda = i == 0 ? registro : feito ? "feito" : agora ? "agora" : "—";
+                g2.drawString(cortar(legenda, g2.getFontMetrics(), largura - 12), cx - r, cy + r + 44);
             }
             g2.dispose();
         }

@@ -1,5 +1,7 @@
 package coreerp.pedido;
 
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.principal.ConexaoHost;
 import coreerp.principal.Tela;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
@@ -15,75 +17,61 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingWorker;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
-import java.math.BigDecimal;
+import java.rmi.RemoteException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutionException;
 
 /**
- * Tela de Pedidos (M05, Dupla 1): a lista de encomendas, com busca e filtro por status.
+ * Tela de Pedidos (M05, Dupla 1): a lista dos pedidos registrados no servidor, com busca e filtro
+ * por status.
  *
  * <p>Esta tela também abre o {@link TelaNovoPedido novo pedido} (botão do cabeçalho)
  * e o {@link TelaDetalhePedido detalhe} (clique numa linha). As três ficam empilhadas num
  * {@link CardLayout}, e "Voltar para pedidos" volta para a lista.</p>
  *
- * <p><b>Dados de exemplo:</b> a lista vem de {@link #pedidosDeExemplo()}. Quando o
- * {@code PedidoService} estiver pronto, troque por uma chamada a ele dentro de um SwingWorker.</p>
+ * <p>A lista vem do {@link PedidoRemoto} sempre que a tela abre e sempre que o usuário volta do
+ * detalhe ou do novo pedido. Os valores (total, saldo e sinal mínimo) já chegam calculados pelo
+ * servidor no {@link PedidoDTO}; a tela só mostra.</p>
  */
 public class TelaPedidos extends JPanel implements Tela {
 
-    /** Um pedido na lista. Quando existir o {@code PedidoDTO}, ele substitui este record. */
-    record PedidoResumo(int numero, String cliente, String telefone, String entrega, String comoEntrega,
-                        String itens, BigDecimal total, BigDecimal pago, StatusExibicao status, boolean semSinal) {
-        BigDecimal saldo() {
-            return total.subtract(pago);
-        }
-    }
-
+    private final PedidoRemoto pedidos;
     private final CardLayout pilha = new CardLayout();
-    private final Tabela tabela = new Tabela("Pedido", "Cliente", "Entrega", "Itens", "Total", "Saldo", "Status");
-    private final List<PedidoResumo> todos = pedidosDeExemplo();
-    private final List<PedidoResumo> mostrados = new ArrayList<>();
+    private final Tabela tabela = new Tabela("Pedido", "Cliente", "Registro e entrega", "Itens", "Total", "Saldo", "Status");
+    private final List<PedidoDTO> todos = new ArrayList<>();
+    private final List<PedidoDTO> mostrados = new ArrayList<>();
     private final JTextField busca = Campos.busca("Buscar por cliente ou número", 300);
     private final JLabel rodape = Blocos.texto("", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2);
+    private final JPanel areaAlerta = new JPanel(new BorderLayout());
+    private final JPanel areaChips = new JPanel(new BorderLayout());
     private String filtroStatus = "Todos";
     private final TelaNovoPedido novoPedido = new TelaNovoPedido(this::voltarParaLista);
-    private String parte = "lista";          // "lista", "novo" ou "detalhe"
+    private TelaDetalhePedido detalheAberto;
+    private String parte = "lista";
     private int numeroAberto;
     private Runnable atualizarCabecalho = () -> { };
 
-    /** Monta a tela de pedidos. */
+    /** Monta a tela de pedidos. Os pedidos são buscados no servidor em {@link #aoAbrir()}. */
     public TelaPedidos() {
+        this.pedidos = ConexaoHost.pedidos();
         setLayout(pilha);
         setOpaque(false);
         add(criarLista(), "lista");
         add(novoPedido, "novo");
-        filtrar();
     }
 
-    // ------------------------------------------------------------------
-
     private JComponent criarLista() {
-        long semSinal = todos.stream().filter(PedidoResumo::semSinal).count();
-        Alerta alerta = new Alerta(Alerta.Tipo.ATENCAO, semSinal == 1
-                ? "1 pedido desta semana está sem sinal e não pode ir para a cozinha."
-                : semSinal + " pedidos desta semana estão sem sinal e não podem ir para a cozinha.",
-                null, "Ver pedidos sem sinal");
-
-        Chips chips = new Chips(texto -> {
-            filtroStatus = texto;
-            filtrar();
-        });
-        chips.adicionar("Todos", todos.size(), null);
-        for (StatusExibicao s : StatusExibicao.values()) {
-            long n = todos.stream().filter(p -> p.status() == s).count();
-            chips.adicionar(s.getTexto(), (int) n, s.getTom());
-        }
+        areaAlerta.setOpaque(false);
+        areaChips.setOpaque(false);
+        montarChips();
 
         busca.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { filtrar(); }
@@ -92,47 +80,116 @@ public class TelaPedidos extends JPanel implements Tela {
         });
 
         tabela.colunaDireita(4, 5);
-        tabela.largura(0, 90, false).largura(1, 200, false).largura(2, 190, false)
-                .largura(3, 180, false).largura(4, 125, false).largura(5, 125, false).largura(6, 215, false);
+        tabela.largura(0, 90, false).largura(1, 200, false).largura(2, 210, false)
+                .largura(3, 200, false).largura(4, 125, false).largura(5, 125, false).largura(6, 215, false);
         tabela.aoClicarNaLinha(linha -> abrirDetalhe(mostrados.get(linha)));
 
-        JPanel barra = Blocos.coluna(Tema.SP_3, busca, chips);
+        JPanel barra = Blocos.coluna(Tema.SP_3, busca, areaChips);
         JPanel pagina = new JPanel(new BorderLayout(0, Tema.SP_5));
         pagina.setOpaque(false);
-        pagina.add(alerta, BorderLayout.NORTH);
+        pagina.add(areaAlerta, BorderLayout.NORTH);
         pagina.add(tabela.emCartao(barra, rodape), BorderLayout.CENTER);
         return pagina;
+    }
+
+    /** Busca os pedidos no servidor e redesenha a lista. */
+    private void recarregar() {
+        rodape.setText("Buscando os pedidos no servidor...");
+        new SwingWorker<List<PedidoDTO>, Void>() {
+            @Override
+            protected List<PedidoDTO> doInBackground() throws Exception {
+                return pedidos.listarPedidos();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    mostrarPedidos(get());
+                } catch (ExecutionException e) {
+                    mostrarFalha(e.getCause());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
+    private void mostrarPedidos(List<PedidoDTO> doServidor) {
+        todos.clear();
+        todos.addAll(doServidor.reversed());
+        long semSinal = todos.stream().filter(TelaPedidos::faltaSinal).count();
+        trocarAlerta(semSinal == 0 ? null : new Alerta(Alerta.Tipo.ATENCAO, semSinal == 1
+                ? "1 grande encomenda está sem o sinal mínimo e não pode ir para a cozinha (RN02)."
+                : semSinal + " grandes encomendas estão sem o sinal mínimo e não podem ir para a cozinha (RN02).",
+                null, null));
+        montarChips();
+        filtrar();
+    }
+
+    private void mostrarFalha(Throwable causa) {
+        todos.clear();
+        trocarAlerta(new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar os pedidos do servidor",
+                mensagemDeFalha(causa) + " A lista volta quando a tela for aberta de novo.", null));
+        montarChips();
+        filtrar();
+        rodape.setText("Sem conexão com o servidor.");
+    }
+
+    private void trocarAlerta(JComponent alerta) {
+        areaAlerta.removeAll();
+        if (alerta != null) {
+            areaAlerta.add(alerta, BorderLayout.CENTER);
+        }
+        areaAlerta.revalidate();
+        areaAlerta.repaint();
+    }
+
+    private void montarChips() {
+        filtroStatus = "Todos";
+        Chips chips = new Chips(texto -> {
+            filtroStatus = texto;
+            filtrar();
+        });
+        chips.adicionar("Todos", todos.size(), null);
+        for (StatusExibicao s : StatusExibicao.values()) {
+            long n = todos.stream().filter(p -> StatusExibicao.de(p.status()) == s).count();
+            chips.adicionar(s.getTexto(), (int) n, s.getTom());
+        }
+        areaChips.removeAll();
+        areaChips.add(chips, BorderLayout.CENTER);
+        areaChips.revalidate();
+        areaChips.repaint();
     }
 
     private void filtrar() {
         String termo = busca.getText().trim().toLowerCase(Locale.ROOT);
         mostrados.clear();
         tabela.limpar();
-        for (PedidoResumo p : todos) {
-            boolean passaStatus = filtroStatus.equals("Todos") || p.status().getTexto().equals(filtroStatus);
+        for (PedidoDTO p : todos) {
+            StatusExibicao status = StatusExibicao.de(p.status());
+            boolean passaStatus = filtroStatus.equals("Todos") || status.getTexto().equals(filtroStatus);
             boolean passaBusca = termo.isEmpty() || p.cliente().toLowerCase(Locale.ROOT).contains(termo)
-                    || String.valueOf(p.numero()).contains(termo);
+                    || String.valueOf(p.id()).contains(termo);
             if (passaStatus && passaBusca) {
                 mostrados.add(p);
             }
         }
         for (int i = 0; i < mostrados.size(); i++) {
-            PedidoResumo p = mostrados.get(i);
-            boolean deve = p.saldo().signum() > 0;
-            Tabela.Selo status = p.semSinal()
+            PedidoDTO p = mostrados.get(i);
+            StatusExibicao status = StatusExibicao.de(p.status());
+            boolean semSinal = faltaSinal(p);
+            Tabela.Selo selo = semSinal
                     ? new Tabela.Selo("Bloqueado · sem sinal", SeloStatus.Tom.VERMELHO, Icone.LOCK)
-                    : new Tabela.Selo(p.status().getTexto(), p.status().getTom());
+                    : new Tabela.Selo(status.getTexto(), status.getTom());
             tabela.linha(
-                    new Tabela.Texto("#" + p.numero(), Tema.TEXTO_1, Tema.Peso.SEMINEGRITO),
-                    new Tabela.Duas(p.cliente(), p.telefone()),
-                    new Tabela.Duas(p.entrega(), p.comoEntrega()),
-                    p.itens(),
+                    new Tabela.Texto("#" + p.id(), Tema.TEXTO_1, Tema.Peso.SEMINEGRITO),
+                    new Tabela.Duas(p.cliente(), p.telefone() == null ? "Sem telefone" : telefone(p.telefone())),
+                    new Tabela.Duas(Formatos.dataHora(p.dataHora()), comoEntrega(p)),
+                    resumoDosItens(p.itens()),
                     Tabela.Texto.valor(Formatos.moeda(p.total())),
-                    p.status() == StatusExibicao.CANCELADO ? Tabela.Texto.suave("—")
-                            : deve ? new Tabela.Texto(Formatos.moeda(p.saldo()), Tema.ACAO_PERIGO, Tema.Peso.SEMINEGRITO)
-                            : Tabela.Texto.suave("Pago"),
-                    status);
-            if (p.semSinal()) {
+                    celulaDoSaldo(p),
+                    selo);
+            if (semSinal) {
                 tabela.destacarLinha(i, new Color(0xFFF7F7));
             }
         }
@@ -141,17 +198,31 @@ public class TelaPedidos extends JPanel implements Tela {
         tabela.repaint();
     }
 
-    private void abrirDetalhe(PedidoResumo pedido) {
-        add(new TelaDetalhePedido(pedido, this::voltarParaLista), "detalhe");
-        numeroAberto = pedido.numero();
+    private static Tabela.Texto celulaDoSaldo(PedidoDTO p) {
+        if (p.status() == StatusPedido.CANCELADO) {
+            return Tabela.Texto.suave("—");
+        }
+        if (p.saldoDevedor().signum() > 0) {
+            return new Tabela.Texto(Formatos.moeda(p.saldoDevedor()), Tema.ACAO_PERIGO, Tema.Peso.SEMINEGRITO);
+        }
+        return Tabela.Texto.suave("Pago");
+    }
+
+    private void abrirDetalhe(PedidoDTO pedido) {
+        if (detalheAberto != null) {
+            remove(detalheAberto);
+        }
+        detalheAberto = new TelaDetalhePedido(pedido, this::voltarParaLista);
+        add(detalheAberto, "detalhe");
+        numeroAberto = pedido.id();
         mostrarParte("detalhe");
     }
 
     private void voltarParaLista() {
         mostrarParte("lista");
+        recarregar();
     }
 
-    /** Troca a parte visível e pede para a janela principal redesenhar o cabeçalho. */
     private void mostrarParte(String nova) {
         parte = nova;
         pilha.show(this, nova);
@@ -163,10 +234,6 @@ public class TelaPedidos extends JPanel implements Tela {
     public void acaoPrincipal() {
         mostrarParte("novo");
     }
-
-    // ------------------------------------------------------------------
-    // Cabeçalho: muda conforme a parte aberta (lista, novo pedido, detalhe)
-    // ------------------------------------------------------------------
 
     @Override
     public void conectarCabecalho(Runnable atualizar) {
@@ -191,13 +258,13 @@ public class TelaPedidos extends JPanel implements Tela {
     public String subtitulo() {
         return switch (parte) {
             case "novo" -> "Incluindo um pedido novo: escolha o cliente, os itens e a entrega";
-            case "detalhe" -> "Andamento, itens, pagamentos e lucro deste pedido";
+            case "detalhe" -> "Andamento, itens e pagamentos deste pedido";
             default -> null;
         };
     }
 
     @Override
-    public javax.swing.JComponent direitaDoCabecalho() {
+    public JComponent direitaDoCabecalho() {
         return parte.equals("novo") ? novoPedido.controlesDoCabecalho() : null;
     }
 
@@ -211,36 +278,77 @@ public class TelaPedidos extends JPanel implements Tela {
         voltarParaLista();
     }
 
-    // ------------------------------------------------------------------
-    // Dados de exemplo (seção 9 do contexto do design)
-    // ------------------------------------------------------------------
+    /**
+     * Diz se a grande encomenda ainda está esperando o sinal mínimo para ir à cozinha (RN02).
+     *
+     * @param pedido o pedido do servidor
+     * @return {@code true} se ele aguarda pagamento e o que foi pago não chega ao sinal mínimo
+     */
+    static boolean faltaSinal(PedidoDTO pedido) {
+        return pedido.status() == StatusPedido.AGUARDANDO_PAGAMENTO
+                && pedido.totalPago().compareTo(pedido.sinalMinimo()) < 0;
+    }
 
-    private static List<PedidoResumo> pedidosDeExemplo() {
-        return List.of(
-                new PedidoResumo(1052, "Mariana Souza", "(11) 98421-3307", "sáb 17/10 · 14:20", "Entrega · Jardim Primavera",
-                        "Bolo de festa 2 kg + 1 item", new BigDecimal("480.00"), new BigDecimal("240.00"), StatusExibicao.AGUARDANDO_PAGAMENTO, false),
-                new PedidoResumo(1043, "Patrícia Oliveira", "(11) 98877-6655", "dom 18/10 · 10:00", "Entrega · Centro",
-                        "Bolo de casamento 3 andares", new BigDecimal("1800.00"), BigDecimal.ZERO, StatusExibicao.AGUARDANDO_PAGAMENTO, true),
-                new PedidoResumo(1053, "Fernanda Rocha", "(11) 99145-7780", "sex 16/10 · 16:00", "Retirada no balcão",
-                        "Naked cake 1,5 kg", new BigDecimal("238.00"), BigDecimal.ZERO, StatusExibicao.AGUARDANDO_PAGAMENTO, false),
-                new PedidoResumo(1050, "João Pedro Alves", "(11) 96655-4433", "hoje · 13:30", "Entrega · Jardim Primavera",
-                        "Torta de limão", new BigDecimal("107.00"), new BigDecimal("107.00"), StatusExibicao.EM_PRODUCAO, false),
-                new PedidoResumo(1051, "Beatriz Santos", "(11) 95544-3322", "hoje · 14:00", "Retirada no balcão",
-                        "6× Bolo de pote", new BigDecimal("84.00"), new BigDecimal("84.00"), StatusExibicao.EM_PRODUCAO, false),
-                new PedidoResumo(1042, "Carlos Henrique Lima", "(11) 97330-1122", "hoje · 16:30", "Retirada no balcão",
-                        "2× Brigadeiro gourmet · cento", new BigDecimal("380.00"), new BigDecimal("190.00"), StatusExibicao.EM_PRODUCAO, false),
-                new PedidoResumo(1045, "Lívia Castro", "(11) 99210-4410", "hoje · 14:30", "Entrega · Jardim Primavera",
-                        "Torta de limão", new BigDecimal("107.00"), new BigDecimal("107.00"), StatusExibicao.PRONTO, false),
-                new PedidoResumo(1041, "Mariana Souza", "(11) 98421-3307", "hoje · 17:00", "Retirada no balcão",
-                        "Bolo de festa 2 kg", new BigDecimal("260.00"), new BigDecimal("260.00"), StatusExibicao.PRONTO, false),
-                new PedidoResumo(1044, "Rodrigo Mendes", "(11) 94433-2211", "hoje · 11:00", "Entrega · Vila Nova",
-                        "Bolo de festa 2 kg", new BigDecimal("272.00"), new BigDecimal("179.50"), StatusExibicao.EM_ROTA, false),
-                new PedidoResumo(1040, "Café da Praça ME", "(11) 3214-5566", "ontem · 09:00", "Entrega · Centro",
-                        "20× Bolo de pote", new BigDecimal("292.00"), new BigDecimal("292.00"), StatusExibicao.CONCLUIDO, false),
-                new PedidoResumo(1038, "Beatriz Santos", "(11) 95544-3322", "sex 09/10 · 15:00", "Retirada no balcão",
-                        "Torta de limão", new BigDecimal("95.00"), new BigDecimal("95.00"), StatusExibicao.CONCLUIDO, false),
-                new PedidoResumo(1039, "Fernanda Rocha", "(11) 99145-7780", "sex 09/10 · 18:00", "Entrega · Centro",
-                        "Bolo de pote · 10 un", new BigDecimal("152.00"), BigDecimal.ZERO, StatusExibicao.CANCELADO, false)
-        );
+    /**
+     * Resume os itens numa linha, ex.: "2× Bolo de pote + 1 item".
+     *
+     * @param itens os itens do pedido
+     * @return o primeiro item, com a quantidade quando passa de 1, e quantos itens há além dele
+     */
+    static String resumoDosItens(List<ItemPedidoDTO> itens) {
+        if (itens.isEmpty()) {
+            return "Sem itens";
+        }
+        ItemPedidoDTO primeiro = itens.getFirst();
+        String texto = primeiro.quantidade() > 1 ? primeiro.quantidade() + "× " + primeiro.produto() : primeiro.produto();
+        int outros = itens.size() - 1;
+        if (outros == 0) {
+            return texto;
+        }
+        return texto + " + " + outros + (outros == 1 ? " item" : " itens");
+    }
+
+    /**
+     * Como o pedido chega ao cliente, ex.: "Entrega · Centro".
+     *
+     * @param pedido o pedido do servidor
+     * @return "Retirada no balcão", ou "Entrega" com o bairro quando ele existir
+     */
+    static String comoEntrega(PedidoDTO pedido) {
+        if (pedido.formaEntrega() == FormaEntrega.RETIRADA) {
+            return "Retirada no balcão";
+        }
+        return pedido.bairro() == null || pedido.bairro().isBlank() ? "Entrega" : "Entrega · " + pedido.bairro();
+    }
+
+    /**
+     * Escreve o telefone gravado só com números no jeito de ler, ex.: "(11) 98421-3307".
+     *
+     * @param numeros o telefone como vem do cadastro
+     * @return o celular (11 dígitos) ou o fixo (10 dígitos) com DDD e hífen; outro formato volta igual
+     */
+    static String telefone(String numeros) {
+        return switch (numeros.length()) {
+            case 11 -> "(" + numeros.substring(0, 2) + ") " + numeros.substring(2, 7) + "-" + numeros.substring(7);
+            case 10 -> "(" + numeros.substring(0, 2) + ") " + numeros.substring(2, 6) + "-" + numeros.substring(6);
+            default -> numeros;
+        };
+    }
+
+    /**
+     * A frase para o operador quando uma chamada ao servidor falha.
+     *
+     * @param causa o erro que a chamada lançou
+     * @return a mensagem da regra, ou uma explicação do erro de rede
+     */
+    static String mensagemDeFalha(Throwable causa) {
+        if (causa instanceof RegraDeNegocioException) {
+            return causa.getMessage();
+        }
+        if (causa instanceof RemoteException) {
+            return "Não foi possível falar com o servidor. Confira se o computador do servidor está ligado, "
+                    + "na mesma rede e com o banco conectado.";
+        }
+        return "Erro inesperado: " + causa.getMessage();
     }
 }
