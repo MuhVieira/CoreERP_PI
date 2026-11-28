@@ -333,3 +333,9 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- fix: RN04 e RN08 — pedido cancelado não tem mais saldo devedor nem sinal mínimo. Antes, o `PedidoService` calculava os dois sem olhar o status, e o `PedidoDTO` de um pedido cancelado chegava na estação com o total menos o pago para cobrar (e, na encomenda, com o sinal), embora o pedido cancelado não receba mais pagamento nem vá para a cozinha. Agora `calcularSaldoDevedor` e `calcularSinalMinimo` devolvem `0,00` no cancelado; o `totalPago` continua mostrando o que foi pago, porque a devolução do sinal fica fora do sistema.
 >- test: `PedidoServiceTest` (+1) e `PedidoPelaRedeTest` (+1) com o pedido cancelado. 418 testes, todos verdes.
 ---
+
+## 28/11/26: Lucas Neves — [Não lançado]
+
+>- feat: a aba "Regras de negócio" da `TelaConfiguracoes` (desenho do Guilherme, M12) fala com o servidor pelo `ParametroRemoto`. Ao abrir a tela, o sinal mínimo e o valor da grande encomenda vêm do servidor; "Salvar regras" grava o percentual novo, e quem confere o papel (Administrativo ou Super Admin) e o valor (0 a 100, até 2 casas) é o `ParametroService`. O percentual aceita casas (ex.: 40,5%), e o atalho marcado acompanha o valor. Sem servidor, aparece um alerta e o botão fica desativado. O critério de grande encomenda e o momento da baixa de estoque continuam fixos no servidor: os controles ficam desativados, mostrando o que vale (encomenda a partir do valor mínimo, com `>=`; baixa ao entrar em produção), e os outros critérios ficam como melhoria. Saiu a frase "a mudança foi registrada na auditoria", que não era verdade: a mudança de parâmetro não vai para o log.
+>- test: `TelaConfiguracoesTest` (4: texto do percentual, atalho, limites dos botões e valor). 422 testes, todos verdes; a aba foi conferida desenhada com um servidor RMI de verdade (40,5% e 50% carregados) e sem servidor.
+---
