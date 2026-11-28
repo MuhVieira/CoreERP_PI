@@ -342,7 +342,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `TelaPedidosTest` (7: bloqueio sem sinal, resumo dos itens, entrega, telefone, mensagem de falha e selo de cada status) e `TelaDetalhePedidoTest` (4: botão de avançar, tipo do pagamento, leitura e escrita do valor). 433 testes, todos verdes; a lista e o detalhe foram conferidos com um servidor RMI de verdade (pedido bloqueado, em produção, em rota e cancelado) e sem servidor.
 ---
 
-## 28/11/26: Lucas Neves — [Não lançado]
+## 28/11/26: Lucas Neves — v13.3.0
 
 >- feat: a estação ajusta a escala das telas à resolução (`EscalaDaTela`). Numa tela de alta resolução sem a escala do sistema (no Linux, o Java não lê a escala do Wayland e tudo ficava pequeno demais), o `AppCliente` mede a tela onde está o mouse, escolhe o maior inteiro em que ainda cabem as 1440 × 900 do design (ex.: 2 numa tela 3840 × 2400) e abre de novo com `-Dsun.java2d.uiScale`, que amplia letras, espaços e desenhos por igual. A estação reaberta recebe as mesmas opções (`-Dcoreerp.servidor`...). A escala precisa ser inteira, porque o Java no Linux ignora valores como 1,5. Não reabre quando o sistema já amplia (Windows e macOS), sem tela ou com o depurador ligado. `-Dcoreerp.zoom=N` (1 a 4) escolhe a escala na mão. A `JanelaPrincipal` abre centralizada na tela do usuário, dentro da área livre (sem a barra de tarefas), e maximizada se a tela for menor que o design.
 >- docs: README com a opção `-Dcoreerp.zoom`.
