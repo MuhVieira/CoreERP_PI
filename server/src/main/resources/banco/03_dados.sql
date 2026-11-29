@@ -6,7 +6,7 @@ BEGIN;
 
 -- Cargos
 INSERT INTO cargo (nome_cargo, salario_base) VALUES
-    ('Confeiteira Chefe', 3800.00),
+    ('Confeiteiro Chefe', 3800.00),
     ('Auxiliar de Confeitaria', 2200.00),
     ('Atendente', 1900.00),
     ('Entregador', 1800.00),
@@ -20,24 +20,22 @@ INSERT INTO setor (nome_setor) VALUES
     ('Administrativo'),
     ('Estoque');
 
--- Funcionários (senha_hash = SHA-256 de uma senha de teste)
+-- Funcionários: as 3 pessoas da loja (escopo, seção 1.1 e RN01). José (produção e estoque) e
+-- Leonor (atendimento, auxilia na produção) são Operacionais; Lucas acumula Administrativo e
+-- Super Admin. As entregas são de motoboys terceiros, que não são funcionários.
+-- senha_hash = SHA-256 de uma senha de teste não divulgada: no primeiro acesso, o Lucas define a
+-- dele (README, "Primeiro acesso") e redefine a do José e a da Leonor pela tela.
 INSERT INTO funcionario (id_setor, id_cargo, nome, cpf, email, data_nascimento, data_admissao, n_dependentes, login, senha_hash, papel_acesso) VALUES
-    (1, 1, 'Marina Albuquerque Costa', '12345678909', 'marina.costa@saboremagia.com.br', '1988-03-14', '2021-02-01', 2, 'marina.costa', '9c87ec40f39cb7db38fbf74f7e50be0ef053ffe39f1f635e3dc488fda5eec2aa', 'PRODUCAO'),
-    (1, 2, 'Rafael Souza Lima', '23456789173', 'rafael.lima@saboremagia.com.br', '1996-07-22', '2023-05-15', 0, 'rafael.lima', 'bf8e52ab8c5c158436a06e0941b32b16011342a802d9379f62d71982c22b3f78', 'PRODUCAO'),
-    (2, 3, 'Camila Ferreira Rocha', '34567891228', 'camila.rocha@saboremagia.com.br', '1999-11-05', '2024-01-08', 1, 'camila.rocha', 'bb2f9006ada5fc349598f3b3da4f64efbd5ab0028f3ba3a25a874b3e85e5becb', 'ATENDIMENTO'),
-    (3, 4, 'Diego Martins Pereira', '45678912364', 'diego.pereira@saboremagia.com.br', '1994-09-30', '2022-08-22', 3, 'diego.pereira', 'c87f4e996210b98682c5b9f4281a5f9519b997c8d9b08bc61eec9943d458ac99', 'ENTREGA'),
-    (4, 5, 'Patrícia Nogueira Alves', '56789123482', 'patricia.alves@saboremagia.com.br', '1985-01-18', '2020-06-01', 2, 'patricia.alves', 'c8bf88abfbe2b7c67c242031dd9a6ed4d65308d0ff3c5399d2f4c10a04dba8df', 'GERENTE'),
-    (5, 2, 'Bruno Teixeira Gomes', '67891234582', 'bruno.gomes@saboremagia.com.br', '1997-12-09', '2024-03-11', 0, 'bruno.gomes', '3d81f020e4a3910e01694169b862b102de50416722a916c0c0a196edf540aad0', 'ESTOQUE');
+    (1, 1, 'José', '12345678909', 'jose@saboremagia.com.br', '1988-03-14', '2021-02-01', 2, 'jose', '9c87ec40f39cb7db38fbf74f7e50be0ef053ffe39f1f635e3dc488fda5eec2aa', 'OPERACIONAL'),
+    (2, 3, 'Leonor', '34567891228', 'leonor@saboremagia.com.br', '1999-11-05', '2024-01-08', 1, 'leonor', 'bb2f9006ada5fc349598f3b3da4f64efbd5ab0028f3ba3a25a874b3e85e5becb', 'OPERACIONAL'),
+    (4, 5, 'Lucas', '56789123482', 'lucas@saboremagia.com.br', '1985-01-18', '2020-06-01', 2, 'lucas', 'c8bf88abfbe2b7c67c242031dd9a6ed4d65308d0ff3c5399d2f4c10a04dba8df', 'SUPER_ADMIN');
 
--- Telefones dos funcionários
+-- Telefones dos funcionários (o último é o fixo da loja)
 INSERT INTO telefone_funcionario (id_funcionario, telefone) VALUES
     (1, '19981110001'),
-    (2, '19981110002'),
-    (3, '19981110003'),
-    (4, '19981110004'),
-    (5, '19981110005'),
-    (5, '1938870001'),
-    (6, '19981110006');
+    (2, '19981110003'),
+    (3, '19981110005'),
+    (3, '1938870001');
 
 -- Clientes (o último é pessoa jurídica)
 INSERT INTO cliente (nome, cpf_cnpj, data_nascimento) VALUES
@@ -208,59 +206,59 @@ INSERT INTO pagamento (id_pedido, valor_pago, forma_pagamento, taxa_aplicada, va
 
 -- Produção dos pedidos
 INSERT INTO producao_pedido (id_pedido, id_funcionario, funcao, data_hora) VALUES
-    (1, 1, 'Confeiteira', '2026-10-20 17:00'),
+    (1, 1, 'Confeiteiro', '2026-10-20 17:00'),
     (1, 2, 'Auxiliar de produção', '2026-10-20 17:00'),
-    (2, 1, 'Confeiteira', '2026-10-22 17:00'),
+    (2, 1, 'Confeiteiro', '2026-10-22 17:00'),
     (2, 2, 'Auxiliar de produção', '2026-10-22 17:00'),
-    (3, 1, 'Confeiteira', '2026-10-25 17:00'),
+    (3, 1, 'Confeiteiro', '2026-10-25 17:00'),
     (3, 2, 'Auxiliar de produção', '2026-10-25 17:00'),
-    (4, 1, 'Confeiteira', '2026-10-28 17:00'),
+    (4, 1, 'Confeiteiro', '2026-10-28 17:00'),
     (4, 2, 'Auxiliar de produção', '2026-10-28 17:00'),
-    (5, 1, 'Confeiteira', '2026-11-05 17:00'),
+    (5, 1, 'Confeiteiro', '2026-11-05 17:00'),
     (5, 2, 'Auxiliar de produção', '2026-11-05 17:00'),
-    (6, 1, 'Confeiteira', '2026-11-09 17:00'),
+    (6, 1, 'Confeiteiro', '2026-11-09 17:00'),
     (6, 2, 'Auxiliar de produção', '2026-11-09 17:00'),
-    (7, 1, 'Confeiteira', '2026-11-10 17:00'),
+    (7, 1, 'Confeiteiro', '2026-11-10 17:00'),
     (7, 2, 'Auxiliar de produção', '2026-11-10 17:00'),
-    (8, 1, 'Confeiteira', '2026-11-13 07:30'),
+    (8, 1, 'Confeiteiro', '2026-11-13 07:30'),
     (8, 2, 'Auxiliar de produção', '2026-11-13 07:30');
 
 -- Despesas
 INSERT INTO despesa (id_setor, id_funcionario, valor_despesa, tipo_despesa, status_despesa, data_vencimento, data_pagamento) VALUES
-    (4, 5, 2400.00, 'Aluguel', 'PAGA', '2026-11-05', '2026-11-04'),
-    (4, 5, 487.30, 'Energia elétrica', 'PAGA', '2026-11-10', '2026-11-09'),
-    (4, 5, 142.80, 'Água e esgoto', 'PAGA', '2026-11-12', '2026-11-12'),
-    (4, 5, 119.90, 'Internet', 'PENDENTE', '2026-11-20', NULL),
+    (4, 3, 2400.00, 'Aluguel', 'PAGA', '2026-11-05', '2026-11-04'),
+    (4, 3, 487.30, 'Energia elétrica', 'PAGA', '2026-11-10', '2026-11-09'),
+    (4, 3, 142.80, 'Água e esgoto', 'PAGA', '2026-11-12', '2026-11-12'),
+    (4, 3, 119.90, 'Internet', 'PENDENTE', '2026-11-20', NULL),
     (1, 1, 185.00, 'Gás de cozinha', 'PAGA', '2026-11-03', '2026-11-03'),
     (1, 1, 350.00, 'Manutenção do forno', 'PENDENTE', '2026-11-25', NULL),
-    (3, 4, 210.00, 'Combustível das entregas', 'PAGA', '2026-11-08', '2026-11-08'),
-    (2, 3, 90.00, 'Material de divulgação', 'CANCELADA', '2026-11-15', NULL);
+    (3, 3, 210.00, 'Combustível das entregas', 'PAGA', '2026-11-08', '2026-11-08'),
+    (2, 2, 90.00, 'Material de divulgação', 'CANCELADA', '2026-11-15', NULL);
 
 -- Logs de auditoria
 INSERT INTO log_auditoria (id_funcionario, acao_realizada, tabela_afetada, data_hora) VALUES
-    (5, 'Cadastro de insumo: Morango', 'insumo', '2026-10-15 08:20'),
-    (6, 'Entrada de compra de farinha de trigo', 'movimentacao_estoque', '2026-10-15 08:30'),
-    (3, 'Pedido cancelado a pedido do cliente', 'pedido', '2026-10-29 10:05'),
-    (6, 'Perda registrada: ovos quebrados', 'movimentacao_estoque', '2026-10-30 18:10'),
-    (5, 'Alteração de preço do produto Torta de Morango', 'produto', '2026-11-01 09:30'),
-    (6, 'Perda registrada: morangos estragados', 'movimentacao_estoque', '2026-11-02 17:30'),
-    (5, 'Alteração de status de despesa para PAGA', 'despesa', '2026-11-04 17:00'),
-    (6, 'Ajuste de estoque: farinha de trigo (inventário)', 'movimentacao_estoque', '2026-11-06 09:00');
+    (3, 'Cadastro de insumo: Morango', 'insumo', '2026-10-15 08:20'),
+    (1, 'Entrada de compra de farinha de trigo', 'movimentacao_estoque', '2026-10-15 08:30'),
+    (2, 'Pedido cancelado a pedido do cliente', 'pedido', '2026-10-29 10:05'),
+    (1, 'Perda registrada: ovos quebrados', 'movimentacao_estoque', '2026-10-30 18:10'),
+    (3, 'Alteração de preço do produto Torta de Morango', 'produto', '2026-11-01 09:30'),
+    (1, 'Perda registrada: morangos estragados', 'movimentacao_estoque', '2026-11-02 17:30'),
+    (3, 'Alteração de status de despesa para PAGA', 'despesa', '2026-11-04 17:00'),
+    (1, 'Ajuste de estoque: farinha de trigo (inventário)', 'movimentacao_estoque', '2026-11-06 09:00');
 
 -- Movimentações de estoque (compras, baixas de produção, perdas e ajustes)
 INSERT INTO movimentacao_estoque (id_insumo, id_fornecedor, id_pedido, id_funcionario, tipo, quantidade, custo_unitario, motivo, data_hora) VALUES
-    (1, 1, NULL, 6, 'ENTRADA_COMPRA', 20000, 0.0045, 'Compra de insumos', '2026-10-15 08:30'),
-    (2, 1, NULL, 6, 'ENTRADA_COMPRA', 15000, 0.0038, 'Compra de insumos', '2026-10-15 08:30'),
-    (10, 1, NULL, 6, 'ENTRADA_COMPRA', 600, 0.0200, 'Compra de insumos', '2026-10-15 08:40'),
-    (12, 4, NULL, 6, 'ENTRADA_COMPRA', 1000, 0.0380, 'Compra de insumos', '2026-10-15 08:50'),
-    (3, 4, NULL, 6, 'ENTRADA_COMPRA', 4000, 0.0420, 'Compra de insumos', '2026-10-15 09:10'),
-    (4, 4, NULL, 6, 'ENTRADA_COMPRA', 4500, 0.0480, 'Compra de insumos', '2026-10-15 09:10'),
-    (6, 2, NULL, 6, 'ENTRADA_COMPRA', 6000, 0.0420, 'Compra de insumos', '2026-10-15 09:40'),
-    (7, 2, NULL, 6, 'ENTRADA_COMPRA', 12000, 0.0049, 'Compra de insumos', '2026-10-15 09:40'),
-    (8, 2, NULL, 6, 'ENTRADA_COMPRA', 3000, 0.0140, 'Compra de insumos', '2026-10-15 09:40'),
-    (9, 2, NULL, 6, 'ENTRADA_COMPRA', 6000, 0.0160, 'Compra de insumos', '2026-10-15 09:40'),
-    (5, 3, NULL, 6, 'ENTRADA_COMPRA', 120, 0.9000, 'Compra de insumos', '2026-10-15 10:20'),
-    (13, 5, NULL, 6, 'ENTRADA_COMPRA', 40, 3.5000, 'Compra de insumos', '2026-10-15 11:00'),
+    (1, 1, NULL, 1, 'ENTRADA_COMPRA', 20000, 0.0045, 'Compra de insumos', '2026-10-15 08:30'),
+    (2, 1, NULL, 1, 'ENTRADA_COMPRA', 15000, 0.0038, 'Compra de insumos', '2026-10-15 08:30'),
+    (10, 1, NULL, 1, 'ENTRADA_COMPRA', 600, 0.0200, 'Compra de insumos', '2026-10-15 08:40'),
+    (12, 4, NULL, 1, 'ENTRADA_COMPRA', 1000, 0.0380, 'Compra de insumos', '2026-10-15 08:50'),
+    (3, 4, NULL, 1, 'ENTRADA_COMPRA', 4000, 0.0420, 'Compra de insumos', '2026-10-15 09:10'),
+    (4, 4, NULL, 1, 'ENTRADA_COMPRA', 4500, 0.0480, 'Compra de insumos', '2026-10-15 09:10'),
+    (6, 2, NULL, 1, 'ENTRADA_COMPRA', 6000, 0.0420, 'Compra de insumos', '2026-10-15 09:40'),
+    (7, 2, NULL, 1, 'ENTRADA_COMPRA', 12000, 0.0049, 'Compra de insumos', '2026-10-15 09:40'),
+    (8, 2, NULL, 1, 'ENTRADA_COMPRA', 3000, 0.0140, 'Compra de insumos', '2026-10-15 09:40'),
+    (9, 2, NULL, 1, 'ENTRADA_COMPRA', 6000, 0.0160, 'Compra de insumos', '2026-10-15 09:40'),
+    (5, 3, NULL, 1, 'ENTRADA_COMPRA', 120, 0.9000, 'Compra de insumos', '2026-10-15 10:20'),
+    (13, 5, NULL, 1, 'ENTRADA_COMPRA', 40, 3.5000, 'Compra de insumos', '2026-10-15 11:00'),
     (1, NULL, 1, 2, 'SAIDA_PRODUCAO', 780, NULL, 'Baixa automática na produção', '2026-10-20 17:00'),
     (2, NULL, 1, 2, 'SAIDA_PRODUCAO', 670, NULL, 'Baixa automática na produção', '2026-10-20 17:00'),
     (3, NULL, 1, 2, 'SAIDA_PRODUCAO', 200, NULL, 'Baixa automática na produção', '2026-10-20 17:00'),
@@ -276,7 +274,7 @@ INSERT INTO movimentacao_estoque (id_insumo, id_fornecedor, id_pedido, id_funcio
     (6, NULL, 2, 2, 'SAIDA_PRODUCAO', 330, NULL, 'Baixa automática na produção', '2026-10-22 17:00'),
     (7, NULL, 2, 2, 'SAIDA_PRODUCAO', 180, NULL, 'Baixa automática na produção', '2026-10-22 17:00'),
     (10, NULL, 2, 2, 'SAIDA_PRODUCAO', 12, NULL, 'Baixa automática na produção', '2026-10-22 17:00'),
-    (11, 6, NULL, 6, 'ENTRADA_COMPRA', 1500, 0.0200, 'Compra de insumos', '2026-10-24 08:15'),
+    (11, 6, NULL, 1, 'ENTRADA_COMPRA', 1500, 0.0200, 'Compra de insumos', '2026-10-24 08:15'),
     (4, NULL, 3, 2, 'SAIDA_PRODUCAO', 250, NULL, 'Baixa automática na produção', '2026-10-25 17:00'),
     (6, NULL, 3, 2, 'SAIDA_PRODUCAO', 100, NULL, 'Baixa automática na produção', '2026-10-25 17:00'),
     (8, NULL, 3, 2, 'SAIDA_PRODUCAO', 100, NULL, 'Baixa automática na produção', '2026-10-25 17:00'),
@@ -291,10 +289,10 @@ INSERT INTO movimentacao_estoque (id_insumo, id_fornecedor, id_pedido, id_funcio
     (7, NULL, 4, 1, 'PERDA', 200, NULL, 'Perda por cancelamento após produção', '2026-10-28 17:00'),
     (10, NULL, 4, 1, 'PERDA', 15, NULL, 'Perda por cancelamento após produção', '2026-10-28 17:00'),
     (13, NULL, 4, 1, 'PERDA', 1, NULL, 'Perda por cancelamento após produção', '2026-10-28 17:00'),
-    (5, NULL, NULL, 6, 'PERDA', 6, NULL, 'Ovos quebrados no transporte', '2026-10-30 18:10'),
-    (11, NULL, NULL, 6, 'PERDA', 250, NULL, 'Morangos estragados', '2026-11-02 17:30'),
-    (5, 3, NULL, 6, 'ENTRADA_COMPRA', 90, 0.9200, 'Compra de insumos', '2026-11-03 08:20'),
-    (7, 2, NULL, 6, 'ENTRADA_COMPRA', 6000, 0.0052, 'Compra de insumos', '2026-11-03 08:50'),
+    (5, NULL, NULL, 1, 'PERDA', 6, NULL, 'Ovos quebrados no transporte', '2026-10-30 18:10'),
+    (11, NULL, NULL, 1, 'PERDA', 250, NULL, 'Morangos estragados', '2026-11-02 17:30'),
+    (5, 3, NULL, 1, 'ENTRADA_COMPRA', 90, 0.9200, 'Compra de insumos', '2026-11-03 08:20'),
+    (7, 2, NULL, 1, 'ENTRADA_COMPRA', 6000, 0.0052, 'Compra de insumos', '2026-11-03 08:50'),
     (1, NULL, 5, 2, 'SAIDA_PRODUCAO', 80, NULL, 'Baixa automática na produção', '2026-11-05 17:00'),
     (2, NULL, 5, 2, 'SAIDA_PRODUCAO', 160, NULL, 'Baixa automática na produção', '2026-11-05 17:00'),
     (4, NULL, 5, 2, 'SAIDA_PRODUCAO', 660, NULL, 'Baixa automática na produção', '2026-11-05 17:00'),
@@ -303,10 +301,10 @@ INSERT INTO movimentacao_estoque (id_insumo, id_fornecedor, id_pedido, id_funcio
     (8, NULL, 5, 2, 'SAIDA_PRODUCAO', 200, NULL, 'Baixa automática na produção', '2026-11-05 17:00'),
     (12, NULL, 5, 2, 'SAIDA_PRODUCAO', 60, NULL, 'Baixa automática na produção', '2026-11-05 17:00'),
     (13, NULL, 5, 2, 'SAIDA_PRODUCAO', 2, NULL, 'Baixa automática na produção', '2026-11-05 17:00'),
-    (1, NULL, NULL, 6, 'AJUSTE_SAIDA', 350, NULL, 'Ajuste de inventário: contagem menor que o sistema', '2026-11-06 09:00'),
-    (2, NULL, NULL, 6, 'AJUSTE_ENTRADA', 120, NULL, 'Ajuste de inventário: contagem maior que o sistema', '2026-11-06 09:05'),
-    (11, 6, NULL, 6, 'ENTRADA_COMPRA', 1800, 0.0210, 'Compra de insumos', '2026-11-08 09:00'),
-    (2, 1, NULL, 6, 'ENTRADA_COMPRA', 10000, 0.0040, 'Compra de insumos', '2026-11-08 09:15'),
+    (1, NULL, NULL, 1, 'AJUSTE_SAIDA', 350, NULL, 'Ajuste de inventário: contagem menor que o sistema', '2026-11-06 09:00'),
+    (2, NULL, NULL, 1, 'AJUSTE_ENTRADA', 120, NULL, 'Ajuste de inventário: contagem maior que o sistema', '2026-11-06 09:05'),
+    (11, 6, NULL, 1, 'ENTRADA_COMPRA', 1800, 0.0210, 'Compra de insumos', '2026-11-08 09:00'),
+    (2, 1, NULL, 1, 'ENTRADA_COMPRA', 10000, 0.0040, 'Compra de insumos', '2026-11-08 09:15'),
     (1, NULL, 6, 2, 'SAIDA_PRODUCAO', 250, NULL, 'Baixa automática na produção', '2026-11-09 17:00'),
     (2, NULL, 6, 2, 'SAIDA_PRODUCAO', 150, NULL, 'Baixa automática na produção', '2026-11-09 17:00'),
     (5, NULL, 6, 2, 'SAIDA_PRODUCAO', 2, NULL, 'Baixa automática na produção', '2026-11-09 17:00'),
@@ -323,8 +321,8 @@ INSERT INTO movimentacao_estoque (id_insumo, id_fornecedor, id_pedido, id_funcio
     (9, NULL, 7, 2, 'SAIDA_PRODUCAO', 395, NULL, 'Baixa automática na produção', '2026-11-10 17:00'),
     (10, NULL, 7, 2, 'SAIDA_PRODUCAO', 30, NULL, 'Baixa automática na produção', '2026-11-10 17:00'),
     (13, NULL, 7, 2, 'SAIDA_PRODUCAO', 2, NULL, 'Baixa automática na produção', '2026-11-10 17:00'),
-    (6, 2, NULL, 6, 'ENTRADA_COMPRA', 3000, 0.0440, 'Compra de insumos', '2026-11-11 08:40'),
-    (9, 2, NULL, 6, 'ENTRADA_COMPRA', 2000, 0.0165, 'Compra de insumos', '2026-11-11 08:40'),
+    (6, 2, NULL, 1, 'ENTRADA_COMPRA', 3000, 0.0440, 'Compra de insumos', '2026-11-11 08:40'),
+    (9, 2, NULL, 1, 'ENTRADA_COMPRA', 2000, 0.0165, 'Compra de insumos', '2026-11-11 08:40'),
     (1, NULL, 8, 2, 'SAIDA_PRODUCAO', 2400, NULL, 'Baixa automática na produção', '2026-11-13 07:30'),
     (2, NULL, 8, 2, 'SAIDA_PRODUCAO', 2100, NULL, 'Baixa automática na produção', '2026-11-13 07:30'),
     (5, NULL, 8, 2, 'SAIDA_PRODUCAO', 60, NULL, 'Baixa automática na produção', '2026-11-13 07:30'),

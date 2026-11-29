@@ -7,6 +7,7 @@ import coreerp.pagamento.service.TaxasDePagamento;
 import coreerp.pedido.dao.PedidoHibernateDAO;
 import coreerp.pedido.TipoPedido;
 import coreerp.pedido.model.Pedido;
+import coreerp.usuario.Papel;
 import coreerp.usuario.model.Funcionario;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -47,15 +48,26 @@ class PersistenciaPostgresTest {
         }
     }
 
+    /**
+     * Lê as 3 pessoas da loja que o {@code 03_dados.sql} grava, como no escopo (seção 1.1 e RN01):
+     * José e Leonor no papel Operacional e Lucas, que acumula Administrativo e Super Admin, no
+     * Super Admin. Funcionários cadastrados depois pela tela vêm em seguida e não atrapalham.
+     */
     @Test
-    void leOsFuncionariosMesmoComPapelAntigoNoBanco() {
+    void leOsTresFuncionariosDaLojaComOsPapeisDoEscopo() {
         try (Persistencia persistencia = Persistencia.conectar(ConfiguracaoBanco.lerDoAmbiente())) {
             List<Funcionario> funcionarios = persistencia.consultar(em ->
                     em.createQuery("select f from Funcionario f order by f.idFuncionario", Funcionario.class)
-                            .getResultList());
+                            .setMaxResults(3).getResultList());
 
-            assertFalse(funcionarios.isEmpty(), "a tabela funcionario está vazia: rode o 03_dados.sql");
-            assertTrue(funcionarios.stream().allMatch(f -> f.getSetor() != null && f.getCargo() != null));
+            assertEquals(3, funcionarios.size(), "a tabela funcionario não tem os 3 da loja: rode o 03_dados.sql");
+            assertEquals(List.of("jose", "leonor", "lucas"), funcionarios.stream().map(Funcionario::getLogin).toList());
+            assertEquals(List.of(Papel.OPERACIONAL, Papel.OPERACIONAL, Papel.SUPER_ADMIN),
+                    funcionarios.stream().map(Funcionario::getPapel).toList());
+            assertEquals(List.of("Produção", "Atendimento", "Administrativo"),
+                    funcionarios.stream().map(f -> f.getSetor().getNome()).toList());
+            assertEquals(List.of("Confeiteiro Chefe", "Atendente", "Gerente Administrativo"),
+                    funcionarios.stream().map(f -> f.getCargo().getNome()).toList());
         }
     }
 
