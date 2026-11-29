@@ -50,4 +50,92 @@
             <artifactId>mockito-junit-jupiter</artifactId>
         </dependency>
     </dependencies>
+    <!--
+        Distribuição (passo 5): o "mvn clean package" monta target/CoreERP/ na raiz do projeto,
+        a pasta que vai para as máquinas da loja. Aqui entram:
+          servidor/coreerp-servidor.jar  o servidor, com o AppServidor como classe principal
+          servidor/lib/                  as bibliotecas (shared, Hibernate, driver do PostgreSQL...)
+          banco/                         os scripts do PostgreSQL
+          rodar-servidor.bat / .sh       os scripts que abrem o servidor (da pasta distribuicao/)
+        O jar lista as bibliotecas de lib/ no próprio manifesto, então basta "java -jar".
+        As bibliotecas de teste (H2, JUnit, Mockito) ficam de fora.
+    -->
+    <build>
+        <finalName>coreerp-servidor</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <outputDirectory>${project.basedir}/../target/CoreERP/servidor</outputDirectory>
+                    <archive>
+                        <manifest>
+                            <mainClass>coreerp.servidor.AppServidor</mainClass>
+                            <addClasspath>true</addClasspath>
+                            <classpathPrefix>lib/</classpathPrefix>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.7.0</version>
+                <executions>
+                    <execution>
+                        <id>bibliotecas-do-servidor</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeScope>runtime</includeScope>
+                            <outputDirectory>${project.basedir}/../target/CoreERP/servidor/lib</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.3.1</version>
+                <executions>
+                    <execution>
+                        <id>scripts-do-servidor</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.basedir}/../target/CoreERP</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/../distribuicao</directory>
+                                    <includes>
+                                        <include>rodar-servidor.*</include>
+                                    </includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>scripts-do-banco</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.basedir}/../target/CoreERP/banco</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/src/main/resources/banco</directory>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>

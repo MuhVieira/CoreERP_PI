@@ -59,5 +59,73 @@
                 </excludes>
             </resource>
         </resources>
+        <!--
+            Distribuição (passo 5): o "mvn clean package" coloca em target/CoreERP/ (na raiz do projeto)
+            a estação, estacao/coreerp-estacao.jar com o AppCliente como classe principal, as
+            bibliotecas em estacao/lib/ (shared e FlatLaf), os scripts rodar-estacao.bat / .sh e o
+            LEIA-ME.txt (da pasta distribuicao/). O jar lista as bibliotecas de lib/ no manifesto.
+        -->
+        <finalName>coreerp-estacao</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <outputDirectory>${project.basedir}/../target/CoreERP/estacao</outputDirectory>
+                    <archive>
+                        <manifest>
+                            <mainClass>coreerp.principal.AppCliente</mainClass>
+                            <addClasspath>true</addClasspath>
+                            <classpathPrefix>lib/</classpathPrefix>
+                        </manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.7.0</version>
+                <executions>
+                    <execution>
+                        <id>bibliotecas-da-estacao</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeScope>runtime</includeScope>
+                            <outputDirectory>${project.basedir}/../target/CoreERP/estacao/lib</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.3.1</version>
+                <executions>
+                    <execution>
+                        <id>scripts-da-estacao</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.basedir}/../target/CoreERP</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/../distribuicao</directory>
+                                    <includes>
+                                        <include>rodar-estacao.*</include>
+                                        <include>LEIA-ME.txt</include>
+                                    </includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
     </build>
 </project>
