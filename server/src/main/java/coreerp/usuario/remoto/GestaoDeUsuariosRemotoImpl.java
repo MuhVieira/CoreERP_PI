@@ -1,8 +1,10 @@
 package coreerp.usuario.remoto;
 
 import coreerp.comum.RegraDeNegocioException;
+import coreerp.usuario.DadosDoFuncionarioDTO;
+import coreerp.usuario.FuncionarioDTO;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
-import coreerp.usuario.NovoUsuarioDTO;
+import coreerp.usuario.NovoFuncionarioDTO;
 import coreerp.usuario.OpcaoDTO;
 import coreerp.usuario.Papel;
 import coreerp.usuario.UsuarioCadastradoDTO;
@@ -13,7 +15,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A gestão de usuários que a aba "Usuários e papéis" chama pela rede
+ * A gestão de usuários e funcionários que a aba "Usuários e papéis" e a tela do RH chamam pela rede
  * (implementa o {@link GestaoDeUsuariosRemoto} do {@code shared}).
  *
  * <p>Não tem regra de negócio: converte os DTOs em entidade e de volta, e passa a chamada para o
@@ -42,6 +44,13 @@ public class GestaoDeUsuariosRemotoImpl implements GestaoDeUsuariosRemoto {
                 .toList();
     }
 
+    @Override
+    public List<FuncionarioDTO> listarFuncionarios(long idQuemPede) {
+        return usuarios.listar(paraId(idQuemPede)).stream()
+                .map(GestaoDeUsuariosRemotoImpl::paraFuncionarioDTO)
+                .toList();
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -49,18 +58,29 @@ public class GestaoDeUsuariosRemotoImpl implements GestaoDeUsuariosRemoto {
      * memória do servidor.</p>
      */
     @Override
-    public UsuarioCadastradoDTO cadastrarUsuario(long idQuemPede, NovoUsuarioDTO novo) {
-        if (novo == null) {
-            throw new RegraDeNegocioException("Os dados do usuário não foram informados.");
-        }
+    public FuncionarioDTO cadastrarFuncionario(long idQuemPede, NovoFuncionarioDTO novo) {
         try {
-            Funcionario funcionario = new Funcionario(novo.nome(), novo.cpf(), novo.email(),
-                    novo.dataNascimento(), novo.dataAdmissao(), novo.login(), novo.papel());
-            return paraDTO(usuarios.cadastrar(paraId(idQuemPede), funcionario, novo.idSetor(),
-                    novo.idCargo(), novo.senha()));
+            if (novo == null || novo.dados() == null) {
+                throw new RegraDeNegocioException("Os dados do funcionário não foram informados.");
+            }
+            DadosDoFuncionarioDTO dados = novo.dados();
+            Funcionario funcionario = paraFuncionario(dados, novo.login(), novo.papel());
+            return paraFuncionarioDTO(usuarios.cadastrar(paraId(idQuemPede), funcionario, dados.idSetor(),
+                    dados.idCargo(), novo.senha()));
         } finally {
-            apagar(novo.senha());
+            if (novo != null) {
+                apagar(novo.senha());
+            }
         }
+    }
+
+    @Override
+    public FuncionarioDTO atualizarFuncionario(long idQuemPede, long idFuncionario, DadosDoFuncionarioDTO dados) {
+        if (dados == null) {
+            throw new RegraDeNegocioException("Os dados do funcionário não foram informados.");
+        }
+        return paraFuncionarioDTO(usuarios.atualizarDados(paraId(idQuemPede), paraId(idFuncionario),
+                paraFuncionario(dados, null, null), dados.idSetor(), dados.idCargo()));
     }
 
     @Override
@@ -105,6 +125,26 @@ public class GestaoDeUsuariosRemotoImpl implements GestaoDeUsuariosRemoto {
     static UsuarioCadastradoDTO paraDTO(Funcionario f) {
         return new UsuarioCadastradoDTO(f.getIdFuncionario(), f.getNome(), f.getLogin(), f.getEmail(),
                 f.getSetor().getNome(), f.getCargo().getNome(), f.getPapel());
+    }
+
+    /**
+     * Transforma o funcionário no que a tela do RH mostra e edita, sem a senha.
+     *
+     * @param f o funcionário lido do banco
+     * @return o DTO com os dados do RH
+     */
+    static FuncionarioDTO paraFuncionarioDTO(Funcionario f) {
+        return new FuncionarioDTO(f.getIdFuncionario(), f.getNome(), f.getCpf(), f.getEmail(), f.getDataNascimento(),
+                f.getDataAdmissao(), f.getDependentes(), f.getTelefones(), f.getSetor().getIdSetor(),
+                f.getSetor().getNome(), f.getCargo().getIdCargo(), f.getCargo().getNome(), f.getLogin(), f.getPapel());
+    }
+
+    private static Funcionario paraFuncionario(DadosDoFuncionarioDTO dados, String login, Papel papel) {
+        Funcionario funcionario = new Funcionario(dados.nome(), dados.cpf(), dados.email(), dados.dataNascimento(),
+                dados.dataAdmissao(), login, papel);
+        funcionario.setDependentes(dados.dependentes());
+        funcionario.trocarTelefones(dados.telefones());
+        return funcionario;
     }
 
     private static int paraId(long id) {

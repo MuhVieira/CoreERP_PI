@@ -2,8 +2,8 @@ package coreerp.configuracao;
 
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.principal.Sessao;
+import coreerp.rh.CadastroDeFuncionario;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
-import coreerp.usuario.NovoUsuarioDTO;
 import coreerp.usuario.OpcaoDTO;
 import coreerp.usuario.Papel;
 import coreerp.usuario.UsuarioCadastradoDTO;
@@ -24,20 +24,14 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPasswordField;
-import javax.swing.JTextField;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.rmi.RemoteException;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -46,8 +40,9 @@ import java.util.concurrent.ExecutionException;
  * <p>Antes a aba tinha uma tabela fixa com quatro pessoas. Agora a lista vem do servidor, da
  * tabela {@code funcionario}, e o Super Admin consegue:</p>
  * <ul>
- *   <li>cadastrar um usuário novo, com os dados que o banco exige (nome, CPF, e-mail, datas,
- *       setor e cargo), o login, o papel e a senha inicial;</li>
+ *   <li>cadastrar um funcionário novo, que também é usuário: os dados que o banco exige (nome,
+ *       CPF, e-mail, datas, setor e cargo), os dependentes e os telefones (RF20), o login, o papel
+ *       e a senha inicial. O formulário é o mesmo da tela do RH ({@link CadastroDeFuncionario});</li>
  *   <li>trocar o papel de alguém, inclusive dos funcionários que vieram do banco com um papel
  *       antigo e aparecem como "Sem papel válido";</li>
  *   <li>redefinir a senha de quem esqueceu.</li>
@@ -62,8 +57,6 @@ import java.util.concurrent.ExecutionException;
  */
 public class AbaUsuarios extends JPanel {
 
-    private static final DateTimeFormatter DATA_DIGITADA = DateTimeFormatter.ofPattern("dd/MM/uuuu")
-            .withResolverStyle(ResolverStyle.STRICT);
     private static final int ALTURA_LINHA = 60;
     private static final int COLUNA_TROCAR_PAPEL = 3;
     private static final int COLUNA_REDEFINIR_SENHA = 4;
@@ -72,7 +65,7 @@ public class AbaUsuarios extends JPanel {
     private record Dados(List<UsuarioCadastradoDTO> usuarios, List<OpcaoDTO> setores, List<OpcaoDTO> cargos) {
     }
 
-    /** Uma chamada ao servidor que muda algum usuário (cadastrar, trocar papel, redefinir senha). */
+    /** Uma chamada ao servidor que muda algum usuário (trocar papel, redefinir senha). */
     @FunctionalInterface
     private interface Acao {
         void executar() throws RemoteException;
@@ -86,7 +79,7 @@ public class AbaUsuarios extends JPanel {
     private List<UsuarioCadastradoDTO> usuarios = List.of();
     private List<OpcaoDTO> setores = List.of();
     private List<OpcaoDTO> cargos = List.of();
-    private FormularioDeUsuario formulario;
+    private final CadastroDeFuncionario cadastro;
 
     /**
      * Monta a aba. A lista só é buscada em {@link #recarregar()}, chamado quando a tela abre.
@@ -96,6 +89,7 @@ public class AbaUsuarios extends JPanel {
     public AbaUsuarios(GestaoDeUsuariosRemoto gestao) {
         super(new BorderLayout());
         this.gestao = gestao;
+        this.cadastro = new CadastroDeFuncionario(this, gestao, this::recarregar);
         setOpaque(false);
 
         tabela.setRowHeight(ALTURA_LINHA);
@@ -236,137 +230,14 @@ public class AbaUsuarios extends JPanel {
     }
 
     /**
-     * Abre o formulário de usuário novo (botão "Cadastrar usuário" do cabeçalho).
-     *
-     * <p>Se o servidor recusar (ex.: login repetido), o formulário abre de novo com o que já foi
-     * digitado, para a pessoa só corrigir o campo que deu problema.</p>
+     * Abre o cadastro de funcionário novo (botão "Cadastrar usuário" do cabeçalho), o mesmo da
+     * tela do RH. Se os setores e os cargos ainda não chegaram, busca de novo.
      */
     public void cadastrar() {
         if (setores.isEmpty() || cargos.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Ainda não chegaram os setores e os cargos do servidor. "
-                    + "Espere a lista carregar e tente de novo.", "Cadastrar usuário", JOptionPane.WARNING_MESSAGE);
             recarregar();
-            return;
         }
-        if (formulario == null) {
-            formulario = new FormularioDeUsuario();
-        }
-        formulario.atualizarOpcoes(setores, cargos);
-        abrirFormulario();
-    }
-
-    private void abrirFormulario() {
-        while (true) {
-            if (!confirmar(formulario.painel, "Cadastrar usuário", "Cadastrar")) {
-                return;
-            }
-            String erro = formulario.conferir();
-            if (erro == null) {
-                NovoUsuarioDTO novo = formulario.montar();
-                long quemPede = idDeQuemPede();
-                executar("Cadastrar usuário", () -> {
-                    try {
-                        gestao.cadastrarUsuario(quemPede, novo);
-                    } finally {
-                        Arrays.fill(novo.senha(), '\0');
-                    }
-                }, () -> {
-                    JOptionPane.showMessageDialog(this, "Usuário " + novo.login().trim().toLowerCase(Locale.ROOT)
-                                    + " cadastrado. Ele já pode entrar com a senha inicial.",
-                            "Cadastrar usuário", JOptionPane.INFORMATION_MESSAGE);
-                    formulario = null;
-                }, this::abrirFormulario);
-                return;
-            }
-            JOptionPane.showMessageDialog(this, erro, "Cadastrar usuário", JOptionPane.WARNING_MESSAGE);
-        }
-    }
-
-    /**
-     * Os campos do cadastro. Fica guardado enquanto a pessoa não termina, para não perder o
-     * que já foi digitado quando o servidor recusa alguma coisa.
-     */
-    private static final class FormularioDeUsuario {
-
-        private final JTextField nome = Campos.estilizar(new JTextField(), "ex.: Leonor Martins");
-        private final JTextField cpf = Campos.estilizar(new JTextField(), "só números ou 000.000.000-00");
-        private final JTextField email = Campos.estilizar(new JTextField(), "ex.: leonor@saboremagia.com.br");
-        private final JTextField nascimento = Campos.estilizar(new JTextField(), "dd/mm/aaaa");
-        private final JTextField admissao = Campos.estilizar(new JTextField(LocalDate.now().format(DATA_DIGITADA)), "dd/mm/aaaa");
-        private final JTextField login = Campos.estilizar(new JTextField(), "ex.: leonor (minúsculas, sem espaço)");
-        private final JPasswordField senha = Campos.estilizar(new JPasswordField(), "pelo menos 8 caracteres");
-        private final JPasswordField confirmacao = Campos.estilizar(new JPasswordField(), "digite a senha de novo");
-        private final JComboBox<String> papel = new JComboBox<>(nomesDosPapeis());
-        private final JComboBox<OpcaoDTO> setor = new JComboBox<>();
-        private final JComboBox<OpcaoDTO> cargo = new JComboBox<>();
-        private final JPanel painel = new JPanel(new GridLayout(0, 2, Tema.SP_4, 4));
-
-        FormularioDeUsuario() {
-            painel.setPreferredSize(new Dimension(620, 400));
-            adicionar("Nome completo *", nome, "CPF *", cpf);
-            adicionar("E-mail *", email, "Login *", login);
-            adicionar("Data de nascimento *", nascimento, "Data de admissão *", admissao);
-            adicionar("Setor *", setor, "Cargo *", cargo);
-            adicionar("Papel de acesso (RN01) *", papel, "", new JLabel());
-            adicionar("Senha inicial *", senha, "Confirme a senha *", confirmacao);
-        }
-
-        private void adicionar(String rotuloEsquerda, JComponent esquerda, String rotuloDireita, JComponent direita) {
-            painel.add(Campos.rotulo(rotuloEsquerda));
-            painel.add(Campos.rotulo(rotuloDireita));
-            painel.add(esquerda);
-            painel.add(direita);
-        }
-
-        void atualizarOpcoes(List<OpcaoDTO> setores, List<OpcaoDTO> cargos) {
-            trocarOpcoes(setor, setores);
-            trocarOpcoes(cargo, cargos);
-        }
-
-        private static void trocarOpcoes(JComboBox<OpcaoDTO> combo, List<OpcaoDTO> opcoes) {
-            Object escolhido = combo.getSelectedItem();
-            combo.removeAllItems();
-            for (OpcaoDTO o : opcoes) {
-                combo.addItem(o);
-            }
-            if (escolhido != null && opcoes.contains(escolhido)) {
-                combo.setSelectedItem(escolhido);
-            }
-        }
-
-        /**
-         * Confere na estação só o que o servidor não tem como ver: se as datas foram digitadas
-         * no formato certo e se a senha bate com a confirmação. O resto (CPF, e-mail, login
-         * repetido...) o servidor confere.
-         *
-         * @return a mensagem do problema, ou {@code null} se dá para enviar
-         */
-        String conferir() {
-            if (lerData(nascimento.getText()) == null) {
-                return "Digite a data de nascimento no formato dd/mm/aaaa, por exemplo 15/08/1998.";
-            }
-            if (lerData(admissao.getText()) == null) {
-                return "Digite a data de admissão no formato dd/mm/aaaa, por exemplo "
-                        + LocalDate.now().format(DATA_DIGITADA) + ".";
-            }
-            char[] a = senha.getPassword();
-            char[] b = confirmacao.getPassword();
-            try {
-                return Arrays.equals(a, b) ? null : "A senha e a confirmação estão diferentes. Digite de novo.";
-            } finally {
-                Arrays.fill(a, '\0');
-                Arrays.fill(b, '\0');
-            }
-        }
-
-        NovoUsuarioDTO montar() {
-            OpcaoDTO s = (OpcaoDTO) setor.getSelectedItem();
-            OpcaoDTO c = (OpcaoDTO) cargo.getSelectedItem();
-            return new NovoUsuarioDTO(nome.getText(), cpf.getText(), email.getText(),
-                    lerData(nascimento.getText()), lerData(admissao.getText()), login.getText(),
-                    senha.getPassword(), Papel.values()[papel.getSelectedIndex()],
-                    s == null ? 0 : s.id(), c == null ? 0 : c.id());
-        }
+        cadastro.cadastrar(setores, cargos);
     }
 
     private void trocarPapel(UsuarioCadastradoDTO usuario) {
@@ -434,7 +305,7 @@ public class AbaUsuarios extends JPanel {
     /**
      * Executa a ação no servidor fora da tela. Se der certo, roda {@code depoisDeDarCerto} e
      * recarrega a lista; se o servidor recusar uma regra, mostra a mensagem e roda
-     * {@code depoisDeRecusar} (o cadastro usa para reabrir o formulário).
+     * {@code depoisDeRecusar}.
      */
     private void executar(String titulo, Acao acao, Runnable depoisDeDarCerto, Runnable depoisDeRecusar) {
         new SwingWorker<Void, Void>() {
@@ -486,20 +357,5 @@ public class AbaUsuarios extends JPanel {
 
     private static String[] nomesDosPapeis() {
         return Arrays.stream(Papel.values()).map(Papel::getNomeExibicao).toArray(String[]::new);
-    }
-
-    /**
-     * Lê uma data digitada como dd/mm/aaaa. O modo estrito recusa datas que não existem, como
-     * 31/02 (sem ele, o Java trocava sozinho por 28/02).
-     *
-     * @param texto o que foi digitado
-     * @return a data, ou {@code null} se não estiver no formato
-     */
-    static LocalDate lerData(String texto) {
-        try {
-            return texto == null ? null : LocalDate.parse(texto.trim(), DATA_DIGITADA);
-        } catch (DateTimeParseException e) {
-            return null;
-        }
     }
 }

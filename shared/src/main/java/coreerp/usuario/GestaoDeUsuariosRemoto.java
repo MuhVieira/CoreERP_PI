@@ -7,11 +7,13 @@ import java.rmi.RemoteException;
 import java.util.List;
 
 /**
- * Contrato da gestão de usuários (M01), usado pela aba "Usuários e papéis" das Configurações.
+ * Contrato da gestão de usuários e funcionários (M01 e RF20), usado pela aba "Usuários e papéis"
+ * das Configurações e pela tela do RH.
  *
  * <p>Cobre o UC03 "Gerenciar usuários" e o UC04 "Atribuir papel ao usuário", que o RF17 liga na
- * matriz de rastreabilidade da ES2. Ficou separado do {@link UsuarioRemoto} porque o login serve
- * a qualquer pessoa, antes de entrar, e a gestão é só do Super Admin (RN01).</p>
+ * matriz de rastreabilidade da ES2, e o cadastro de colaboradores do RF20 (dependentes, telefones e
+ * edição dos dados). Ficou separado do {@link UsuarioRemoto} porque o login serve a qualquer
+ * pessoa, antes de entrar, e a gestão é só do Super Admin (RN01).</p>
  *
  * <p>Os métodos recebem o {@code idQuemPede}, o identificador de quem está logado na estação
  * ({@link UsuarioDTO#id()}). O servidor confere no banco se essa pessoa é mesmo Super Admin, em
@@ -30,16 +32,42 @@ public interface GestaoDeUsuariosRemoto extends Remote {
     List<UsuarioCadastradoDTO> listarUsuarios(long idQuemPede) throws RemoteException;
 
     /**
-     * Cadastra um usuário novo, já com o papel dele.
+     * Lista os funcionários com todos os dados do RH, em ordem de nome (RF20).
+     *
+     * @param idQuemPede quem está logado
+     * @return os funcionários, sem senha
+     * @throws RegraDeNegocioException se quem pede não for Super Admin
+     * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
+     */
+    List<FuncionarioDTO> listarFuncionarios(long idQuemPede) throws RemoteException;
+
+    /**
+     * Cadastra um funcionário novo, que já entra no sistema com o login, a senha inicial e o
+     * papel escolhidos (UC03 e RF20).
      *
      * @param idQuemPede quem está logado
      * @param novo       os dados do formulário
-     * @return o usuário gravado, como aparece na lista
+     * @return o funcionário gravado
      * @throws RegraDeNegocioException se quem pede não for Super Admin ou se algum dado não
      *                                 for aceito (a mensagem diz qual)
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
-    UsuarioCadastradoDTO cadastrarUsuario(long idQuemPede, NovoUsuarioDTO novo) throws RemoteException;
+    FuncionarioDTO cadastrarFuncionario(long idQuemPede, NovoFuncionarioDTO novo) throws RemoteException;
+
+    /**
+     * Atualiza os dados pessoais e trabalhistas de um funcionário (RF20). O login, o papel e a
+     * senha não mudam aqui.
+     *
+     * @param idQuemPede    quem está logado
+     * @param idFuncionario o funcionário que vai ser alterado
+     * @param dados         os dados novos
+     * @return o funcionário com os dados novos
+     * @throws RegraDeNegocioException se quem pede não for Super Admin, se o funcionário não
+     *                                 existir ou se algum dado não for aceito (a mensagem diz qual)
+     * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
+     */
+    FuncionarioDTO atualizarFuncionario(long idQuemPede, long idFuncionario, DadosDoFuncionarioDTO dados)
+            throws RemoteException;
 
     /**
      * Troca o papel de acesso de um usuário.
