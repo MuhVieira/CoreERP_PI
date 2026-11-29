@@ -33,6 +33,7 @@ public final class RegistroDeTelas {
         TELAS.put(Modulo.PRODUTOS, coreerp.produto.TelaProdutos::new);
         TELAS.put(Modulo.ESTOQUE, coreerp.estoque.TelaEstoque::new);
         TELAS.put(Modulo.FORNECEDORES, coreerp.fornecedor.TelaFornecedores::new);
+        TELAS.put(Modulo.RH, coreerp.rh.TelaFuncionarios::new);
     }
 
     private RegistroDeTelas() {

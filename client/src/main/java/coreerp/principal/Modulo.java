@@ -29,7 +29,7 @@ public enum Modulo {
 
     FINANCEIRO(Icone.WALLET, "Financeiro", Grupo.GESTAO, "Contas a pagar e a receber, caixa e lucro por pedido", "Lançar despesa", true, Acesso.GESTAO),
     NOTAS(Icone.FILE_TEXT, "Notas Fiscais", Grupo.GESTAO, "Notas dos pedidos concluídos", "Emitir nota", false, Acesso.GESTAO),
-    RH(Icone.USER, "RH", Grupo.GESTAO, "Funcionários, escala e treinamentos", "Cadastrar funcionário", false, Acesso.GESTAO),
+    RH(Icone.USER, "RH", Grupo.GESTAO, "Funcionários da loja: dados pessoais, setor, cargo, dependentes e telefones", "Cadastrar funcionário", true, Acesso.SUPER_ADMIN),
     DP(Icone.CLIPBOARD_LIST, "DP", Grupo.GESTAO, "Faltas, atestados, horas extras e retorno do contador", "Registrar ocorrência", false, Acesso.GESTAO),
     FECHAMENTO(Icone.CALENDAR, "Fechamento do mês", Grupo.GESTAO, "Pendências, pacote para o contador e retorno", "Gerar pacote do mês", false, Acesso.GESTAO),
 
@@ -62,7 +62,9 @@ public enum Modulo {
         /** Os 3 papéis, inclusive o Operacional (atendimento, cozinha, estoque). */
         TODOS(EnumSet.allOf(Papel.class)),
         /** Só Administrativo e Super Admin. O Operacional não vê valores nem gestão. */
-        GESTAO(EnumSet.of(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN));
+        GESTAO(EnumSet.of(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN)),
+        /** Só o Super Admin, que cuida dos usuários e dos funcionários (RN01). */
+        SUPER_ADMIN(EnumSet.of(Papel.SUPER_ADMIN));
 
         private final Set<Papel> papeis;
 

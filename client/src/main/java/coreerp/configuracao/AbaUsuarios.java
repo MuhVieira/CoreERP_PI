@@ -125,7 +125,7 @@ public class AbaUsuarios extends JPanel {
                 {"Valores em R$ (financeiro, lucro, dashboard)", "n", "s", "s"},
                 {"Exceção de saldo devedor (RN04)", "n", "s", "s"},
                 {"Regras de negócio (M12)", "n", "s", "s"},
-                {"Usuários e papéis", "n", "n", "s"}};
+                {"Usuários, papéis e funcionários (RH)", "n", "n", "s"}};
         for (String[] l : linhas) {
             Object[] linha = new Object[4];
             linha[0] = l[0];
