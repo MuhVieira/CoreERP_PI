@@ -22,6 +22,7 @@
         <class>coreerp.usuario.model.Setor</class>
         <class>coreerp.usuario.model.Cargo</class>
         <class>coreerp.usuario.model.Funcionario</class>
+        <class>coreerp.usuario.model.TelefoneFuncionario</class>
         <class>coreerp.usuario.model.LogAuditoria</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 

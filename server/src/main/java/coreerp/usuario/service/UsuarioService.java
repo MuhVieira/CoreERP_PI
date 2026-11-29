@@ -11,6 +11,7 @@ import coreerp.usuario.model.Setor;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -21,7 +22,9 @@ import java.util.Locale;
  * <ul>
  *   <li><b>UC01 Autenticar usuário</b>: {@link #autenticar}, para qualquer papel;</li>
  *   <li><b>UC03 Gerenciar usuários</b>: {@link #listar}, {@link #cadastrar} e {@link #redefinirSenha};</li>
- *   <li><b>UC04 Atribuir papel ao usuário</b>: {@link #atribuirPapel}.</li>
+ *   <li><b>UC04 Atribuir papel ao usuário</b>: {@link #atribuirPapel};</li>
+ *   <li><b>RF20 Cadastro de colaboradores</b>: os dependentes e os telefones no {@link #cadastrar} e a
+ *       edição dos dados em {@link #atualizarDados}.</li>
  * </ul>
  *
  * <p>O UC03 e o UC04 são só do Super Admin (RN01: "o Super Admin tem acesso total à
@@ -41,6 +44,7 @@ public class UsuarioService {
     private static final int TAMANHO_MAXIMO_NOME = 120;
     private static final int TAMANHO_MAXIMO_EMAIL = 150;
     private static final int TAMANHO_MAXIMO_LOGIN = 50;
+    private static final int MAXIMO_DEPENDENTES = 99;
     private static final String TABELA = "funcionario";
     private static final String LOGIN_INVALIDO = "Usuário ou senha inválidos. Confira e tente de novo.";
 
@@ -103,11 +107,13 @@ public class UsuarioService {
     /**
      * Cadastra um usuário novo (UC03), com o papel dele (UC04).
      *
-     * <p>Confere cada campo que o banco exige, deixa o CPF só com os dígitos e o login e o e-mail
-     * em minúsculas, guarda só o hash da senha e grava o funcionário junto com a linha do log.</p>
+     * <p>Confere cada campo que o banco exige, deixa o CPF e os telefones só com os dígitos e o
+     * login e o e-mail em minúsculas, guarda só o hash da senha e grava o funcionário junto com a
+     * linha do log. Os dependentes e os telefones (RF20) são opcionais.</p>
      *
      * @param idQuemPede o identificador de quem está logado
-     * @param novo       os dados do funcionário (nome, CPF, e-mail, datas, login e papel)
+     * @param novo       os dados do funcionário (nome, CPF, e-mail, datas, dependentes, telefones,
+     *                   login e papel)
      * @param idSetor    o setor escolhido
      * @param idCargo    o cargo escolhido
      * @param senha      a senha inicial; o array não é alterado
@@ -121,9 +127,11 @@ public class UsuarioService {
             throw new RegraDeNegocioException("Os dados do usuário não foram informados.");
         }
         novo.setNome(obrigatorio(novo.getNome(), "nome", TAMANHO_MAXIMO_NOME));
-        novo.setCpf(validarCpf(novo.getCpf()));
-        novo.setEmail(validarEmail(novo.getEmail()));
+        novo.setCpf(validarCpf(novo.getCpf(), null));
+        novo.setEmail(validarEmail(novo.getEmail(), null));
         validarDatas(novo.getDataNascimento(), novo.getDataAdmissao());
+        validarDependentes(novo.getDependentes());
+        novo.trocarTelefones(validarTelefones(novo.getTelefones()));
         novo.setLogin(validarLogin(novo.getLogin()));
         if (novo.getPapel() == null) {
             throw new RegraDeNegocioException("Escolha o papel de acesso do usuário (RN01).");
@@ -136,6 +144,52 @@ public class UsuarioService {
         dao.cadastrar(novo, registro(autor, "Cadastrou o usuário " + novo.getLogin() + " (" + novo.getNome()
                 + ") com o papel " + novo.getPapel().getNomeExibicao()));
         return novo;
+    }
+
+    /**
+     * Atualiza os dados pessoais e trabalhistas de um funcionário (RF20): nome, CPF, e-mail,
+     * datas, dependentes, telefones, setor e cargo.
+     *
+     * <p>O login, o papel e a senha não mudam aqui: o papel tem regra própria (UC04, não deixa
+     * ficar sem Super Admin) e a senha só muda por {@link #redefinirSenha}. O CPF e o e-mail só são
+     * conferidos contra os outros funcionários quando mudam.</p>
+     *
+     * @param idQuemPede    o identificador de quem está logado
+     * @param idFuncionario o funcionário que vai ser alterado
+     * @param dados         os dados novos (o login e o papel desse objeto são ignorados)
+     * @param idSetor       o setor escolhido
+     * @param idCargo       o cargo escolhido
+     * @return o funcionário com os dados novos
+     * @throws RegraDeNegocioException se quem pede não for Super Admin, se o funcionário não existir
+     *                                 ou na primeira regra que não for cumprida
+     */
+    public Funcionario atualizarDados(int idQuemPede, int idFuncionario, Funcionario dados, int idSetor, int idCargo) {
+        Funcionario autor = exigirSuperAdmin(idQuemPede);
+        if (dados == null) {
+            throw new RegraDeNegocioException("Os dados do funcionário não foram informados.");
+        }
+        Funcionario funcionario = existente(idFuncionario);
+        String nome = obrigatorio(dados.getNome(), "nome", TAMANHO_MAXIMO_NOME);
+        String cpf = validarCpf(dados.getCpf(), funcionario.getCpf());
+        String email = validarEmail(dados.getEmail(), funcionario.getEmail());
+        validarDatas(dados.getDataNascimento(), dados.getDataAdmissao());
+        validarDependentes(dados.getDependentes());
+        List<String> telefones = validarTelefones(dados.getTelefones());
+        Setor setor = setorExistente(idSetor);
+        Cargo cargo = cargoExistente(idCargo);
+
+        funcionario.setNome(nome);
+        funcionario.setCpf(cpf);
+        funcionario.setEmail(email);
+        funcionario.setDataNascimento(dados.getDataNascimento());
+        funcionario.setDataAdmissao(dados.getDataAdmissao());
+        funcionario.setDependentes(dados.getDependentes());
+        funcionario.trocarTelefones(telefones);
+        funcionario.setSetor(setor);
+        funcionario.setCargo(cargo);
+        dao.atualizar(funcionario, registro(autor, "Atualizou os dados do funcionário " + funcionario.getLogin()
+                + " (" + funcionario.getNome() + ")"));
+        return funcionario;
     }
 
     /**
@@ -268,23 +322,23 @@ public class UsuarioService {
         return limpo;
     }
 
-    private String validarCpf(String cpf) {
+    private String validarCpf(String cpf, String cpfAtual) {
         String digitos = cpf == null ? "" : cpf.replaceAll("\\D", "");
         if (digitos.length() != 11) {
             throw new RegraDeNegocioException("O CPF precisa ter 11 dígitos.");
         }
-        if (dao.cpfEmUso(digitos)) {
+        if (!digitos.equals(cpfAtual) && dao.cpfEmUso(digitos)) {
             throw new RegraDeNegocioException("Já existe um funcionário com esse CPF.");
         }
         return digitos;
     }
 
-    private String validarEmail(String email) {
+    private String validarEmail(String email, String emailAtual) {
         String limpo = obrigatorio(email, "e-mail", TAMANHO_MAXIMO_EMAIL).toLowerCase(Locale.ROOT);
         if (limpo.indexOf('@') < 1) {
             throw new RegraDeNegocioException("Digite um e-mail válido, por exemplo leonor@saboremagia.com.br.");
         }
-        if (dao.emailEmUso(limpo)) {
+        if (!limpo.equalsIgnoreCase(emailAtual) && dao.emailEmUso(limpo)) {
             throw new RegraDeNegocioException("Já existe um funcionário com esse e-mail.");
         }
         return limpo;
@@ -303,6 +357,34 @@ public class UsuarioService {
         if (admissao.isBefore(nascimento)) {
             throw new RegraDeNegocioException("A data de admissão não pode ser antes do nascimento.");
         }
+    }
+
+    private static void validarDependentes(Integer dependentes) {
+        if (dependentes != null && (dependentes < 0 || dependentes > MAXIMO_DEPENDENTES)) {
+            throw new RegraDeNegocioException("O número de dependentes vai de 0 a " + MAXIMO_DEPENDENTES + ".");
+        }
+    }
+
+    /**
+     * Deixa cada telefone só com os dígitos e confere o tamanho que o banco aceita: 10 (fixo) ou
+     * 11 (celular), sempre com o DDD. Números repetidos entram uma vez só.
+     */
+    private static List<String> validarTelefones(List<String> telefones) {
+        List<String> limpos = new ArrayList<>();
+        for (String telefone : telefones == null ? List.<String>of() : telefones) {
+            String digitos = telefone == null ? "" : telefone.replaceAll("\\D", "");
+            if (digitos.isEmpty()) {
+                continue;
+            }
+            if (digitos.length() < 10 || digitos.length() > 11) {
+                throw new RegraDeNegocioException("O telefone " + telefone.trim() + " precisa ter o DDD e "
+                        + "10 dígitos (fixo) ou 11 (celular), por exemplo (19) 98111-0003.");
+            }
+            if (!limpos.contains(digitos)) {
+                limpos.add(digitos);
+            }
+        }
+        return limpos;
     }
 
     private String validarLogin(String login) {

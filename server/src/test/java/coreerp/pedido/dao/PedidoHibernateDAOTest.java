@@ -15,6 +15,7 @@ import coreerp.pedido.model.Personalizacao;
 import coreerp.usuario.Papel;
 import coreerp.usuario.model.Cargo;
 import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.model.TelefoneFuncionario;
 import coreerp.usuario.model.LogAuditoria;
 import coreerp.usuario.model.Setor;
 import org.hibernate.SessionFactory;
@@ -56,6 +57,7 @@ class PedidoHibernateDAOTest {
         configuracao.addAnnotatedClass(Setor.class);
         configuracao.addAnnotatedClass(Cargo.class);
         configuracao.addAnnotatedClass(Funcionario.class);
+        configuracao.addAnnotatedClass(TelefoneFuncionario.class);
         configuracao.addAnnotatedClass(LogAuditoria.class);
         configuracao.setProperty("hibernate.connection.driver_class", "org.h2.Driver");
         configuracao.setProperty("hibernate.connection.url",

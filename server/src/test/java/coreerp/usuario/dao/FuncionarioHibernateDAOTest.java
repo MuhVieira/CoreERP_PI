@@ -4,6 +4,7 @@ import coreerp.comum.RegraDeNegocioException;
 import coreerp.usuario.Papel;
 import coreerp.usuario.model.Cargo;
 import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.model.TelefoneFuncionario;
 import coreerp.usuario.model.LogAuditoria;
 import coreerp.usuario.model.Setor;
 import org.hibernate.SessionFactory;
@@ -42,6 +43,7 @@ class FuncionarioHibernateDAOTest {
         configuracao.addAnnotatedClass(Setor.class);
         configuracao.addAnnotatedClass(Cargo.class);
         configuracao.addAnnotatedClass(Funcionario.class);
+        configuracao.addAnnotatedClass(TelefoneFuncionario.class);
         configuracao.addAnnotatedClass(LogAuditoria.class);
         configuracao.setProperty("hibernate.connection.driver_class", "org.h2.Driver");
         configuracao.setProperty("hibernate.connection.url",
@@ -163,6 +165,29 @@ class FuncionarioHibernateDAOTest {
 
         assertEquals(Papel.ADMINISTRATIVO, dao.buscarPorId(leonor.getIdFuncionario()).getPapel());
         assertEquals(3, linhasDoLog());
+    }
+
+    @Test
+    void gravaDependentesETelefonesETrocaOsTelefonesNaEdicao() {
+        Funcionario lucas = cadastrarLucas();
+        Funcionario leonor = funcionario("Leonor", "22222222222", "leonor", Papel.OPERACIONAL);
+        leonor.setDependentes(1);
+        leonor.trocarTelefones(List.of("19981110003", "1938870001"));
+        dao.cadastrar(leonor, new LogAuditoria(lucas, "Cadastrou", "funcionario", AGORA));
+
+        Funcionario lida = dao.buscarPorId(leonor.getIdFuncionario());
+        assertEquals(1, lida.getDependentes());
+        assertEquals(List.of("19981110003", "1938870001"), lida.getTelefones());
+
+        lida.setDependentes(null);
+        lida.trocarTelefones(List.of("1938870001", "19999990000"));
+        dao.atualizar(lida, new LogAuditoria(lucas, "Atualizou", "funcionario", AGORA));
+
+        Funcionario relida = dao.buscarPorId(leonor.getIdFuncionario());
+        assertNull(relida.getDependentes());
+        assertEquals(List.of("1938870001", "19999990000"), relida.getTelefones());
+        assertEquals(2L, (long) sessionFactory.fromSession(sessao -> sessao.createQuery(
+                "SELECT COUNT(t) FROM TelefoneFuncionario t", Long.class).getSingleResult()));
     }
 
     @Test

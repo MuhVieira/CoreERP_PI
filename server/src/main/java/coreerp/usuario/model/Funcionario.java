@@ -1,6 +1,7 @@
 package coreerp.usuario.model;
 
 import coreerp.usuario.Papel;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -10,11 +11,17 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Um funcionário da loja, que também é o usuário do sistema (tabela {@code funcionario}).
@@ -24,9 +31,9 @@ import java.time.LocalDate;
  * todos os campos que o banco exige: setor, cargo, nome, CPF, e-mail, nascimento e admissão.</p>
  *
  * <p>A senha nunca fica aqui, só o hash dela (RNF09). Quem gera e confere o hash é o
- * {@code HashDeSenha}, no service. O número de dependentes e os telefones não foram mapeados
- * porque são do cadastro completo do RH (RF20), que ficou fora do MVP; as duas colunas aceitam
- * ficar vazias no banco.</p>
+ * {@code HashDeSenha}, no service. O número de dependentes e os telefones (tabela
+ * {@code telefone_funcionario}) são do cadastro do RH (RF20): os dois são opcionais no banco, e os
+ * telefones são gravados e apagados junto com o funcionário.</p>
  */
 @Entity
 @Table(name = "funcionario")
@@ -60,6 +67,15 @@ public class Funcionario {
 
     @Column(name = "data_admissao", nullable = false)
     private LocalDate dataAdmissao;
+
+    @Column(name = "n_dependentes")
+    @JdbcTypeCode(SqlTypes.SMALLINT)
+    private Integer dependentes;
+
+    @OneToMany(mappedBy = "funcionario", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
+    @OrderBy("id")
+    private List<TelefoneFuncionario> telefones = new ArrayList<>();
 
     @Column(name = "login", nullable = false, length = 50, unique = true)
     private String login;
@@ -228,12 +244,88 @@ public class Funcionario {
     }
 
     /**
+     * Troca a data de nascimento (edição dos dados pelo RH).
+     *
+     * @param dataNascimento a data de nascimento
+     */
+    public void setDataNascimento(LocalDate dataNascimento) {
+        this.dataNascimento = dataNascimento;
+    }
+
+    /**
      * Devolve a data de admissão.
      *
      * @return a data em que a pessoa entrou na loja
      */
     public LocalDate getDataAdmissao() {
         return dataAdmissao;
+    }
+
+    /**
+     * Troca a data de admissão (edição dos dados pelo RH).
+     *
+     * @param dataAdmissao a data em que a pessoa entrou na loja
+     */
+    public void setDataAdmissao(LocalDate dataAdmissao) {
+        this.dataAdmissao = dataAdmissao;
+    }
+
+    /**
+     * Devolve o número de dependentes (RF20).
+     *
+     * @return quantos dependentes a pessoa tem, ou {@code null} se não foi informado
+     */
+    public Integer getDependentes() {
+        return dependentes;
+    }
+
+    /**
+     * Troca o número de dependentes (RF20).
+     *
+     * @param dependentes quantos dependentes, ou {@code null} para não informar
+     */
+    public void setDependentes(Integer dependentes) {
+        this.dependentes = dependentes;
+    }
+
+    /**
+     * Devolve os números de telefone, sem permitir alteração por fora.
+     * Para mudar, use {@link #trocarTelefones}.
+     *
+     * @return os números só com os dígitos, na ordem em que foram cadastrados
+     */
+    public List<String> getTelefones() {
+        return telefones.stream().map(TelefoneFuncionario::getTelefone).toList();
+    }
+
+    /**
+     * Troca os telefones pelos da lista. Os números que continuam ficam com a mesma linha no
+     * banco, os que saíram são apagados e os novos são acrescentados no fim.
+     *
+     * <p>Manter a linha de quem continua evita gravar o mesmo número duas vezes no meio da troca,
+     * o que o banco recusa ({@code UNIQUE (id_funcionario, telefone)}).</p>
+     *
+     * @param numeros os números novos, já limpos e sem repetição
+     */
+    public void trocarTelefones(List<String> numeros) {
+        List<TelefoneFuncionario> saindo = new ArrayList<>();
+        for (TelefoneFuncionario t : telefones) {
+            if (!numeros.contains(t.getTelefone())) {
+                saindo.add(t);
+            }
+        }
+        for (TelefoneFuncionario t : saindo) {
+            telefones.remove(t);
+            t.setFuncionario(null);
+        }
+        List<String> atuais = getTelefones();
+        for (String numero : numeros) {
+            if (!atuais.contains(numero)) {
+                TelefoneFuncionario novo = new TelefoneFuncionario(numero);
+                novo.setFuncionario(this);
+                telefones.add(novo);
+            }
+        }
     }
 
     /**

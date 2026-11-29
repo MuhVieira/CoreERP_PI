@@ -109,6 +109,8 @@ class UsuarioServiceTest {
                     cenario.atendente.getIdCargo(), SENHA.toCharArray()));
             recusa(() -> service.atribuirPapel(quemPede, idJose, Papel.SUPER_ADMIN));
             recusa(() -> service.redefinirSenha(quemPede, idJose, "senha-nova-123".toCharArray()));
+            recusa(() -> service.atualizarDados(quemPede, idJose, leonor(), cenario.atendimento.getIdSetor(),
+                    cenario.atendente.getIdCargo()));
         }
     }
 
@@ -328,6 +330,98 @@ class UsuarioServiceTest {
         assertEquals(List.of("Atendente", "Gerente Administrativo"),
                 service.listarCargos().stream().map(c -> c.getNome()).toList());
         assertNull(cenario.dao.buscarSetor(99));
+    }
+
+    @Test
+    void cadastraDependentesETelefonesSoComOsDigitos() {
+        Funcionario novo = leonor();
+        novo.setDependentes(2);
+        novo.trocarTelefones(List.of("(19) 98111-0003", " 19 3887-0001 ", "19981110003", "  "));
+
+        cadastrar(novo);
+
+        assertEquals(2, novo.getDependentes());
+        assertEquals(List.of("19981110003", "1938870001"), novo.getTelefones());
+    }
+
+    @Test
+    void dependentesETelefonesSaoOpcionais() {
+        Funcionario leonor = cadastrarLeonor();
+
+        assertNull(leonor.getDependentes());
+        assertEquals(List.of(), leonor.getTelefones());
+    }
+
+    @Test
+    void recusaTelefoneSemDddEDependentesForaDaFaixa() {
+        Funcionario semDdd = leonor();
+        semDdd.trocarTelefones(List.of("98111-0003"));
+        Funcionario longo = leonor();
+        longo.trocarTelefones(List.of("0019981110003"));
+        Funcionario negativo = leonor();
+        negativo.setDependentes(-1);
+        Funcionario demais = leonor();
+        demais.setDependentes(100);
+
+        assertTrue(recusa(() -> cadastrar(semDdd)).startsWith("O telefone 98111-0003 precisa ter o DDD"));
+        recusa(() -> cadastrar(longo));
+        assertEquals("O número de dependentes vai de 0 a 99.", recusa(() -> cadastrar(negativo)));
+        recusa(() -> cadastrar(demais));
+    }
+
+    @Test
+    void atualizaOsDadosEGravaOLog() {
+        Funcionario leonor = cadastrarLeonor();
+        Funcionario dados = new Funcionario(" Leonor Martins Souza ", "123.456.789-09", "Leonor.Souza@SaboreMagia.com.br",
+                LocalDate.of(1998, 8, 16), LocalDate.of(2023, 4, 1), "ignorado", Papel.SUPER_ADMIN);
+        dados.setDependentes(1);
+        dados.trocarTelefones(List.of("(19) 98111-0003"));
+
+        Funcionario atualizada = service.atualizarDados(idLucas, leonor.getIdFuncionario(), dados,
+                cenario.administrativo.getIdSetor(), cenario.gerente.getIdCargo());
+
+        assertSame(leonor, atualizada);
+        assertEquals("Leonor Martins Souza", leonor.getNome());
+        assertEquals("12345678909", leonor.getCpf());
+        assertEquals("leonor.souza@saboremagia.com.br", leonor.getEmail());
+        assertEquals(LocalDate.of(1998, 8, 16), leonor.getDataNascimento());
+        assertEquals(LocalDate.of(2023, 4, 1), leonor.getDataAdmissao());
+        assertEquals(1, leonor.getDependentes());
+        assertEquals(List.of("19981110003"), leonor.getTelefones());
+        assertEquals("Administrativo", leonor.getSetor().getNome());
+        assertEquals("Gerente Administrativo", leonor.getCargo().getNome());
+        assertEquals("leonor", leonor.getLogin());
+        assertEquals(Papel.OPERACIONAL, leonor.getPapel());
+        assertEquals("Atualizou os dados do funcionário leonor (Leonor Martins Souza)",
+                ultimoRegistro().getAcaoRealizada());
+        assertSame(cenario.lucas, ultimoRegistro().getFuncionario());
+    }
+
+    @Test
+    void atualizarRecusaCpfOuEmailDeOutroFuncionario() {
+        Funcionario leonor = cadastrarLeonor();
+        Funcionario cpfDoLucas = leonor();
+        cpfDoLucas.setCpf(cenario.lucas.getCpf());
+        Funcionario emailDoLucas = leonor();
+        emailDoLucas.setEmail(cenario.lucas.getEmail());
+
+        assertEquals("Já existe um funcionário com esse CPF.", recusa(() -> service.atualizarDados(idLucas,
+                leonor.getIdFuncionario(), cpfDoLucas, cenario.atendimento.getIdSetor(), cenario.atendente.getIdCargo())));
+        assertEquals("Já existe um funcionário com esse e-mail.", recusa(() -> service.atualizarDados(idLucas,
+                leonor.getIdFuncionario(), emailDoLucas, cenario.atendimento.getIdSetor(), cenario.atendente.getIdCargo())));
+        assertEquals("Leonor Martins", leonor.getNome());
+    }
+
+    @Test
+    void atualizarRecusaFuncionarioInexistenteDadosVaziosOuSetorErrado() {
+        Funcionario leonor = cadastrarLeonor();
+
+        assertEquals("Usuário não encontrado. Atualize a lista e tente de novo.", recusa(() -> service.atualizarDados(
+                idLucas, 999, leonor(), cenario.atendimento.getIdSetor(), cenario.atendente.getIdCargo())));
+        recusa(() -> service.atualizarDados(idLucas, leonor.getIdFuncionario(), null, 1, 1));
+        assertEquals("Escolha o setor do usuário.", recusa(() -> service.atualizarDados(idLucas,
+                leonor.getIdFuncionario(), leonor(), 99, cenario.atendente.getIdCargo())));
+        assertEquals("Atendimento", leonor.getSetor().getNome());
     }
 
     private void cadastrar(Funcionario novo) {
