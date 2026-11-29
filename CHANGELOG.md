@@ -373,3 +373,10 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- docs: README com o `ProdutoRemoto` nos módulos do servidor e no andamento do passo 4.
 >- test: `ProdutoPelaRedeTest` (3, com RMI de verdade: catálogo vazio, ordem alfabética com preço e custo da ficha, ordem sem acento e maiúscula), `ServidorRmiTest` com o `ProdutoRemoto` publicado e `TelaNovoPedidoTest` (7: total sem taxa, toda encomenda com valor mínimo zero, balcão sem sinal, valor mínimo inclusive, frase da regra, sem regra não inventa sinal, catálogo recarregado). Conferido com o PostgreSQL: o servidor pelo jar devolveu os 7 produtos do `03_dados` com o custo das fichas e a regra de 50%. 458 testes, todos verdes.
 ---
+
+## 29/11/26: Lucas Neves — [Não lançado]
+
+>- fix: o `03_dados.sql` passa a ter as 3 pessoas da loja do escopo (seção 1.1, stakeholders 1 a 3 e RN01) no lugar dos 6 funcionários com papéis antigos: José (`jose`, produção e estoque, Operacional), Leonor (`leonor`, atendimento, Operacional) e Lucas (`lucas`, Administrativo e Super Admin, papel `SUPER_ADMIN`). As produções, despesas, auditorias e movimentações de estoque dos antigos passaram para quem faz aquela tarefa na loja (produção e estoque → José; auxiliar de produção e atendimento → Leonor; gerência e entregas → Lucas, porque os motoboys são terceiros). O cargo "Confeiteira Chefe" virou "Confeiteiro Chefe". Os setores e cargos continuam os 5 de antes, com os mesmos ids. Com isso, o login entra com os 3 sem precisar trocar papel, e o servidor deixa de avisar que não há Super Admin.
+>- docs: README com a tabela dos 3 usuários, o primeiro acesso com um `UPDATE` da senha do Lucas (no lugar do `INSERT`) e o aviso para recarregar o banco carregado antes da v13.4.1.
+>- test: `PersistenciaPostgresTest.leOsTresFuncionariosDaLojaComOsPapeisDoEscopo` (login, papel, setor e cargo dos 3, na ordem dos ids) no lugar do teste dos papéis antigos.
+---

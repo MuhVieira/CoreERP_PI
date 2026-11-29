@@ -237,7 +237,7 @@ Nas estações: -Dcoreerp.servidor=192.168.0.10
 
 Sem o PostgreSQL, o servidor abre assim mesmo: aparece um `AVISO:` com o motivo e a linha `Banco:  NÃO conectado`, e só os módulos que não usam o banco ficam disponíveis. O login, os pedidos, os pagamentos, os parâmetros e os produtos usam o banco: **sem ele, ninguém entra nas estações**.
 
-O login confere os funcionários da tabela `funcionario`. Na primeira vez, crie o primeiro Super Admin ([Primeiro Super Admin](#primeiro-super-admin)); os outros usuários ele cadastra pela tela.
+O login confere os funcionários da tabela `funcionario`. O `03_dados.sql` traz as 3 pessoas da loja (José, Leonor e Lucas). Na primeira vez, defina a senha do Lucas, que é o Super Admin ([Primeiro Super Admin](#primeiro-super-admin)); ele redefine a senha dos outros e cadastra usuários novos pela tela.
 
 **Em máquinas diferentes** (servidor numa, estação em outra, na mesma rede):
 
@@ -322,25 +322,30 @@ No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\18\bin` (troque o 18 p
 
 ### Primeiro Super Admin
 
-O `03_dados.sql` não tem nenhum Super Admin, e só o Super Admin cadastra usuários (RN01). Por isso o primeiro entra direto no banco, uma vez só (no piloto, é o Lucas, que acumula Administrativo e Super Admin). Troque `escolha-uma-senha` por uma senha de pelo menos 8 caracteres e rode no **terminal** (no Windows, pelo **Git Bash**):
+O `03_dados.sql` traz as 3 pessoas da loja, como no escopo (seção 1.1 e RN01):
+
+| Login | Quem | Papel |
+| :--- | :--- | :--- |
+| `jose` | José, produção e estoque | Operacional |
+| `leonor` | Leonor, atendimento (auxilia na produção) | Operacional |
+| `lucas` | Lucas, administração (acumula Administrativo e Super Admin) | Super Admin |
+
+As senhas de teste do script não são divulgadas, e só o Super Admin redefine senhas (RN01). Por isso a senha do Lucas é definida direto no banco, uma vez só. Troque `escolha-uma-senha` por uma senha de pelo menos 8 caracteres e rode no **terminal** (no Windows, pelo **Git Bash**):
 
 ```bash
 psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 -v senha='escolha-uma-senha' <<'SQL'
-INSERT INTO funcionario (id_setor, id_cargo, nome, cpf, email, data_nascimento, data_admissao, login, senha_hash, papel_acesso)
-VALUES ((SELECT id_setor FROM setor WHERE nome_setor = 'Administrativo'),
-        (SELECT id_cargo FROM cargo WHERE nome_cargo = 'Gerente Administrativo'),
-        'Lucas', '00000000000', 'lucas@saboremagia.com.br', '1990-01-01', '2020-01-01',
-        'lucas', encode(sha256(convert_to(:'senha', 'UTF8')), 'hex'), 'SUPER_ADMIN');
+UPDATE funcionario SET senha_hash = encode(sha256(convert_to(:'senha', 'UTF8')), 'hex')
+WHERE login = 'lucas' AND papel_acesso = 'SUPER_ADMIN';
 SQL
 ```
 
-Depois:
+O `psql` precisa responder `UPDATE 1`. Depois:
 
-1. Abra o `AppServidor` e o `AppCliente` e entre com `lucas` e a senha escolhida.
+1. Abra o servidor e uma estação e entre com `lucas` e a senha escolhida.
 2. Em **Configurações › Usuários e papéis**, clique em **Redefinir senha** na sua linha. A senha passa a ser guardada em PBKDF2, que é mais seguro que o SHA-256 do comando acima.
-3. Cadastre os outros usuários com **Cadastrar usuário**.
+3. Redefina também a senha do José e a da Leonor. Usuários novos entram por **Cadastrar usuário**.
 
-Os funcionários do `03_dados.sql` vêm com papéis antigos (`PRODUCAO`, `GERENTE`...) e aparecem como **Sem papel válido**: eles só entram depois que o Super Admin usa **Trocar papel** e **Redefinir senha** (as senhas de teste do script não são conhecidas).
+Num banco antigo, carregado antes da v13.4.1, os funcionários vêm com papéis antigos (`PRODUCAO`, `GERENTE`...) e aparecem como **Sem papel válido**. Recarregue o banco do zero (`00_reset.sql`, `01_schema.sql` e `03_dados.sql`, como acima) e defina a senha do Lucas de novo.
 
 ---
 
@@ -520,7 +525,7 @@ git fetch origin --tags --force
 
 **O servidor mostra um IP errado** (`127.0.1.1`, ou o IP de Docker, VirtualBox ou VPN). Rode o `AppServidor` com `-Djava.rmi.server.hostname=IP_CERTO` nas VM options, e use esse mesmo IP no `-Dcoreerp.servidor` das estações.
 
-**O login diz "Usuário ou senha inválidos" para todo mundo.** O banco ainda não tem usuário com senha conhecida. Se o console do servidor mostra `AVISO: nenhum Super Admin no banco`, crie o primeiro ([Primeiro Super Admin](#primeiro-super-admin)).
+**O login diz "Usuário ou senha inválidos" para todo mundo.** O banco ainda não tem usuário com senha conhecida: defina a senha do Lucas ([Primeiro Super Admin](#primeiro-super-admin)). Se o console do servidor mostra `AVISO: nenhum Super Admin no banco`, o banco foi carregado antes da v13.4.1: recarregue os scripts do zero.
 
 **Erro "O servidor ... não publicou o XxxRemoto".** Falta a linha `servidor.publicar(XxxRemoto.class, ...)` no `AppServidor.publicarModulos` ([Ligar o seu módulo na rede](#ligar-o-seu-módulo-na-rede)).
 
