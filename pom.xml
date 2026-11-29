@@ -21,7 +21,7 @@
 
     <groupId>coreerp</groupId>
     <artifactId>CoreERP_PI</artifactId>
-    <version>13.4.1</version>
+    <version>14.0.0</version>
     <packaging>pom</packaging>
 
     <modules>
