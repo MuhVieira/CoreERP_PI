@@ -50,6 +50,7 @@ CoreERP_PI/
 │       └── banco/   scripts do PostgreSQL: 00_reset, 01_schema, 02_testes, 03_dados
 ├── client/          telas Swing (design system no pacote visual)
 │   └── src/main/java/coreerp/principal/AppCliente.java
+├── distribuicao/    scripts rodar-servidor/rodar-estacao (.bat e .sh) e LEIA-ME.txt da pasta que vai para a loja
 └── CHANGELOG.md
 ```
 
@@ -112,7 +113,7 @@ Andamento da base técnica:
 | 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | ✅ |
 | 3 | Avisos do servidor para as estações (callback) | a fazer; enquanto isso, a Cozinha busca os pedidos de novo a cada 10 segundos |
 | 4 | Contratos dos módulos do MVP | em andamento: pedidos, pagamentos e parâmetros ✅; faltam clientes, produtos e insumos |
-| 5 | `.jar` e scripts para rodar sem o IntelliJ | a fazer |
+| 5 | `.jar` e scripts para rodar sem o IntelliJ | ✅ ([Rodar sem o IntelliJ](#rodar-sem-o-intellij)) |
 
 ### Ligar o seu módulo na rede
 
@@ -261,6 +262,32 @@ As opções aceitas:
 | `-Dcoreerp.parametros=C:\CoreERP\parametros.properties` | servidor | Arquivo dos parâmetros do M12, como o percentual do sinal (padrão: `.coreerp/parametros.properties` na pasta do usuário). Só é criado quando o gerente muda um parâmetro; sem ele, vale o padrão de 50% |
 
 Cada opção do banco também pode vir de uma variável de ambiente: `COREERP_BANCO_URL`, `COREERP_BANCO_USUARIO` e `COREERP_BANCO_SENHA`. A opção `-D` vale mais que a variável.
+
+### Rodar sem o IntelliJ
+
+Para a apresentação e para as máquinas da loja, que não têm o IntelliJ nem o Maven, gere a pasta de distribuição (na pasta raiz):
+
+```bash
+mvn clean package
+```
+
+Precisa terminar em `BUILD SUCCESS` (os testes rodam antes). A pasta pronta fica em `target/CoreERP/`:
+
+```
+target/CoreERP/
+├── LEIA-ME.txt                       passo a passo para quem vai rodar
+├── rodar-servidor.bat / .sh          abre o servidor (pede a senha do banco ou usa o arquivo de senhas)
+├── rodar-estacao.bat / .sh           abre uma estação (pede o IP do servidor)
+├── servidor/coreerp-servidor.jar     + servidor/lib/ (shared, Hibernate, driver do PostgreSQL...)
+├── estacao/coreerp-estacao.jar       + estacao/lib/ (shared e FlatLaf)
+└── banco/                            os 4 scripts do PostgreSQL
+```
+
+Copie a pasta `CoreERP` inteira para cada computador (pendrive ou rede). Cada um precisa do **Java 25**; o servidor precisa também do PostgreSQL com o banco criado ([Banco de dados](#banco-de-dados-postgresql)). No Windows, é só dar dois cliques no `.bat`; no Linux, `bash rodar-servidor.sh` e `bash rodar-estacao.sh`. A estação aceita o IP direto: `rodar-estacao.bat 192.168.0.10`.
+
+As opções da tabela acima vão na variável `COREERP_OPCOES`, definida antes de abrir o script (ex.: no cmd, `set COREERP_OPCOES=-Dcoreerp.zoom=2`). A senha do banco pode vir de `COREERP_BANCO_SENHA` ou do arquivo de senhas; com ela definida, o script não pergunta. Os jars não guardam a senha.
+
+Os `.jar` podem ser abertos sem os scripts, com `java -jar coreerp-servidor.jar` (dentro de `servidor/`) e `java -Dcoreerp.servidor=IP -jar coreerp-estacao.jar` (dentro de `estacao/`): as bibliotecas de `lib/` estão listadas no manifesto de cada jar, por isso a pasta `lib/` tem que ficar ao lado dele.
 
 ### Banco de dados (PostgreSQL)
 

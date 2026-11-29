@@ -357,3 +357,11 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- docs: README com a busca a cada 10 segundos no andamento do passo 3.
 >- test: `TelaCozinhaTest` (7: coluna de cada status, encomenda sem sinal fora do quadro, status fora da cozinha, ordem do quadro, tempo desde o registro, linha do item e resumo do topo) e `TelaPedidosTest` (+1, texto do alerta de falta). 448 testes, todos verdes; o quadro foi conferido desenhado com um servidor RMI de exemplo.
 ---
+
+## 29/11/26: Lucas Neves — [Não lançado]
+
+>- feat: o `mvn clean package` monta a pasta de distribuição `target/CoreERP/` (passo 5 da base técnica), para rodar o sistema sem o IntelliJ nem o Maven. O servidor vira `servidor/coreerp-servidor.jar` e a estação `estacao/coreerp-estacao.jar`, cada um com a classe principal e as bibliotecas de `lib/` no manifesto (basta `java -jar`); as bibliotecas de teste ficam de fora. Os 4 scripts do PostgreSQL vão para `banco/`. Sem plugin novo: só o `maven-jar-plugin`, o `maven-dependency-plugin` e o `maven-resources-plugin`, que já estavam na máquina.
+>- feat: scripts `rodar-servidor` e `rodar-estacao` em `distribuicao/`, para Windows (`.bat`, dois cliques) e Linux (`.sh`), copiados para a pasta de distribuição com um `LEIA-ME.txt`. Os scripts conferem se o Java está instalado; o do servidor pede a senha do banco (ou usa o arquivo de senhas do PostgreSQL, ou a `COREERP_BANCO_SENHA`) e o da estação pede o IP do servidor (ou recebe como argumento). Outras opções vão na `COREERP_OPCOES`. O `.gitattributes` mantém o `.bat` com fim de linha do Windows e o `.sh` com o do Linux.
+>- docs: README com "Rodar sem o IntelliJ", a pasta `distribuicao/` na estrutura e o passo 5 concluído.
+>- test: a pasta foi gerada e conferida nesta máquina: o `rodar-servidor.sh` subiu o servidor pelo jar, ligado ao PostgreSQL 18.6, com os 6 módulos; o `rodar-estacao.sh` abriu a estação ligada a ele; com `-Dcoreerp.zoom=2`, a estação reaberta pelo jar continuou achando as bibliotecas. Os `.bat` não foram testados no Windows. 448 testes, todos verdes.
+---
