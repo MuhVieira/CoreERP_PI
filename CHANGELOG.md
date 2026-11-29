@@ -349,7 +349,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `EscalaDaTelaTest` (7: escala por resolução, tela comum, escala do sistema, zoom digitado, tamanho da janela, comando reaberto e depurador). 440 testes, todos verdes; a reabertura foi conferida nesta máquina (Wayland, telas 2720 × 1536 e 3840 × 2400) com o zoom automático, `1` e `3`.
 ---
 
-## 29/11/26: Lucas Neves — [Não lançado]
+## 29/11/26: Lucas Neves — v13.4.0
 
 >- refactor: o texto do alerta de falta de estoque (RN10) virou `TelaPedidos.alertaDeFaltas`, usado pelo detalhe do pedido e pela Cozinha; `faltaSinal` e `mensagemDeFalha` ficaram públicos para a Cozinha usar.
 >- feat: a tela da Cozinha mostra as comandas do servidor pelo `PedidoRemoto`, e os dados de exemplo saíram. "A produzir" tem os pedidos aguardando pagamento que já podem ir para a cozinha (sem grande encomenda esperando o sinal mínimo, RN02), "Em produção" e "Pronto", os pedidos nesses status. A comanda mostra os itens, a observação de cada item em faixa vermelha e a observação do pedido (RF10). O quadro busca os pedidos ao abrir e de novo a cada 10 segundos enquanto está na tela, para a cozinha ver o que o balcão registrou em outra máquina; o topo mostra a hora da última busca e, sem servidor, um alerta. O banco não guarda a hora de entrega, então as comandas seguem a ordem do registro (a mais antiga primeiro), o cabeçalho mostra a hora do pedido e há quanto tempo ele foi feito, e o "atrasado" do design saiu.
@@ -358,7 +358,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `TelaCozinhaTest` (7: coluna de cada status, encomenda sem sinal fora do quadro, status fora da cozinha, ordem do quadro, tempo desde o registro, linha do item e resumo do topo) e `TelaPedidosTest` (+1, texto do alerta de falta). 448 testes, todos verdes; o quadro foi conferido desenhado com um servidor RMI de exemplo.
 ---
 
-## 29/11/26: Lucas Neves — [Não lançado]
+## 29/11/26: Lucas Neves — v13.4.0
 
 >- feat: o `mvn clean package` monta a pasta de distribuição `target/CoreERP/` (passo 5 da base técnica), para rodar o sistema sem o IntelliJ nem o Maven. O servidor vira `servidor/coreerp-servidor.jar` e a estação `estacao/coreerp-estacao.jar`, cada um com a classe principal e as bibliotecas de `lib/` no manifesto (basta `java -jar`); as bibliotecas de teste ficam de fora. Os 4 scripts do PostgreSQL vão para `banco/`. Sem plugin novo: só o `maven-jar-plugin`, o `maven-dependency-plugin` e o `maven-resources-plugin`, que já estavam na máquina.
 >- feat: scripts `rodar-servidor` e `rodar-estacao` em `distribuicao/`, para Windows (`.bat`, dois cliques) e Linux (`.sh`), copiados para a pasta de distribuição com um `LEIA-ME.txt`. Os scripts conferem se o Java está instalado; o do servidor pede a senha do banco (ou usa o arquivo de senhas do PostgreSQL, ou a `COREERP_BANCO_SENHA`) e o da estação pede o IP do servidor (ou recebe como argumento). Outras opções vão na `COREERP_OPCOES`. O `.gitattributes` mantém o `.bat` com fim de linha do Windows e o `.sh` com o do Linux.
@@ -366,7 +366,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: a pasta foi gerada e conferida nesta máquina: o `rodar-servidor.sh` subiu o servidor pelo jar, ligado ao PostgreSQL 18.6, com os 6 módulos; o `rodar-estacao.sh` abriu a estação ligada a ele; com `-Dcoreerp.zoom=2`, a estação reaberta pelo jar continuou achando as bibliotecas. Os `.bat` não foram testados no Windows. 448 testes, todos verdes.
 ---
 
-## 29/11/26: Lucas Neves — [Não lançado]
+## 29/11/26: Lucas Neves — v13.4.0
 
 >- feat: contrato `ProdutoRemoto` (só leitura) no `shared`, com o `ProdutoDTO` (id, nome, preço, custo pela ficha técnica com 2 casas e quantos insumos a ficha tem). O `ProdutoRemotoImpl` lê pelo `ProdutoService` do M03 e devolve o catálogo em ordem alfabética (sem diferenciar acento e maiúscula). O servidor publica com o banco conectado e a estação acessa por `ConexaoHost.produtos()`.
 >- feat: a TelaNovoPedido busca no servidor o catálogo (`ProdutoRemoto`) e a regra do sinal (`ParametroRemoto`) cada vez que abre. Saem os dados de exemplo e os valores fixos (`LIMITE_GRANDE_ENCOMENDA = 500`, `PERCENTUAL_SINAL = 50` e a taxa de entrega de R$ 12, que o servidor não cobra). O tipo do pedido vira Balcão/Encomenda, como no `TipoPedido`, e o sinal mínimo segue a regra do servidor: encomenda com total a partir do valor mínimo exige o percentual do gerente (RN02). As formas de pagamento vêm do `FormaPagamento`. Saem os campos de data e hora de entrega, que o banco não guarda (só `data_hora_pedido`; divergência do RF12), e a linha de capacidade do dia, que era de exemplo. Sem rede, a tela mostra o motivo e "Tentar de novo". O passo do cliente continua com dados de exemplo e "Registrar pedido" ainda não grava: o pedido precisa de um cliente cadastrado, e a busca de clientes pela rede (M04) ainda não existe.
