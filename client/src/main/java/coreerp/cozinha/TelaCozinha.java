@@ -29,6 +29,7 @@ import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
@@ -46,6 +47,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
+import java.util.function.Consumer;
 
 /**
  * Cozinha (prancheta 4 do design): quadro de produção com as colunas
@@ -53,8 +55,11 @@ import java.util.concurrent.ExecutionException;
  *
  * <ul>
  *   <li><b>A produzir:</b> pedidos aguardando pagamento que já podem ir para a cozinha, ou seja,
- *       sem grande encomenda esperando o sinal mínimo (RN02).</li>
- *   <li><b>Em produção</b> e <b>Pronto:</b> os pedidos nesses status.</li>
+ *       sem grande encomenda esperando o sinal mínimo (RN02). "Iniciar produção" confere o estoque
+ *       (RN10), pede a confirmação se faltar insumo e libera o pedido, o que baixa o estoque (RN03).</li>
+ *   <li><b>Em produção:</b> "Marcar pronto".</li>
+ *   <li><b>Pronto:</b> na entrega, "Saiu para entrega"; na retirada, o pedido espera o cliente no
+ *       balcão, onde é concluído pela tela de Pedidos.</li>
  * </ul>
  *
  * <p>A comanda mostra os itens, a observação de cada item em faixa forte e a observação do pedido
@@ -86,6 +91,7 @@ public class TelaCozinha extends JPanel implements Tela {
     private final JLabel resumoTopo = new JLabel("Buscando os pedidos no servidor...");
     private final Timer atualizacao = new Timer(SEGUNDOS_ENTRE_ATUALIZACOES * 1000, _ -> atualizarSeVisivel());
     private boolean buscando;
+    private boolean ocupado;
 
     /** Monta o quadro. Os pedidos são buscados no servidor em {@link #aoAbrir()}. */
     public TelaCozinha() {
@@ -116,7 +122,7 @@ public class TelaCozinha extends JPanel implements Tela {
 
     /** Busca os pedidos no servidor e redesenha o quadro. Não busca se já houver uma chamada em andamento. */
     private void recarregar() {
-        if (buscando) {
+        if (buscando || ocupado) {
             return;
         }
         buscando = true;
@@ -144,6 +150,70 @@ public class TelaCozinha extends JPanel implements Tela {
                 montar();
             }
         }.execute();
+    }
+
+    @FunctionalInterface
+    private interface Chamada<T> {
+        T executar() throws Exception;
+    }
+
+    private <T> void noServidor(String titulo, Chamada<T> chamada, Consumer<T> depois) {
+        ocupado = true;
+        new SwingWorker<T, Void>() {
+            @Override
+            protected T doInBackground() throws Exception {
+                return chamada.executar();
+            }
+
+            @Override
+            protected void done() {
+                ocupado = false;
+                try {
+                    depois.accept(get());
+                } catch (ExecutionException e) {
+                    JOptionPane.showMessageDialog(TelaCozinha.this, TelaPedidos.mensagemDeFalha(e.getCause()),
+                            titulo, JOptionPane.WARNING_MESSAGE);
+                    recarregar();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
+    private void iniciarProducao(PedidoDTO pedido) {
+        noServidor("Iniciar produção", () -> pedidos.verificarFaltas(pedido.id()), faltas -> {
+            boolean confirmou = false;
+            if (!faltas.isEmpty()) {
+                int resposta = JOptionPane.showConfirmDialog(this, TelaPedidos.alertaDeFaltas(faltas)
+                                + "\n\nIniciar a produção mesmo assim?", "Estoque insuficiente",
+                        JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+                if (resposta != JOptionPane.YES_OPTION) {
+                    recarregar();
+                    return;
+                }
+                confirmou = true;
+            }
+            boolean comConfirmacao = confirmou;
+            noServidor("Iniciar produção", () -> {
+                pedidos.liberarParaProducao(pedido.id(), comConfirmacao);
+                return null;
+            }, _ -> recarregar());
+        });
+    }
+
+    private void marcarPronto(PedidoDTO pedido) {
+        noServidor("Marcar pronto", () -> {
+            pedidos.marcarComoPronto(pedido.id());
+            return null;
+        }, _ -> recarregar());
+    }
+
+    private void sairParaEntrega(PedidoDTO pedido) {
+        noServidor("Saiu para entrega", () -> {
+            pedidos.sairParaEntrega(pedido.id());
+            return null;
+        }, _ -> recarregar());
     }
 
     private void trocarAlerta(JComponent alerta) {
@@ -350,6 +420,31 @@ public class TelaCozinha extends JPanel implements Tela {
         }
 
         private JComponent criarBotoes() {
+            JButton principal = switch (etapa) {
+                case A_PRODUZIR -> {
+                    JButton b = new BotaoCozinha("Iniciar produção", Icone.PLAY, new Color(0x1E40AF), Color.WHITE);
+                    b.addActionListener(_ -> iniciarProducao(pedido));
+                    yield b;
+                }
+                case EM_PRODUCAO -> {
+                    JButton b = new BotaoCozinha("Marcar pronto", Icone.CHECK, new Color(0x5B21B6), Color.WHITE);
+                    b.addActionListener(_ -> marcarPronto(pedido));
+                    yield b;
+                }
+                case PRONTO -> {
+                    if (entrega()) {
+                        JButton b = new BotaoCozinha("Saiu para entrega", Icone.BIKE, new Color(0xEDE9FE),
+                                new Color(0x5B21B6));
+                        b.addActionListener(_ -> sairParaEntrega(pedido));
+                        yield b;
+                    }
+                    JButton b = new BotaoCozinha("Aguardando no balcão", Icone.STORE, Tema.SUPERFICIE_SUAVE,
+                            Tema.TEXTO_2);
+                    b.setEnabled(false);
+                    b.setToolTipText("O pedido de retirada é concluído no balcão, pela tela de Pedidos.");
+                    yield b;
+                }
+            };
             JButton imprimir = new Botao("", Icone.PRINTER, Botao.Estilo.SECUNDARIO);
             imprimir.setToolTipText("Imprimir comanda");
             imprimir.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
@@ -359,6 +454,7 @@ public class TelaCozinha extends JPanel implements Tela {
 
             JPanel linha = new JPanel(new BorderLayout(Tema.SP_2, 0));
             linha.setOpaque(false);
+            linha.add(principal, BorderLayout.CENTER);
             JPanel extras = new JPanel(new FlowLayout(FlowLayout.RIGHT, Tema.SP_2, 0));
             extras.setOpaque(false);
             extras.add(imprimir);
@@ -407,6 +503,43 @@ public class TelaCozinha extends JPanel implements Tela {
         @Override
         public Dimension getMaximumSize() {
             return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+        }
+    }
+
+    /** Botão grande colorido da cozinha. */
+    private static final class BotaoCozinha extends JButton {
+
+        private final Color fundo;
+
+        BotaoCozinha(String texto, Icone icone, Color fundo, Color textoCor) {
+            super(texto, icone.icone(18, textoCor));
+            this.fundo = fundo;
+            setForeground(textoCor);
+            setFont(Tema.fonte(Tema.Peso.SEMINEGRITO, Tema.FS_CORPO + 1));
+            setIconTextGap(6);
+            setMargin(new java.awt.Insets(0, 8, 0, 8));
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setFocusPainted(false);
+            setOpaque(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setPreferredSize(new Dimension(10, 46));
+        }
+
+        @Override
+        public void setEnabled(boolean habilitado) {
+            super.setEnabled(habilitado);
+            setCursor(Cursor.getPredefinedCursor(habilitado ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(isEnabled() && getModel().isRollover() ? fundo.darker() : fundo);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(), 20, 20);
+            g2.dispose();
+            super.paintComponent(g);
         }
     }
 
