@@ -233,6 +233,7 @@ public class TelaPedidos extends JPanel implements Tela {
     @Override
     public void acaoPrincipal() {
         mostrarParte("novo");
+        novoPedido.carregar();
     }
 
     @Override

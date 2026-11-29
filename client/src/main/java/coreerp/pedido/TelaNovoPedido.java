@@ -1,5 +1,12 @@
 package coreerp.pedido;
 
+import coreerp.pagamento.FormaPagamento;
+import coreerp.parametro.ParametroRemoto;
+import coreerp.parametro.ParametrosDoPedidoDTO;
+import coreerp.principal.ConexaoHost;
+import coreerp.produto.ProdutoDTO;
+import coreerp.produto.ProdutoRemoto;
+import coreerp.visual.Alerta;
 import coreerp.visual.Avatar;
 import coreerp.visual.Blocos;
 import coreerp.visual.Botao;
@@ -21,6 +28,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingWorker;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
@@ -36,18 +44,27 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
 
 /**
  * Novo pedido em 3 passos (prancheta 3 do design): Cliente → Itens → Entrega e pagamento,
  * com o resumo fixo à direita mostrando total, sinal mínimo (RN02) e saldo.
  *
- * <p>Tudo funciona com dados de exemplo: escolher cliente, somar itens, trocar retirada
- * por entrega e ver o sinal mudar. Ao registrar, a tela só mostra uma mensagem; quando
- * existir o {@code PedidoService} (Dupla 1), o botão "Registrar pedido" passa a enviar
- * um {@code PedidoDTO} para o Host.</p>
+ * <p>O catálogo vem do {@link ProdutoRemoto} e a regra do sinal do {@link ParametroRemoto}, os
+ * dois buscados no servidor em {@link #carregar()}, cada vez que o novo pedido abre. A regra é a
+ * mesma do servidor: a encomenda com total a partir do valor mínimo exige o percentual de sinal
+ * configurado pelo gerente; o pedido de balcão não exige sinal. O total é a soma dos itens, como
+ * no servidor (não há taxa de entrega no banco).</p>
+ *
+ * <p>O passo do cliente ainda usa clientes de exemplo, porque a busca de clientes pela rede
+ * (M04) não existe. Por isso "Registrar pedido" ainda não grava: o {@code NovoPedidoDTO} precisa
+ * do identificador de um cliente cadastrado.</p>
  */
 public class TelaNovoPedido extends JPanel {
 
@@ -57,30 +74,25 @@ public class TelaNovoPedido extends JPanel {
         }
     }
 
-    private record Produto(String nome, String detalhe, BigDecimal preco) { }
-
     // Dados de exemplo (seção 9 do contexto do design)
     private static final List<Cliente> CLIENTES_RECENTES = List.of(
             new Cliente("Mariana Souza", "(11) 98421-3307", "7 pedidos · último em 28/09"),
             new Cliente("Carlos Henrique Lima", "(11) 97330-1122", "3 pedidos · último em 12/10"),
             new Cliente("Fernanda Rocha", "(11) 99145-7780", "2 pedidos · último em 05/10"));
 
-    private static final List<Produto> CATALOGO = List.of(
-            new Produto("Bolo de festa 2 kg", "Massa + recheio à escolha", new BigDecimal("260.00")),
-            new Produto("Naked cake 1,5 kg", "Frutas da estação", new BigDecimal("220.00")),
-            new Produto("Brigadeiro gourmet · cento", "Forminha nº 4", new BigDecimal("190.00")),
-            new Produto("Bolo de pote", "Unidade", new BigDecimal("14.00")),
-            new Produto("Torta de limão", "Inteira", new BigDecimal("95.00")),
-            new Produto("Bolo de casamento 3 andares", "Sob encomenda", new BigDecimal("1800.00")),
-            new Produto("Adicional · morango", "Por item", new BigDecimal("18.00")),
-            new Produto("Adicional · topo personalizado", "Por item", new BigDecimal("35.00")));
-
-    // Regras que virão do ParametroService (M12)
-    private static final BigDecimal LIMITE_GRANDE_ENCOMENDA = new BigDecimal("500.00");
-    private static final BigDecimal PERCENTUAL_SINAL = new BigDecimal("50");
-    private static final BigDecimal TAXA_ENTREGA = new BigDecimal("12.00");
+    private static final BigDecimal CEM = new BigDecimal("100");
+    private static final String ROTULO_BALCAO = "Balcão";
+    private static final String ROTULO_ENCOMENDA = "Encomenda";
+    private static final String ROTULO_ENTREGA = "Entrega";
+    private static final String ROTULO_RETIRADA = "Retirada no balcão";
 
     private final Runnable voltar;
+    private final ProdutoRemoto produtos;
+    private final ParametroRemoto parametros;
+    private final List<ProdutoDTO> catalogo = new ArrayList<>();
+    private ParametrosDoPedidoDTO regras;
+    private boolean carregando;
+    private String falhaAoCarregar;
     private final JPanel areaPasso = new JPanel(new BorderLayout());
     private final JPanel resumo = new JPanel();
     private final Passos passos = new Passos();
@@ -90,24 +102,35 @@ public class TelaNovoPedido extends JPanel {
     private String telefoneDigitado = "";
     private boolean cadastrando;
     private Cliente cliente;
-    private final Map<Produto, Integer> quantidades = new LinkedHashMap<>();
-    private String tipoPedido = "Comum";
+    private final Map<ProdutoDTO, Integer> quantidades = new LinkedHashMap<>();
+    private TipoPedido tipoPedido = TipoPedido.BALCAO;
     private boolean entrega = true;
     private BigDecimal sinalRecebido = BigDecimal.ZERO;
-    private final JTextField campoData = Campos.estilizar(new JTextField("17/10/2026"), "dd/mm/aaaa");
-    private final JTextField campoHora = Campos.estilizar(new JTextField("14:00"), "hh:mm");
     private final JTextField campoEndereco = Campos.estilizar(new JTextField(), "Rua, número e bairro");
     private final JTextField campoSinal = Campos.estilizar(new JTextField(), "0,00");
     private final JTextField campoObservacao = Campos.estilizar(new JTextField(), "ex.: sem coco, alergia a amendoim");
 
     /**
-     * Cria a tela de novo pedido.
+     * Cria a tela de novo pedido, com o catálogo e a regra do sinal do servidor.
      *
      * @param voltar o que fazer ao fechar ou terminar (volta para a lista)
      */
     public TelaNovoPedido(Runnable voltar) {
+        this(voltar, ConexaoHost.produtos(), ConexaoHost.parametros());
+    }
+
+    /**
+     * Cria a tela de novo pedido com os contratos informados.
+     *
+     * @param voltar     o que fazer ao fechar ou terminar (volta para a lista)
+     * @param produtos   de onde vem o catálogo
+     * @param parametros de onde vem a regra do sinal (RN02)
+     */
+    public TelaNovoPedido(Runnable voltar, ProdutoRemoto produtos, ParametroRemoto parametros) {
         super(new BorderLayout());
         this.voltar = voltar;
+        this.produtos = produtos;
+        this.parametros = parametros;
         setOpaque(false);
 
         Cartao moldura = new Cartao(new BorderLayout());
@@ -127,6 +150,47 @@ public class TelaNovoPedido extends JPanel {
         });
         irParaPasso(1);
     }
+
+    /**
+     * Busca no servidor o catálogo e a regra do sinal e redesenha o passo atual. Os itens já
+     * escolhidos continuam, com o preço atualizado; os produtos que saíram do catálogo saem do
+     * pedido.
+     */
+    public void carregar() {
+        if (carregando) {
+            return;
+        }
+        carregando = true;
+        falhaAoCarregar = null;
+        irParaPasso(passo);
+        new SwingWorker<Carga, Void>() {
+            @Override
+            protected Carga doInBackground() throws Exception {
+                return new Carga(produtos.listarProdutos(), parametros.buscarParametrosDoPedido());
+            }
+
+            @Override
+            protected void done() {
+                carregando = false;
+                try {
+                    Carga carga = get();
+                    catalogo.clear();
+                    catalogo.addAll(carga.catalogo());
+                    regras = carga.regras();
+                    Map<ProdutoDTO, Integer> atualizadas = manterNoCatalogo(quantidades, catalogo);
+                    quantidades.clear();
+                    quantidades.putAll(atualizadas);
+                } catch (ExecutionException e) {
+                    falhaAoCarregar = TelaPedidos.mensagemDeFalha(e.getCause());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                irParaPasso(passo);
+            }
+        }.execute();
+    }
+
+    private record Carga(List<ProdutoDTO> catalogo, ParametrosDoPedidoDTO regras) { }
 
     // ------------------------------------------------------------------
     // Estrutura
@@ -205,13 +269,14 @@ public class TelaNovoPedido extends JPanel {
             irParaPasso(passo + 1);
             return;
         }
-        String situacao = grandeEncomenda() && sinalRecebido.compareTo(sinalMinimo()) < 0
-                ? "Ele fica Bloqueado até o sinal mínimo de " + Formatos.moeda(sinalMinimo()) + " ser pago (RN02)."
-                : "Ele está Aguardando aprovação.";
-        JOptionPane.showMessageDialog(this, "Pedido #1053 registrado para " + cliente.nome() + ".\n" + situacao,
-                "Pedido registrado", JOptionPane.INFORMATION_MESSAGE);
-        limpar();
-        voltar.run();
+        String situacao = exigeSinal(tipoPedido, total(), regras) && sinalRecebido.compareTo(sinalMinimo()) < 0
+                ? "Ele ficaria aguardando pagamento até o sinal mínimo de " + Formatos.moeda(sinalMinimo())
+                        + " ser pago (RN02)."
+                : "Ele já poderia ir para a cozinha.";
+        JOptionPane.showMessageDialog(this, "O pedido ainda não pode ser gravado: o servidor precisa do cliente "
+                        + "cadastrado, e a busca de clientes pela rede (M04) ainda não está pronta.\n\n"
+                        + "Total conferido: " + Formatos.moeda(total()) + ". " + situacao,
+                "Registro ainda não disponível", JOptionPane.INFORMATION_MESSAGE);
     }
 
     private void limpar() {
@@ -219,7 +284,7 @@ public class TelaNovoPedido extends JPanel {
         telefoneDigitado = "";
         cadastrando = false;
         quantidades.clear();
-        tipoPedido = "Comum";
+        tipoPedido = TipoPedido.BALCAO;
         entrega = true;
         campoSinal.setText("");
         campoObservacao.setText("");
@@ -423,15 +488,16 @@ public class TelaNovoPedido extends JPanel {
     private JComponent passoItens() {
         JPanel grade = new JPanel(new GridLayout(0, 2, Tema.SP_3, Tema.SP_3));
         grade.setOpaque(false);
-        for (Produto p : CATALOGO) {
+        for (ProdutoDTO p : catalogo) {
             grade.add(cartaoProduto(p));
         }
         grade.setMaximumSize(new Dimension(820, grade.getPreferredSize().height));
 
         Segmentado tipo = new Segmentado(t -> {
-            tipoPedido = t;
+            tipoPedido = t.equals(ROTULO_ENCOMENDA) ? TipoPedido.ENCOMENDA : TipoPedido.BALCAO;
             atualizarResumo();
-        }, "Comum", "Festa", "Casamento");
+        }, ROTULO_BALCAO, ROTULO_ENCOMENDA);
+        tipo.selecionar(tipoPedido == TipoPedido.ENCOMENDA ? ROTULO_ENCOMENDA : ROTULO_BALCAO);
 
         return Blocos.coluna(Tema.SP_2,
                 Blocos.texto("O que vai no pedido?", Tema.Peso.SEMINEGRITO, Tema.FS_H1 + 2, Tema.TEXTO_1),
@@ -440,12 +506,29 @@ public class TelaNovoPedido extends JPanel {
                 (JComponent) Box.createVerticalStrut(Tema.SP_4),
                 Campos.rotulo("Tipo do pedido"), tipo,
                 (JComponent) Box.createVerticalStrut(Tema.SP_4),
+                situacaoDoCatalogo(),
                 grade,
                 (JComponent) Box.createVerticalStrut(Tema.SP_4),
                 Campos.rotulo("Ingrediente removido ou restrição alimentar"), limitar(campoObservacao, 520));
     }
 
-    private JComponent cartaoProduto(Produto p) {
+    private JComponent situacaoDoCatalogo() {
+        if (carregando) {
+            return Blocos.texto("Buscando os produtos no servidor...", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2);
+        }
+        if (falhaAoCarregar != null) {
+            Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, "Não foi possível buscar os produtos.", falhaAoCarregar,
+                    "Tentar de novo");
+            alerta.getBotao().addActionListener(e -> carregar());
+            return alerta;
+        }
+        if (catalogo.isEmpty()) {
+            return Blocos.texto("Nenhum produto cadastrado no servidor.", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2);
+        }
+        return (JComponent) Box.createVerticalStrut(0);
+    }
+
+    private JComponent cartaoProduto(ProdutoDTO p) {
         int qtd = quantidades.getOrDefault(p, 0);
         JLabel numero = Blocos.texto(String.valueOf(qtd), Tema.Peso.SEMINEGRITO, Tema.FS_CORPO, Tema.TEXTO_1);
         Botao menos = new Botao("", Icone.MINUS, Botao.Estilo.SECUNDARIO).pequeno();
@@ -460,7 +543,7 @@ public class TelaNovoPedido extends JPanel {
         c.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 14));
         c.add(Blocos.coluna(2,
                 Blocos.texto(p.nome(), Tema.Peso.SEMINEGRITO, Tema.FS_CORPO, Tema.TEXTO_1),
-                Blocos.texto(p.detalhe() + " · " + Formatos.moeda(p.preco()), Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2)),
+                Blocos.texto(Formatos.moeda(p.precoUnitario()), Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2)),
                 BorderLayout.CENTER);
         JPanel controle = Blocos.linha(Tema.SP_2, menos, numero, mais);
         JPanel centralizar = new JPanel(new java.awt.GridBagLayout());
@@ -470,7 +553,7 @@ public class TelaNovoPedido extends JPanel {
         return c;
     }
 
-    private void mudarQuantidade(Produto p, int delta) {
+    private void mudarQuantidade(ProdutoDTO p, int delta) {
         int nova = quantidades.getOrDefault(p, 0) + delta;
         if (nova <= 0) {
             quantidades.remove(p);
@@ -486,28 +569,24 @@ public class TelaNovoPedido extends JPanel {
 
     private JComponent passoEntregaPagamento() {
         Segmentado comoEntrega = new Segmentado(t -> {
-            entrega = t.equals("Entrega");
+            entrega = t.equals(ROTULO_ENTREGA);
             campoEndereco.setEnabled(entrega);
             atualizarResumo();
-        }, "Entrega", "Retirada no balcão");
+        }, ROTULO_ENTREGA, ROTULO_RETIRADA);
+        comoEntrega.selecionar(entrega ? ROTULO_ENTREGA : ROTULO_RETIRADA);
+        campoEndereco.setEnabled(entrega);
 
-        JComboBox<String> forma = new JComboBox<>(new String[]{"Pix", "Cartão de débito", "Cartão de crédito", "Dinheiro", "Link de pagamento"});
+        JComboBox<String> forma = new JComboBox<>(Arrays.stream(FormaPagamento.values())
+                .map(FormaPagamento::getNomeExibicao).toArray(String[]::new));
         forma.setPreferredSize(new Dimension(240, Tema.ALTURA_CONTROLE));
         forma.setMaximumSize(new Dimension(240, Tema.ALTURA_CONTROLE));
 
-        JPanel dataHora = Blocos.linha(Tema.SP_3,
-                Blocos.coluna(6, Campos.rotulo("Data"), limitar(campoData, 160)),
-                Blocos.coluna(6, Campos.rotulo("Hora"), limitar(campoHora, 110)));
-
         return Blocos.coluna(Tema.SP_2,
                 Blocos.texto("Entrega e pagamento", Tema.Peso.SEMINEGRITO, Tema.FS_H1 + 2, Tema.TEXTO_1),
-                Blocos.texto("A data mostra a capacidade da cozinha no dia. O sinal mínimo aparece no resumo.",
+                Blocos.texto("O sinal mínimo aparece no resumo, pela regra configurada no servidor.",
                         Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2),
                 (JComponent) Box.createVerticalStrut(Tema.SP_4),
                 comoEntrega,
-                (JComponent) Box.createVerticalStrut(Tema.SP_3),
-                dataHora,
-                Blocos.texto("Sábado 17/10: 6 de 10 encomendas já agendadas", Tema.Peso.REGULAR, Tema.FS_LEGENDA, Tema.TEXTO_3),
                 (JComponent) Box.createVerticalStrut(Tema.SP_3),
                 Campos.rotulo("Endereço de entrega"), limitar(campoEndereco, 520),
                 (JComponent) Box.createVerticalStrut(Tema.SP_5),
@@ -532,34 +611,105 @@ public class TelaNovoPedido extends JPanel {
     // Resumo (coluna da direita)
     // ------------------------------------------------------------------
 
-    private BigDecimal subtotal() {
-        BigDecimal s = BigDecimal.ZERO;
-        for (Map.Entry<Produto, Integer> e : quantidades.entrySet()) {
-            s = s.add(e.getKey().preco().multiply(BigDecimal.valueOf(e.getValue())));
-        }
-        return s;
-    }
-
-    private BigDecimal taxa() {
-        return entrega && !quantidades.isEmpty() ? TAXA_ENTREGA : BigDecimal.ZERO;
-    }
-
     private BigDecimal total() {
-        return subtotal().add(taxa());
-    }
-
-    private boolean grandeEncomenda() {
-        return total().compareTo(LIMITE_GRANDE_ENCOMENDA) > 0 || !tipoPedido.equals("Comum");
+        return total(quantidades);
     }
 
     private BigDecimal sinalMinimo() {
-        return total().multiply(PERCENTUAL_SINAL).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        return sinalMinimo(tipoPedido, total(), regras);
+    }
+
+    /**
+     * Soma os itens escolhidos, como o servidor calcula o total do pedido.
+     *
+     * @param quantidades quantas unidades de cada produto
+     * @return a soma de preço × quantidade
+     */
+    static BigDecimal total(Map<ProdutoDTO, Integer> quantidades) {
+        BigDecimal soma = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        for (Map.Entry<ProdutoDTO, Integer> e : quantidades.entrySet()) {
+            soma = soma.add(e.getKey().precoUnitario().multiply(BigDecimal.valueOf(e.getValue())));
+        }
+        return soma;
+    }
+
+    /**
+     * Diz se o pedido precisa de sinal antes da cozinha (RN02), pela mesma regra do servidor: é
+     * encomenda e o total chega ao valor mínimo da grande encomenda.
+     *
+     * @param tipo   balcão ou encomenda
+     * @param total  o total do pedido
+     * @param regras os parâmetros do servidor, ou {@code null} se ainda não chegaram
+     * @return {@code true} se exige sinal; {@code false} também enquanto a regra não chegou
+     */
+    static boolean exigeSinal(TipoPedido tipo, BigDecimal total, ParametrosDoPedidoDTO regras) {
+        return regras != null && tipo == TipoPedido.ENCOMENDA
+                && total.compareTo(regras.valorMinimoGrandeEncomenda()) >= 0;
+    }
+
+    /**
+     * Calcula o sinal mínimo do pedido, com 2 casas, como o servidor.
+     *
+     * @param tipo   balcão ou encomenda
+     * @param total  o total do pedido
+     * @param regras os parâmetros do servidor, ou {@code null} se ainda não chegaram
+     * @return o percentual do sinal sobre o total, ou zero se o pedido não exige sinal
+     */
+    static BigDecimal sinalMinimo(TipoPedido tipo, BigDecimal total, ParametrosDoPedidoDTO regras) {
+        if (!exigeSinal(tipo, total, regras)) {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+        return total.multiply(regras.percentualSinal()).divide(CEM, 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * A frase da regra do sinal que aparece no resumo, abaixo do sinal mínimo.
+     *
+     * @param tipo   balcão ou encomenda
+     * @param total  o total do pedido
+     * @param regras os parâmetros do servidor, ou {@code null} se ainda não chegaram
+     * @return a regra que vale para este pedido
+     */
+    static String textoDaRegra(TipoPedido tipo, BigDecimal total, ParametrosDoPedidoDTO regras) {
+        if (regras == null) {
+            return "Regra do sinal ainda não carregada do servidor";
+        }
+        if (exigeSinal(tipo, total, regras)) {
+            return "Encomenda: exige " + regras.percentualSinal().stripTrailingZeros().toPlainString().replace('.', ',')
+                    + "% antes da cozinha (RN02)";
+        }
+        if (tipo == TipoPedido.BALCAO) {
+            return "Pedido de balcão não exige sinal";
+        }
+        return "Encomenda a partir de " + Formatos.moeda(regras.valorMinimoGrandeEncomenda()) + " exige sinal";
+    }
+
+    /**
+     * Refaz os itens escolhidos com o catálogo novo do servidor: cada produto que continua no
+     * catálogo fica com a mesma quantidade e o preço novo; os que saíram são tirados.
+     *
+     * @param escolhidas as quantidades escolhidas até agora
+     * @param catalogo   os produtos que o servidor devolveu
+     * @return as quantidades sobre os produtos do catálogo novo, na mesma ordem
+     */
+    static Map<ProdutoDTO, Integer> manterNoCatalogo(Map<ProdutoDTO, Integer> escolhidas, List<ProdutoDTO> catalogo) {
+        Map<Integer, ProdutoDTO> porId = new HashMap<>();
+        for (ProdutoDTO p : catalogo) {
+            porId.put(p.id(), p);
+        }
+        Map<ProdutoDTO, Integer> atualizadas = new LinkedHashMap<>();
+        for (Map.Entry<ProdutoDTO, Integer> e : escolhidas.entrySet()) {
+            ProdutoDTO atual = porId.get(e.getKey().id());
+            if (atual != null) {
+                atualizadas.put(atual, e.getValue());
+            }
+        }
+        return atualizadas;
     }
 
     private void atualizarResumo() {
         resumo.removeAll();
-        resumo.add(Blocos.esquerdaDireita(Blocos.texto("Resumo do pedido", Tema.Peso.SEMINEGRITO, Tema.FS_H3 + 1, Tema.TEXTO_1),
-                Blocos.texto("#1053", Tema.Peso.REGULAR, Tema.FS_LEGENDA, Tema.TEXTO_3)));
+        resumo.add(Blocos.texto("Resumo do pedido", Tema.Peso.SEMINEGRITO, Tema.FS_H3 + 1, Tema.TEXTO_1));
         resumo.add(Box.createVerticalStrut(Tema.SP_5));
         resumo.add(Blocos.rotuloSecao("Cliente"));
         resumo.add(Box.createVerticalStrut(4));
@@ -575,23 +725,18 @@ public class TelaNovoPedido extends JPanel {
         if (quantidades.isEmpty()) {
             resumo.add(Blocos.texto("Nenhum item ainda", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_3));
         }
-        for (Map.Entry<Produto, Integer> e : quantidades.entrySet()) {
+        for (Map.Entry<ProdutoDTO, Integer> e : quantidades.entrySet()) {
             resumo.add(Blocos.linhaValor(e.getValue() + "× " + e.getKey().nome(),
-                    Formatos.moeda(e.getKey().preco().multiply(BigDecimal.valueOf(e.getValue()))), false));
+                    Formatos.moeda(e.getKey().precoUnitario().multiply(BigDecimal.valueOf(e.getValue()))), false));
         }
         resumo.add(Box.createVerticalStrut(Tema.SP_4));
         resumo.add(Blocos.rotuloSecao("Entrega"));
         resumo.add(Box.createVerticalStrut(4));
-        resumo.add(Blocos.texto(passo < 3 ? "Data e hora a definir"
-                        : (entrega ? "Entrega" : "Retirada") + " · " + campoData.getText() + " às " + campoHora.getText(),
+        resumo.add(Blocos.texto(passo < 3 ? "A definir" : entrega ? ROTULO_ENTREGA : ROTULO_RETIRADA,
                 Tema.Peso.REGULAR, Tema.FS_CORPO, passo < 3 ? Tema.TEXTO_3 : Tema.TEXTO_1));
         resumo.add(Box.createVerticalStrut(Tema.SP_5));
         resumo.add(Blocos.divisoria());
         resumo.add(Box.createVerticalStrut(Tema.SP_4));
-        resumo.add(Blocos.linhaValor("Subtotal", Formatos.moeda(subtotal()), false));
-        resumo.add(Box.createVerticalStrut(6));
-        resumo.add(Blocos.linhaValor("Taxa de entrega", Formatos.moeda(taxa()), false));
-        resumo.add(Box.createVerticalStrut(Tema.SP_2));
         resumo.add(Blocos.esquerdaDireita(Blocos.texto("Total", Tema.Peso.SEMINEGRITO, Tema.FS_CORPO, Tema.TEXTO_1),
                 Blocos.texto(Formatos.moeda(total()), Tema.Peso.SEMINEGRITO, 24f, Tema.TEXTO_1)));
         resumo.add(Box.createVerticalStrut(Tema.SP_4));
@@ -607,7 +752,7 @@ public class TelaNovoPedido extends JPanel {
         }
         boolean pode = switch (passo) {
             case 1 -> cliente != null;
-            case 2 -> !quantidades.isEmpty();
+            case 2 -> !quantidades.isEmpty() && regras != null;
             default -> true;
         };
         continuar.setEnabled(pode);
@@ -616,12 +761,12 @@ public class TelaNovoPedido extends JPanel {
     }
 
     private JComponent caixaSinal() {
-        boolean grande = grandeEncomenda();
+        boolean grande = exigeSinal(tipoPedido, total(), regras);
         Cartao caixa = new Cartao(null);
         caixa.setLayout(new BoxLayout(caixa, BoxLayout.Y_AXIS));
         caixa.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 16));
-        JLabel regra = Blocos.texto(grande ? "Grande encomenda: exige " + PERCENTUAL_SINAL + "% antes da cozinha"
-                : "Pedido comum até " + Formatos.moeda(LIMITE_GRANDE_ENCOMENDA), Tema.Peso.REGULAR, Tema.FS_LEGENDA, Tema.TEXTO_3);
+        JLabel regra = Blocos.texto(textoDaRegra(tipoPedido, total(), regras), Tema.Peso.REGULAR, Tema.FS_LEGENDA,
+                Tema.TEXTO_3);
         caixa.add(Blocos.linhaValor("Sinal mínimo exigido", grande ? Formatos.moeda(sinalMinimo()) : "Não exige", false));
         caixa.add(regra);
         caixa.add(Box.createVerticalStrut(Tema.SP_2));
@@ -632,7 +777,8 @@ public class TelaNovoPedido extends JPanel {
         caixa.add(Blocos.linhaValor("Saldo devedor", Formatos.moeda(total().subtract(sinalRecebido).max(BigDecimal.ZERO)), true));
         if (grande && passo == 3 && sinalRecebido.compareTo(sinalMinimo()) < 0) {
             caixa.add(Box.createVerticalStrut(Tema.SP_2));
-            caixa.add(Blocos.texto("Sem o sinal, o pedido fica Bloqueado", Tema.Peso.MEDIO, Tema.FS_LEGENDA, Tema.ACAO_PERIGO));
+            caixa.add(Blocos.texto("Sem o sinal, o pedido não vai para a cozinha", Tema.Peso.MEDIO, Tema.FS_LEGENDA,
+                    Tema.ACAO_PERIGO));
         }
         for (java.awt.Component c : caixa.getComponents()) {
             if (c instanceof JComponent j) {
