@@ -1,0 +1,60 @@
+CoreERP - Sabor e Magia
+=======================
+
+Esta pasta tem tudo para rodar o CoreERP sem o IntelliJ: 1 servidor e as estações
+(balcão e cozinha), na mesma rede local.
+
+
+1. O que cada computador precisa
+--------------------------------
+
+- Todos: Java 25. Para conferir, abra o terminal (cmd) e digite: java -version
+- Servidor: o PostgreSQL com o banco sabor_magia criado (veja o item 4).
+
+
+2. Servidor (1 computador)
+--------------------------
+
+1. Libere a porta 1099 no firewall (só na primeira vez).
+   Windows, no PowerShell como administrador:
+     netsh advfirewall firewall add rule name="CoreERP servidor" dir=in action=allow protocol=TCP localport=1099
+   Linux com ufw:
+     sudo ufw allow 1099/tcp
+2. Abra o rodar-servidor.bat (Windows, duplo clique) ou rode "bash rodar-servidor.sh" (Linux).
+3. Digite a senha do banco, ou só Enter se ela estiver no arquivo de senhas do PostgreSQL
+   (Windows: %APPDATA%\postgresql\pgpass.conf; Linux: ~/.pgpass).
+4. Anote o IP que aparece na linha "IP:". Deixe a janela aberta: fechar a janela desliga o servidor.
+
+Se aparecer "Banco: NÃO conectado", o servidor abre, mas ninguém consegue entrar nas estações:
+confira se o PostgreSQL está ligado, o nome do banco e a senha.
+
+
+3. Estações (balcão e cozinha)
+------------------------------
+
+1. Abra o rodar-estacao.bat (Windows) ou rode "bash rodar-estacao.sh" (Linux).
+2. Digite o IP do servidor anotado no item 2. Na mesma máquina do servidor, só Enter.
+   Também dá para passar o IP direto: rodar-estacao.bat 192.168.0.10
+3. Entre com o usuário e a senha do funcionário.
+
+
+4. Banco de dados (primeira vez, no computador do servidor)
+------------------------------------------------------------
+
+A pasta banco/ tem os scripts do PostgreSQL:
+  00_reset.sql   apaga tudo (só para começar do zero)
+  01_schema.sql  cria as tabelas
+  02_testes.sql  confere as regras do banco e desfaz tudo no fim
+  03_dados.sql   carrega os dados de teste
+Rode o 01 e o 03, nessa ordem, no banco sabor_magia (pelo pgAdmin ou pelo psql). O passo a passo
+completo, com o primeiro Super Admin, está no README.md do projeto, seção 4.
+
+
+5. Opções
+---------
+
+Para passar opções do Java aos scripts, defina a variável COREERP_OPCOES antes de abrir.
+Exemplos (no cmd do Windows):
+  set COREERP_OPCOES=-Dcoreerp.zoom=2              estação com as telas em 2x
+  set COREERP_OPCOES=-Dcoreerp.porta=1199          trocar a porta (a mesma nos dois lados)
+A lista completa está no README.md do projeto, seção 4.

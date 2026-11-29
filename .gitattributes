@@ -1,0 +1,3 @@
+*.bat text eol=crlf
+*.sh text eol=lf
+distribuicao/LEIA-ME.txt text eol=crlf
