@@ -27,7 +27,10 @@ import coreerp.pedido.remoto.PedidoRemotoImpl;
 import coreerp.pedido.service.PedidoService;
 import coreerp.pedido.service.ProducaoPelaFichaTecnica;
 import coreerp.producao.service.BaixaEstoqueService;
+import coreerp.produto.ProdutoRemoto;
 import coreerp.produto.dao.ProdutoHibernateDAO;
+import coreerp.produto.remoto.ProdutoRemotoImpl;
+import coreerp.produto.service.ProdutoService;
 import coreerp.provisorio.FinanceiroDeExemplo;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
@@ -154,12 +157,13 @@ public class AppServidor {
             servidor.publicar(PedidoRemoto.class, criarPedidos(banco.get(), pagamentos, parametros, relogio));
             servidor.publicar(PagamentoRemoto.class, new PagamentoRemotoImpl(pagamentos));
             servidor.publicar(ParametroRemoto.class, new ParametroRemotoImpl(parametros));
+            servidor.publicar(ProdutoRemoto.class, criarProdutos(banco.get()));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos e os parâmetros não foram publicados: "
+            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros e os produtos não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
         servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(relogio));
@@ -222,6 +226,16 @@ public class AppServidor {
         PedidoService pedidos = new PedidoService(new PedidoHibernateDAO(fabrica), pagamentos, producao,
                 parametros::parametrosDoPedido, new FuncionarioHibernateDAO(fabrica), relogio);
         return new PedidoRemotoImpl(pedidos, pagamentos, new ClienteHibernateDAO(fabrica), produtos);
+    }
+
+    /**
+     * Monta a leitura dos produtos (M03) sobre o banco, para as telas de produtos e de novo pedido.
+     *
+     * @param banco a persistência do servidor
+     * @return a implementação pronta para publicar
+     */
+    static ProdutoRemotoImpl criarProdutos(Persistencia banco) {
+        return new ProdutoRemotoImpl(new ProdutoService(new ProdutoHibernateDAO(banco.fabrica())));
     }
 
     /**

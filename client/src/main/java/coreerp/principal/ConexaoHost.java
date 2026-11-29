@@ -5,6 +5,7 @@ import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.pagamento.PagamentoRemoto;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.pedido.PedidoRemoto;
+import coreerp.produto.ProdutoRemoto;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
 
@@ -90,6 +91,15 @@ public final class ConexaoHost {
      */
     public static ParametroRemoto parametros() {
         return remoto(ParametroRemoto.class);
+    }
+
+    /**
+     * Os produtos (M03): o catálogo com preço e custo pela ficha técnica, só leitura.
+     *
+     * @return o contrato dos produtos no servidor
+     */
+    public static ProdutoRemoto produtos() {
+        return remoto(ProdutoRemoto.class);
     }
 
     /**
