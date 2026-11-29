@@ -284,7 +284,7 @@ public class TelaPedidos extends JPanel implements Tela {
      * @param pedido o pedido do servidor
      * @return {@code true} se ele aguarda pagamento e o que foi pago não chega ao sinal mínimo
      */
-    static boolean faltaSinal(PedidoDTO pedido) {
+    public static boolean faltaSinal(PedidoDTO pedido) {
         return pedido.status() == StatusPedido.AGUARDANDO_PAGAMENTO
                 && pedido.totalPago().compareTo(pedido.sinalMinimo()) < 0;
     }
@@ -336,12 +336,28 @@ public class TelaPedidos extends JPanel implements Tela {
     }
 
     /**
+     * O texto do alerta de estoque insuficiente (RN10), antes de o pedido ir para a cozinha.
+     *
+     * @param faltas os insumos que faltam, como o servidor devolveu
+     * @return uma linha por insumo, com quanto precisa e quanto tem
+     */
+    public static String alertaDeFaltas(List<FaltaInsumoDTO> faltas) {
+        StringBuilder texto = new StringBuilder("Falta estoque para produzir este pedido (RN10):\n");
+        for (FaltaInsumoDTO f : faltas) {
+            texto.append("\n• ").append(f.insumo()).append(": precisa de ")
+                    .append(Formatos.quantidade(f.necessario())).append(' ').append(f.unidadeMedida())
+                    .append(", tem ").append(Formatos.quantidade(f.disponivel()));
+        }
+        return texto.toString();
+    }
+
+    /**
      * A frase para o operador quando uma chamada ao servidor falha.
      *
      * @param causa o erro que a chamada lançou
      * @return a mensagem da regra, ou uma explicação do erro de rede
      */
-    static String mensagemDeFalha(Throwable causa) {
+    public static String mensagemDeFalha(Throwable causa) {
         if (causa instanceof RegraDeNegocioException) {
             return causa.getMessage();
         }

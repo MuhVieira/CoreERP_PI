@@ -399,14 +399,8 @@ public class TelaDetalhePedido extends JPanel {
     private void liberarConferindoFaltas(List<FaltaInsumoDTO> faltas) {
         boolean confirmou = false;
         if (!faltas.isEmpty()) {
-            StringBuilder texto = new StringBuilder("Falta estoque para produzir este pedido (RN10):\n\n");
-            for (FaltaInsumoDTO f : faltas) {
-                texto.append("• ").append(f.insumo()).append(": precisa de ")
-                        .append(Formatos.quantidade(f.necessario())).append(' ').append(f.unidadeMedida())
-                        .append(", tem ").append(Formatos.quantidade(f.disponivel())).append('\n');
-            }
-            texto.append("\nEnviar para a cozinha mesmo assim?");
-            int resposta = JOptionPane.showConfirmDialog(this, texto.toString(), "Estoque insuficiente",
+            int resposta = JOptionPane.showConfirmDialog(this,
+                    TelaPedidos.alertaDeFaltas(faltas) + "\n\nEnviar para a cozinha mesmo assim?", "Estoque insuficiente",
                     JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (resposta != JOptionPane.YES_OPTION) {
                 recarregar();

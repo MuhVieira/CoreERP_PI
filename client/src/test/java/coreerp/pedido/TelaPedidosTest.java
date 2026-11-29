@@ -78,6 +78,17 @@ class TelaPedidosTest {
     }
 
     @Test
+    void oAlertaDeFaltaListaCadaInsumoComQuantoPrecisaEQuantoTem() {
+        String alerta = TelaPedidos.alertaDeFaltas(List.of(
+                new FaltaInsumoDTO(1, "Leite condensado", "g", new BigDecimal("790"), new BigDecimal("395")),
+                new FaltaInsumoDTO(2, "Ovo", "un", new BigDecimal("6"), new BigDecimal("2"))));
+
+        assertTrue(alerta.startsWith("Falta estoque para produzir este pedido (RN10):"));
+        assertTrue(alerta.contains("• Leite condensado: precisa de 790 g, tem 395"));
+        assertTrue(alerta.contains("• Ovo: precisa de 6 un, tem 2"));
+    }
+
+    @Test
     void cadaStatusDoServidorTemOSeuSelo() {
         for (StatusPedido status : StatusPedido.values()) {
             assertEquals(status.name(), StatusExibicao.de(status).name());
