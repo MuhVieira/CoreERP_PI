@@ -110,7 +110,7 @@ Andamento da base técnica:
 | :--- | :--- | :--- |
 | 1 | Login pela rede (ainda sem banco) | ✅ |
 | 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | ✅ |
-| 3 | Avisos do servidor para as estações (callback) | a fazer |
+| 3 | Avisos do servidor para as estações (callback) | a fazer; enquanto isso, a Cozinha busca os pedidos de novo a cada 10 segundos |
 | 4 | Contratos dos módulos do MVP | em andamento: pedidos, pagamentos e parâmetros ✅; faltam clientes, produtos e insumos |
 | 5 | `.jar` e scripts para rodar sem o IntelliJ | a fazer |
 

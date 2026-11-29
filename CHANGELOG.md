@@ -348,3 +348,12 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- docs: README com a opção `-Dcoreerp.zoom`.
 >- test: `EscalaDaTelaTest` (7: escala por resolução, tela comum, escala do sistema, zoom digitado, tamanho da janela, comando reaberto e depurador). 440 testes, todos verdes; a reabertura foi conferida nesta máquina (Wayland, telas 2720 × 1536 e 3840 × 2400) com o zoom automático, `1` e `3`.
 ---
+
+## 29/11/26: Lucas Neves — [Não lançado]
+
+>- refactor: o texto do alerta de falta de estoque (RN10) virou `TelaPedidos.alertaDeFaltas`, usado pelo detalhe do pedido e pela Cozinha; `faltaSinal` e `mensagemDeFalha` ficaram públicos para a Cozinha usar.
+>- feat: a tela da Cozinha mostra as comandas do servidor pelo `PedidoRemoto`, e os dados de exemplo saíram. "A produzir" tem os pedidos aguardando pagamento que já podem ir para a cozinha (sem grande encomenda esperando o sinal mínimo, RN02), "Em produção" e "Pronto", os pedidos nesses status. A comanda mostra os itens, a observação de cada item em faixa vermelha e a observação do pedido (RF10). O quadro busca os pedidos ao abrir e de novo a cada 10 segundos enquanto está na tela, para a cozinha ver o que o balcão registrou em outra máquina; o topo mostra a hora da última busca e, sem servidor, um alerta. O banco não guarda a hora de entrega, então as comandas seguem a ordem do registro (a mais antiga primeiro), o cabeçalho mostra a hora do pedido e há quanto tempo ele foi feito, e o "atrasado" do design saiu.
+>- feat: os botões da Cozinha mudam o status pelo servidor: "Iniciar produção" confere o estoque e, se faltar insumo, pede a confirmação antes de liberar (RN10), o que baixa o estoque (RN03); "Marcar pronto"; e "Saiu para entrega" no pedido de entrega pronto. O pedido de retirada pronto mostra "Aguardando no balcão", porque é concluído na tela de Pedidos. Saíram os botões de voltar uma etapa, porque o fluxo de status não volta (5.5).
+>- docs: README com a busca a cada 10 segundos no andamento do passo 3.
+>- test: `TelaCozinhaTest` (7: coluna de cada status, encomenda sem sinal fora do quadro, status fora da cozinha, ordem do quadro, tempo desde o registro, linha do item e resumo do topo) e `TelaPedidosTest` (+1, texto do alerta de falta). 448 testes, todos verdes; o quadro foi conferido desenhado com um servidor RMI de exemplo.
+---
