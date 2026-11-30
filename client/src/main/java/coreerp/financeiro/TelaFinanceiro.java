@@ -471,12 +471,8 @@ public class TelaFinanceiro extends JPanel implements Tela {
                 "Pagar " + Formatos.moeda(l.valor()) + " de \"" + l.descricao() + "\".\nForma de pagamento:",
                 "Marcar pago", JOptionPane.QUESTION_MESSAGE, null, FORMAS, FORMAS[0]);
         if (forma != null) {
-            executar("Marcar pago", () -> financeiro.pagarConta(idDoUsuario(), l.id(), (String) forma));
+            executar("Marcar pago", () -> financeiro.pagarConta(Sessao.idDoUsuario(), l.id(), (String) forma));
         }
-    }
-
-    private static long idDoUsuario() {
-        return Sessao.usuario() == null ? 0 : Sessao.usuario().id();
     }
 
     private void receber(Linha l) {
@@ -514,7 +510,7 @@ public class TelaFinanceiro extends JPanel implements Tela {
         campos.add(campoMotivo);
         if (confirmar(campos, "Cancelar lançamento", "Cancelar lançamento")) {
             String motivo = campoMotivo.getText().trim();
-            executar("Cancelar lançamento", () -> financeiro.cancelarConta(idDoUsuario(), l.id(), motivo));
+            executar("Cancelar lançamento", () -> financeiro.cancelarConta(Sessao.idDoUsuario(), l.id(), motivo));
         }
     }
 
@@ -565,7 +561,7 @@ public class TelaFinanceiro extends JPanel implements Tela {
             if (erro == null) {
                 NovaDespesaDTO nova = new NovaDespesaDTO(descricao.getText(), favorecido.getText(),
                         (CategoriaDespesa) categoria.getSelectedItem(), v, venc, comprovante.getText());
-                executar("Lançar despesa", () -> financeiro.lancarDespesa(idDoUsuario(), nova));
+                executar("Lançar despesa", () -> financeiro.lancarDespesa(Sessao.idDoUsuario(), nova));
                 return;
             }
             JOptionPane.showMessageDialog(this, erro, "Lançar despesa", JOptionPane.WARNING_MESSAGE);

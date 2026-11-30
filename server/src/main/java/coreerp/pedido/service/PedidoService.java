@@ -33,7 +33,7 @@ import java.util.function.Supplier;
  *
  * <p>Fluxo da tela ao liberar um pedido: chamar {@link #verificarFaltas(int)}; se vier alguma
  * falta, mostrar o alerta (RN10) e, com a confirmação do operador, chamar
- * {@link #liberarParaProducao(int, boolean)} com {@code true}.</p>
+ * {@link #liberarParaProducao(int, int, boolean)} com {@code true}.</p>
  */
 public class PedidoService {
 
@@ -241,12 +241,15 @@ public class PedidoService {
      * impedir, nada é gravado.
      *
      * @param idPedido                 o identificador do pedido
+     * @param idQuemFaz                o funcionário logado, que fica no log de auditoria (RF18)
      * @param confirmouFaltaDeEstoque  {@code true} se o operador confirmou o alerta de estoque
      *                                 insuficiente (RN10)
-     * @throws RegraDeNegocioException se o pedido não existir, se não estiver aguardando pagamento,
-     *         se faltar o sinal ou se faltar estoque sem a confirmação do operador
+     * @throws RegraDeNegocioException se quem faz não estiver cadastrado, se o pedido não existir,
+     *         se não estiver aguardando pagamento, se faltar o sinal ou se faltar estoque sem a
+     *         confirmação do operador
      */
-    public void liberarParaProducao(int idPedido, boolean confirmouFaltaDeEstoque) {
+    public void liberarParaProducao(int idPedido, int idQuemFaz, boolean confirmouFaltaDeEstoque) {
+        Funcionario quemFaz = quemFaz(idQuemFaz);
         Pedido pedido = buscar(idPedido);
         if (pedido.getStatusPedido() != StatusPedido.AGUARDANDO_PAGAMENTO) {
             throw new RegraDeNegocioException("O pedido #" + idPedido + " já saiu de "
@@ -265,46 +268,51 @@ public class PedidoService {
                     + "pode ficar negativo até a próxima entrada.");
         }
         producao.baixarEstoque(pedido);
-        pedido.avancarPara(StatusPedido.EM_PRODUCAO);
-        dao.atualizar(pedido);
+        String acao = faltas.isEmpty() ? "" : " com falta de estoque confirmada (" + nomesDosInsumos(faltas) + ")";
+        avancar(pedido, StatusPedido.EM_PRODUCAO, quemFaz, acao);
     }
 
     /**
      * Marca que a cozinha terminou o pedido ({@link StatusPedido#PRONTO}).
      *
-     * @param idPedido o identificador do pedido
-     * @throws RegraDeNegocioException se o pedido não existir ou não estiver em produção
+     * @param idPedido  o identificador do pedido
+     * @param idQuemFaz o funcionário logado, que fica no log de auditoria (RF18)
+     * @throws RegraDeNegocioException se quem faz não estiver cadastrado, se o pedido não existir
+     *         ou não estiver em produção
      */
-    public void marcarComoPronto(int idPedido) {
-        Pedido pedido = buscar(idPedido);
-        pedido.avancarPara(StatusPedido.PRONTO);
-        dao.atualizar(pedido);
+    public void marcarComoPronto(int idPedido, int idQuemFaz) {
+        Funcionario quemFaz = quemFaz(idQuemFaz);
+        avancar(buscar(idPedido), StatusPedido.PRONTO, quemFaz, "");
     }
 
     /**
      * Registra que o pedido saiu para entrega ({@link StatusPedido#EM_ROTA}).
      *
-     * @param idPedido o identificador do pedido
-     * @throws RegraDeNegocioException se o pedido não existir, for de retirada ou não estiver pronto
+     * @param idPedido  o identificador do pedido
+     * @param idQuemFaz o funcionário logado, que fica no log de auditoria (RF18)
+     * @throws RegraDeNegocioException se quem faz não estiver cadastrado, se o pedido não existir,
+     *         for de retirada ou não estiver pronto
      */
-    public void sairParaEntrega(int idPedido) {
+    public void sairParaEntrega(int idPedido, int idQuemFaz) {
+        Funcionario quemFaz = quemFaz(idQuemFaz);
         Pedido pedido = buscar(idPedido);
         if (pedido.getFormaEntrega() != FormaEntrega.ENTREGA) {
             throw new RegraDeNegocioException("O pedido #" + idPedido + " é de retirada e não sai para entrega.");
         }
-        pedido.avancarPara(StatusPedido.EM_ROTA);
-        dao.atualizar(pedido);
+        avancar(pedido, StatusPedido.EM_ROTA, quemFaz, "");
     }
 
     /**
      * Conclui o pedido com o saldo quitado (UC33, RN04, CT08). A retirada conclui a partir de
      * {@link StatusPedido#PRONTO}; a entrega, a partir de {@link StatusPedido#EM_ROTA}.
      *
-     * @param idPedido o identificador do pedido
-     * @throws RegraDeNegocioException se o pedido não existir, não estiver na etapa de conclusão ou
-     *         tiver saldo devedor (CT11)
+     * @param idPedido  o identificador do pedido
+     * @param idQuemFaz o funcionário logado, que fica no log de auditoria (RF18)
+     * @throws RegraDeNegocioException se quem faz não estiver cadastrado, se o pedido não existir,
+     *         não estiver na etapa de conclusão ou tiver saldo devedor (CT11)
      */
-    public void concluir(int idPedido) {
+    public void concluir(int idPedido, int idQuemFaz) {
+        Funcionario quemFaz = quemFaz(idQuemFaz);
         Pedido pedido = buscar(idPedido);
         garantirQuePodeConcluir(pedido);
         BigDecimal saldo = saldoDe(pedido);
@@ -312,8 +320,7 @@ public class PedidoService {
             throw new RegraDeNegocioException("O pedido #" + idPedido + " ainda tem saldo devedor de "
                     + emReais(saldo) + ". Registre o pagamento ou peça a exceção a um usuário Administrativo.");
         }
-        pedido.avancarPara(StatusPedido.CONCLUIDO);
-        dao.atualizar(pedido);
+        avancar(pedido, StatusPedido.CONCLUIDO, quemFaz, "");
     }
 
     /**
@@ -363,13 +370,16 @@ public class PedidoService {
     /**
      * Cancela o pedido (RN08). Antes da produção, o estoque não é movimentado; depois, os insumos
      * já baixados são registrados como perda. A devolução do sinal segue a política do comerciante
-     * e fica fora do sistema.
+     * e fica fora do sistema. O cancelamento vai para o log de auditoria com quem cancelou (RF18).
      *
-     * @param idPedido o identificador do pedido
+     * @param idPedido  o identificador do pedido
+     * @param idQuemFaz o funcionário logado, que fica no log de auditoria
      * @return o valor perdido em insumos; {@code 0.00} se o pedido não tinha entrado em produção
-     * @throws RegraDeNegocioException se o pedido não existir ou já estiver concluído ou cancelado
+     * @throws RegraDeNegocioException se quem cancela não estiver cadastrado, se o pedido não
+     *         existir ou já estiver concluído ou cancelado
      */
-    public BigDecimal cancelar(int idPedido) {
+    public BigDecimal cancelar(int idPedido, int idQuemFaz) {
+        Funcionario quemFaz = quemFaz(idQuemFaz);
         Pedido pedido = buscar(idPedido);
         StatusPedido status = pedido.getStatusPedido();
         if (status.isFinal()) {
@@ -380,8 +390,26 @@ public class PedidoService {
             perda = producao.registrarPerda(idPedido);
         }
         pedido.cancelar();
-        dao.atualizar(pedido);
+        String daPerda = perda.signum() > 0 ? "; perda de insumos de " + emReais(perda) : "";
+        dao.atualizar(pedido, new LogAuditoria(quemFaz, "Cancelou o pedido #" + idPedido + " (estava " + status
+                + ")" + daPerda, TABELA_DO_PEDIDO, LocalDateTime.now(relogio)));
         return perda;
+    }
+
+    private Funcionario quemFaz(int idQuemFaz) {
+        Funcionario quem = funcionarios.buscarPorId(idQuemFaz);
+        if (quem == null) {
+            throw new RegraDeNegocioException("O usuário que fez a mudança no pedido não está cadastrado. "
+                    + "Entre de novo no sistema.");
+        }
+        return quem;
+    }
+
+    private void avancar(Pedido pedido, StatusPedido novo, Funcionario quemFaz, String complemento) {
+        StatusPedido anterior = pedido.getStatusPedido();
+        pedido.avancarPara(novo);
+        dao.atualizar(pedido, new LogAuditoria(quemFaz, "Alteração de status do pedido #" + pedido.getIdPedido()
+                + ": " + anterior + " para " + novo + complemento, TABELA_DO_PEDIDO, LocalDateTime.now(relogio)));
     }
 
     private static boolean isGrandeEncomenda(Pedido pedido, ParametrosDoPedido atuais) {

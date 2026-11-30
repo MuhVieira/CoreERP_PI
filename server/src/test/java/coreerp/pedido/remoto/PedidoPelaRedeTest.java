@@ -54,6 +54,8 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class PedidoPelaRedeTest {
 
+    private long lucas;
+
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 27, 15, 0);
     private static final LocalDateTime ENTREGA_COMBINADA = AGORA.plusDays(2).withHour(14);
@@ -88,6 +90,7 @@ class PedidoPelaRedeTest {
         produtos.salvar(torta);
 
         CenarioDeUsuarios usuarios = new CenarioDeUsuarios();
+        lucas = usuarios.lucas.getIdFuncionario();
         gerente = usuarios.gravar("José Almeida", "jose", "senha-do-jose", Papel.ADMINISTRATIVO);
 
         Clock relogio = Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO);
@@ -193,7 +196,7 @@ class PedidoPelaRedeTest {
         int id = encomendaDaMariana().id();
 
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
-                () -> remoto.liberarParaProducao(id, false));
+                () -> remoto.liberarParaProducao(id, lucas, false));
 
         assertTrue(erro.getMessage().startsWith("Falta o sinal"), erro.getMessage());
     }
@@ -205,7 +208,7 @@ class PedidoPelaRedeTest {
                 FormaEntrega.RETIRADA, 0, null, null, List.of(new NovoItemDTO(torta.getIdProduto(), 1, null)))).id();
         pagos.put(id, new BigDecimal("167.50"));
 
-        remoto.liberarParaProducao(id, false);
+        remoto.liberarParaProducao(id, lucas, false);
 
         assertEquals(List.of(id), remoto.listarPorStatus(StatusPedido.EM_PRODUCAO).stream().map(PedidoDTO::id).toList());
         assertEquals(List.of(id, balcao), remoto.listarPedidos().stream().map(PedidoDTO::id).toList());
@@ -234,9 +237,9 @@ class PedidoPelaRedeTest {
     void oPedidoAndaAteAConclusaoComExcecaoDeSaldo() throws Exception {
         int id = encomendaDaMariana().id();
         pagos.put(id, new BigDecimal("167.50"));
-        remoto.liberarParaProducao(id, false);
-        remoto.marcarComoPronto(id);
-        remoto.sairParaEntrega(id);
+        remoto.liberarParaProducao(id, lucas, false);
+        remoto.marcarComoPronto(id, lucas);
+        remoto.sairParaEntrega(id, lucas);
 
         remoto.concluirComExcecao(id, gerente.getIdFuncionario(), "Cliente paga o restante na segunda");
 
@@ -257,9 +260,9 @@ class PedidoPelaRedeTest {
     void cancelarDepoisDaProducaoDevolveAPerda() throws Exception {
         int id = encomendaDaMariana().id();
         pagos.put(id, new BigDecimal("167.50"));
-        remoto.liberarParaProducao(id, false);
+        remoto.liberarParaProducao(id, lucas, false);
 
-        assertEquals(ProducaoFalsa.PERDA, remoto.cancelar(id));
+        assertEquals(ProducaoFalsa.PERDA, remoto.cancelar(id, lucas));
         assertEquals(StatusPedido.CANCELADO, remoto.buscar(id).status());
     }
 
@@ -268,7 +271,7 @@ class PedidoPelaRedeTest {
         int id = encomendaDaMariana().id();
         pagos.put(id, new BigDecimal("50.00"));
 
-        remoto.cancelar(id);
+        remoto.cancelar(id, lucas);
         PedidoDTO cancelado = remoto.buscar(id);
 
         assertEquals(StatusPedido.CANCELADO, cancelado.status());

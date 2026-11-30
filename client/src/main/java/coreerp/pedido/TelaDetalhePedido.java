@@ -8,7 +8,6 @@ import coreerp.pagamento.TipoPagamento;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Sessao;
 import coreerp.usuario.Papel;
-import coreerp.usuario.UsuarioDTO;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
 import coreerp.visual.Botao;
@@ -392,13 +391,13 @@ public class TelaDetalhePedido extends JPanel {
             case AGUARDANDO_PAGAMENTO -> noServidor("Enviar para produção", () -> pedidos.verificarFaltas(id),
                     this::liberarConferindoFaltas);
             case EM_PRODUCAO -> noServidor("Marcar como pronto", () -> {
-                pedidos.marcarComoPronto(id);
+                pedidos.marcarComoPronto(id, Sessao.idDoUsuario());
                 return null;
             }, _ -> recarregar());
             case PRONTO -> {
                 if (pedido.formaEntrega() == FormaEntrega.ENTREGA) {
                     noServidor("Saiu para entrega", () -> {
-                        pedidos.sairParaEntrega(id);
+                        pedidos.sairParaEntrega(id, Sessao.idDoUsuario());
                         return null;
                     }, _ -> recarregar());
                 } else {
@@ -425,7 +424,7 @@ public class TelaDetalhePedido extends JPanel {
         boolean comConfirmacao = confirmou;
         int id = pedido.id();
         noServidor("Enviar para produção", () -> {
-            pedidos.liberarParaProducao(id, comConfirmacao);
+            pedidos.liberarParaProducao(id, Sessao.idDoUsuario(), comConfirmacao);
             return null;
         }, _ -> {
             JOptionPane.showMessageDialog(this,
@@ -439,7 +438,7 @@ public class TelaDetalhePedido extends JPanel {
         int id = pedido.id();
         if (pedido.saldoDevedor().signum() == 0) {
             noServidor("Concluir pedido", () -> {
-                pedidos.concluir(id);
+                pedidos.concluir(id, Sessao.idDoUsuario());
                 return null;
             }, _ -> recarregar());
             return;
@@ -465,7 +464,7 @@ public class TelaDetalhePedido extends JPanel {
         if (resposta != JOptionPane.OK_OPTION || justificativa.isBlank()) {
             return;
         }
-        long quemAutoriza = idDeQuemEstaLogado();
+        long quemAutoriza = Sessao.idDoUsuario();
         String motivo = justificativa.trim();
         noServidor("Concluir com exceção", () -> {
             pedidos.concluirComExcecao(id, quemAutoriza, motivo);
@@ -529,18 +528,13 @@ public class TelaDetalhePedido extends JPanel {
             return;
         }
         int id = pedido.id();
-        noServidor("Cancelar pedido", () -> pedidos.cancelar(id), perda -> {
+        noServidor("Cancelar pedido", () -> pedidos.cancelar(id, Sessao.idDoUsuario()), perda -> {
             JOptionPane.showMessageDialog(this, perda.signum() > 0
                             ? "Pedido cancelado. Perda de insumos registrada: " + Formatos.moeda(perda) + " (RN08)."
                             : "Pedido cancelado.",
                     "Cancelar pedido", JOptionPane.INFORMATION_MESSAGE);
             recarregar();
         });
-    }
-
-    private static long idDeQuemEstaLogado() {
-        UsuarioDTO logado = Sessao.usuario();
-        return logado == null ? 0 : logado.id();
     }
 
     private static Icone iconeDaForma(FormaPagamento forma) {

@@ -7,6 +7,7 @@ import coreerp.pedido.PedidoRemoto;
 import coreerp.pedido.TelaPedidos;
 import coreerp.pedido.TipoPedido;
 import coreerp.principal.ConexaoHost;
+import coreerp.principal.Sessao;
 import coreerp.principal.Tela;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
@@ -208,7 +209,7 @@ public class TelaCozinha extends JPanel implements Tela {
             }
             boolean comConfirmacao = confirmou;
             noServidor("Iniciar produção", () -> {
-                pedidos.liberarParaProducao(pedido.id(), comConfirmacao);
+                pedidos.liberarParaProducao(pedido.id(), Sessao.idDoUsuario(), comConfirmacao);
                 return null;
             }, _ -> recarregar());
         });
@@ -216,14 +217,14 @@ public class TelaCozinha extends JPanel implements Tela {
 
     private void marcarPronto(PedidoDTO pedido) {
         noServidor("Marcar pronto", () -> {
-            pedidos.marcarComoPronto(pedido.id());
+            pedidos.marcarComoPronto(pedido.id(), Sessao.idDoUsuario());
             return null;
         }, _ -> recarregar());
     }
 
     private void sairParaEntrega(PedidoDTO pedido) {
         noServidor("Saiu para entrega", () -> {
-            pedidos.sairParaEntrega(pedido.id());
+            pedidos.sairParaEntrega(pedido.id(), Sessao.idDoUsuario());
             return null;
         }, _ -> recarregar());
     }

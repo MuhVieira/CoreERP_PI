@@ -65,7 +65,7 @@ public interface PedidoRemoto extends Remote {
 
     /**
      * Lista os insumos que faltam para produzir o pedido (RN10), sem mexer no estoque. A tela
-     * chama antes de {@link #liberarParaProducao(int, boolean)} para mostrar o alerta.
+     * chama antes de {@link #liberarParaProducao(int, long, boolean)} para mostrar o alerta.
      *
      * @param idPedido o número do pedido
      * @return os insumos que faltam, ou uma lista vazia se o estoque for suficiente
@@ -79,41 +79,45 @@ public interface PedidoRemoto extends Remote {
      * o status para {@link StatusPedido#EM_PRODUCAO}.
      *
      * @param idPedido                o número do pedido
+     * @param idQuemFaz quem está logado ({@code UsuarioDTO.id()}), que fica no log de auditoria (RF18)
      * @param confirmouFaltaDeEstoque {@code true} se o operador confirmou o alerta de estoque
      *                                insuficiente (RN10)
      * @throws RegraDeNegocioException se o pedido não existir, não estiver aguardando pagamento, se
      *                                 faltar o sinal ou se faltar estoque sem a confirmação
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
-    void liberarParaProducao(int idPedido, boolean confirmouFaltaDeEstoque) throws RemoteException;
+    void liberarParaProducao(int idPedido, long idQuemFaz, boolean confirmouFaltaDeEstoque) throws RemoteException;
 
     /**
      * Marca que a cozinha terminou o pedido ({@link StatusPedido#PRONTO}).
      *
      * @param idPedido o número do pedido
+     * @param idQuemFaz quem está logado ({@code UsuarioDTO.id()}), que fica no log de auditoria (RF18)
      * @throws RegraDeNegocioException se o pedido não existir ou não estiver em produção
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
-    void marcarComoPronto(int idPedido) throws RemoteException;
+    void marcarComoPronto(int idPedido, long idQuemFaz) throws RemoteException;
 
     /**
      * Registra que o pedido saiu para entrega ({@link StatusPedido#EM_ROTA}).
      *
      * @param idPedido o número do pedido
+     * @param idQuemFaz quem está logado ({@code UsuarioDTO.id()}), que fica no log de auditoria (RF18)
      * @throws RegraDeNegocioException se o pedido não existir, for de retirada ou não estiver pronto
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
-    void sairParaEntrega(int idPedido) throws RemoteException;
+    void sairParaEntrega(int idPedido, long idQuemFaz) throws RemoteException;
 
     /**
      * Conclui o pedido quitado (UC33, RN04).
      *
      * @param idPedido o número do pedido
+     * @param idQuemFaz quem está logado ({@code UsuarioDTO.id()}), que fica no log de auditoria (RF18)
      * @throws RegraDeNegocioException se o pedido não existir, não estiver na etapa de conclusão ou
      *                                 tiver saldo devedor
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
-    void concluir(int idPedido) throws RemoteException;
+    void concluir(int idPedido, long idQuemFaz) throws RemoteException;
 
     /**
      * Conclui o pedido com saldo devedor, autorizado por um usuário Administrativo, com
@@ -132,11 +136,13 @@ public interface PedidoRemoto extends Remote {
 
     /**
      * Cancela o pedido (RN08). Se ele já tinha entrado em produção, os insumos baixados viram perda.
+     * O cancelamento vai para o log de auditoria com quem cancelou.
      *
      * @param idPedido o número do pedido
+     * @param idQuemFaz quem está logado ({@code UsuarioDTO.id()}), que fica no log de auditoria (RF18)
      * @return o valor perdido em insumos; {@code 0.00} se o pedido não tinha entrado em produção
      * @throws RegraDeNegocioException se o pedido não existir ou já estiver concluído ou cancelado
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
-    BigDecimal cancelar(int idPedido) throws RemoteException;
+    BigDecimal cancelar(int idPedido, long idQuemFaz) throws RemoteException;
 }

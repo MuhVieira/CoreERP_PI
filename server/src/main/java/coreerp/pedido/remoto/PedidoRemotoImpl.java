@@ -89,23 +89,23 @@ public class PedidoRemotoImpl implements PedidoRemoto {
     }
 
     @Override
-    public void liberarParaProducao(int idPedido, boolean confirmouFaltaDeEstoque) {
-        pedidos.liberarParaProducao(idPedido, confirmouFaltaDeEstoque);
+    public void liberarParaProducao(int idPedido, long idQuemFaz, boolean confirmouFaltaDeEstoque) {
+        pedidos.liberarParaProducao(idPedido, paraId(idQuemFaz), confirmouFaltaDeEstoque);
     }
 
     @Override
-    public void marcarComoPronto(int idPedido) {
-        pedidos.marcarComoPronto(idPedido);
+    public void marcarComoPronto(int idPedido, long idQuemFaz) {
+        pedidos.marcarComoPronto(idPedido, paraId(idQuemFaz));
     }
 
     @Override
-    public void sairParaEntrega(int idPedido) {
-        pedidos.sairParaEntrega(idPedido);
+    public void sairParaEntrega(int idPedido, long idQuemFaz) {
+        pedidos.sairParaEntrega(idPedido, paraId(idQuemFaz));
     }
 
     @Override
-    public void concluir(int idPedido) {
-        pedidos.concluir(idPedido);
+    public void concluir(int idPedido, long idQuemFaz) {
+        pedidos.concluir(idPedido, paraId(idQuemFaz));
     }
 
     /**
@@ -120,8 +120,8 @@ public class PedidoRemotoImpl implements PedidoRemoto {
     }
 
     @Override
-    public BigDecimal cancelar(int idPedido) {
-        return pedidos.cancelar(idPedido);
+    public BigDecimal cancelar(int idPedido, long idQuemFaz) {
+        return pedidos.cancelar(idPedido, paraId(idQuemFaz));
     }
 
     private Pedido montar(NovoPedidoDTO novo) {

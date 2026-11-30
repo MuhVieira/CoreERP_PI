@@ -106,13 +106,13 @@ class PedidoServiceTest {
 
     private Pedido registradoEmProducao(FormaEntrega forma) {
         Pedido pedido = registrado(TipoPedido.BALCAO, forma, "80.00");
-        service.liberarParaProducao(pedido.getIdPedido(), false);
+        service.liberarParaProducao(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario(), false);
         return pedido;
     }
 
     private Pedido registradoPronto(FormaEntrega forma) {
         Pedido pedido = registradoEmProducao(forma);
-        service.marcarComoPronto(pedido.getIdPedido());
+        service.marcarComoPronto(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario());
         return pedido;
     }
 
@@ -235,7 +235,7 @@ class PedidoServiceTest {
         pagamentos.pagar(casamento.getIdPedido(), "300.00");
 
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
-                () -> service.liberarParaProducao(casamento.getIdPedido(), true));
+                () -> service.liberarParaProducao(casamento.getIdPedido(), usuarios.lucas.getIdFuncionario(), true));
 
         assertTrue(erro.getMessage().contains("Falta o sinal"));
         assertEquals(StatusPedido.AGUARDANDO_PAGAMENTO, casamento.getStatusPedido());
@@ -247,7 +247,7 @@ class PedidoServiceTest {
         Pedido casamento = registrado(TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, "1200.00");
         pagamentos.pagar(casamento.getIdPedido(), "600.00");
 
-        service.liberarParaProducao(casamento.getIdPedido(), false);
+        service.liberarParaProducao(casamento.getIdPedido(), usuarios.lucas.getIdFuncionario(), false);
 
         assertEquals(StatusPedido.EM_PRODUCAO, casamento.getStatusPedido());
     }
@@ -256,7 +256,7 @@ class PedidoServiceTest {
     void liberarComEstoqueSuficienteBaixaOEstoqueEVaiParaProducao() {
         Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
 
-        service.liberarParaProducao(pedido.getIdPedido(), false);
+        service.liberarParaProducao(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario(), false);
 
         assertEquals(List.of(pedido.getIdPedido()), producao.baixados);
         assertEquals(StatusPedido.EM_PRODUCAO, service.buscar(pedido.getIdPedido()).getStatusPedido());
@@ -277,7 +277,7 @@ class PedidoServiceTest {
         producao.faltarFarinha();
 
         assertThrows(RegraDeNegocioException.class,
-                () -> service.liberarParaProducao(pedido.getIdPedido(), false));
+                () -> service.liberarParaProducao(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario(), false));
 
         assertTrue(producao.baixados.isEmpty());
         assertEquals(StatusPedido.AGUARDANDO_PAGAMENTO, pedido.getStatusPedido());
@@ -288,7 +288,7 @@ class PedidoServiceTest {
         Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
         producao.faltarFarinha();
 
-        service.liberarParaProducao(pedido.getIdPedido(), true);
+        service.liberarParaProducao(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario(), true);
 
         assertEquals(List.of(pedido.getIdPedido()), producao.baixados);
         assertEquals(StatusPedido.EM_PRODUCAO, pedido.getStatusPedido());
@@ -299,7 +299,7 @@ class PedidoServiceTest {
         Pedido pedido = registradoEmProducao(FormaEntrega.RETIRADA);
 
         assertThrows(RegraDeNegocioException.class,
-                () -> service.liberarParaProducao(pedido.getIdPedido(), false));
+                () -> service.liberarParaProducao(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario(), false));
 
         assertEquals(1, producao.baixados.size());
     }
@@ -314,10 +314,10 @@ class PedidoServiceTest {
         Pedido pedido = registradoPronto(FormaEntrega.ENTREGA);
         pagamentos.pagar(pedido.getIdPedido(), "80.00");
 
-        service.sairParaEntrega(pedido.getIdPedido());
+        service.sairParaEntrega(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario());
         assertEquals(StatusPedido.EM_ROTA, pedido.getStatusPedido());
 
-        service.concluir(pedido.getIdPedido());
+        service.concluir(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario());
         assertEquals(StatusPedido.CONCLUIDO, pedido.getStatusPedido());
     }
 
@@ -325,7 +325,7 @@ class PedidoServiceTest {
     void pedidoDeRetiradaNaoSaiParaEntrega() {
         Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
 
-        assertThrows(RegraDeNegocioException.class, () -> service.sairParaEntrega(pedido.getIdPedido()));
+        assertThrows(RegraDeNegocioException.class, () -> service.sairParaEntrega(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario()));
         assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
     }
 
@@ -334,7 +334,7 @@ class PedidoServiceTest {
         Pedido pedido = registradoPronto(FormaEntrega.ENTREGA);
         pagamentos.pagar(pedido.getIdPedido(), "80.00");
 
-        assertThrows(RegraDeNegocioException.class, () -> service.concluir(pedido.getIdPedido()));
+        assertThrows(RegraDeNegocioException.class, () -> service.concluir(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario()));
         assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
     }
 
@@ -343,7 +343,7 @@ class PedidoServiceTest {
         Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
         pagamentos.pagar(pedido.getIdPedido(), "80.00");
 
-        service.concluir(pedido.getIdPedido());
+        service.concluir(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario());
 
         assertEquals(StatusPedido.CONCLUIDO, pedido.getStatusPedido());
     }
@@ -354,7 +354,7 @@ class PedidoServiceTest {
         pagamentos.pagar(pedido.getIdPedido(), "30.00");
 
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
-                () -> service.concluir(pedido.getIdPedido()));
+                () -> service.concluir(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario()));
 
         assertTrue(erro.getMessage().contains("50,00") || erro.getMessage().contains("50.00"));
         assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
@@ -384,8 +384,8 @@ class PedidoServiceTest {
 
         service.concluirComExcecao(pedido.getIdPedido(), gerente.getIdFuncionario(), "Cliente fiel");
 
-        assertEquals(1, dao.registros().size());
-        LogAuditoria registro = dao.registros().get(0);
+        assertEquals(3, dao.registros().size());
+        LogAuditoria registro = dao.registros().get(2);
         assertSame(gerente, registro.getFuncionario());
         assertEquals("pedido", registro.getTabelaAfetada());
         assertEquals(AGORA, registro.getDataHora());
@@ -399,7 +399,7 @@ class PedidoServiceTest {
 
         service.concluirComExcecao(pedido.getIdPedido(), gerente.getIdFuncionario(), "x".repeat(300));
 
-        assertEquals(LogAuditoria.TAMANHO_MAXIMO_ACAO, dao.registros().get(0).getAcaoRealizada().length());
+        assertEquals(LogAuditoria.TAMANHO_MAXIMO_ACAO, dao.registros().getLast().getAcaoRealizada().length());
     }
 
     @Test
@@ -409,6 +409,53 @@ class PedidoServiceTest {
         assertThrows(RegraDeNegocioException.class, () -> service.concluirComExcecao(pedido.getIdPedido(),
                 atendente.getIdFuncionario(), "Cliente pediu"));
         assertEquals(StatusPedido.PRONTO, pedido.getStatusPedido());
+        assertEquals(2, dao.registros().size());
+    }
+
+    @Test
+    void cadaMudancaDeStatusVaiParaOLogComQuemFez() {
+        Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.ENTREGA, "80.00");
+        int id = pedido.getIdPedido();
+        int jose = gerente.getIdFuncionario();
+        pagamentos.pagar(id, "80.00");
+
+        service.liberarParaProducao(id, jose, false);
+        service.marcarComoPronto(id, atendente.getIdFuncionario());
+        service.sairParaEntrega(id, jose);
+        service.concluir(id, jose);
+
+        assertEquals(List.of("Alteração de status do pedido #" + id + ": AGUARDANDO_PAGAMENTO para EM_PRODUCAO",
+                        "Alteração de status do pedido #" + id + ": EM_PRODUCAO para PRONTO",
+                        "Alteração de status do pedido #" + id + ": PRONTO para EM_ROTA",
+                        "Alteração de status do pedido #" + id + ": EM_ROTA para CONCLUIDO"),
+                dao.registros().stream().map(LogAuditoria::getAcaoRealizada).toList());
+        assertSame(atendente, dao.registros().get(1).getFuncionario());
+        assertEquals("pedido", dao.registros().get(3).getTabelaAfetada());
+        assertEquals(AGORA, dao.registros().get(3).getDataHora());
+    }
+
+    @Test
+    void cancelamentoVaiParaOLogComOStatusAnteriorEAPerda() {
+        Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
+
+        service.cancelar(pedido.getIdPedido(), gerente.getIdFuncionario());
+
+        LogAuditoria registro = dao.registros().getLast();
+        assertSame(gerente, registro.getFuncionario());
+        assertTrue(registro.getAcaoRealizada().startsWith("Cancelou o pedido #" + pedido.getIdPedido()
+                + " (estava PRONTO); perda de insumos de R$ "), registro.getAcaoRealizada());
+    }
+
+    @Test
+    void mudancaDeStatusSemUsuarioCadastradoNaoMexeNoPedido() {
+        Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
+
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
+                () -> service.cancelar(pedido.getIdPedido(), 999));
+
+        assertEquals("O usuário que fez a mudança no pedido não está cadastrado. Entre de novo no sistema.",
+                erro.getMessage());
+        assertEquals(StatusPedido.AGUARDANDO_PAGAMENTO, pedido.getStatusPedido());
         assertTrue(dao.registros().isEmpty());
     }
 
@@ -451,7 +498,7 @@ class PedidoServiceTest {
     void cancelarAntesDaProducaoNaoMexeNoEstoque() {
         Pedido pedido = registrado(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "80.00");
 
-        BigDecimal perda = service.cancelar(pedido.getIdPedido());
+        BigDecimal perda = service.cancelar(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario());
 
         assertEquals(new BigDecimal("0.00"), perda);
         assertTrue(producao.perdas.isEmpty());
@@ -463,8 +510,8 @@ class PedidoServiceTest {
         Pedido emProducao = registradoEmProducao(FormaEntrega.RETIRADA);
         Pedido pronto = registradoPronto(FormaEntrega.ENTREGA);
 
-        assertEquals(ProducaoFalsa.VALOR_DA_PERDA, service.cancelar(emProducao.getIdPedido()));
-        assertEquals(ProducaoFalsa.VALOR_DA_PERDA, service.cancelar(pronto.getIdPedido()));
+        assertEquals(ProducaoFalsa.VALOR_DA_PERDA, service.cancelar(emProducao.getIdPedido(), usuarios.lucas.getIdFuncionario()));
+        assertEquals(ProducaoFalsa.VALOR_DA_PERDA, service.cancelar(pronto.getIdPedido(), usuarios.lucas.getIdFuncionario()));
 
         assertEquals(List.of(emProducao.getIdPedido(), pronto.getIdPedido()), producao.perdas);
         assertEquals(StatusPedido.CANCELADO, emProducao.getStatusPedido());
@@ -475,7 +522,7 @@ class PedidoServiceTest {
         Pedido casamento = registrado(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "1200.00");
         pagamentos.pagar(casamento.getIdPedido(), "100.00");
 
-        service.cancelar(casamento.getIdPedido());
+        service.cancelar(casamento.getIdPedido(), usuarios.lucas.getIdFuncionario());
 
         assertEquals(new BigDecimal("0.00"), service.calcularSaldoDevedor(casamento.getIdPedido()));
         assertEquals(new BigDecimal("0.00"), service.calcularSaldoDevedor(casamento));
@@ -486,9 +533,9 @@ class PedidoServiceTest {
     void pedidoConcluidoNaoPodeSerCancelado() {
         Pedido pedido = registradoPronto(FormaEntrega.RETIRADA);
         pagamentos.pagar(pedido.getIdPedido(), "80.00");
-        service.concluir(pedido.getIdPedido());
+        service.concluir(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario());
 
-        assertThrows(RegraDeNegocioException.class, () -> service.cancelar(pedido.getIdPedido()));
+        assertThrows(RegraDeNegocioException.class, () -> service.cancelar(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario()));
         assertTrue(producao.perdas.isEmpty());
     }
 
@@ -513,7 +560,7 @@ class PedidoServiceTest {
         assertEquals(new BigDecimal("44.95"), comPadrao.calcularSinalMinimo(pequena));
         assertEquals(new BigDecimal("600.00"), comPadrao.calcularSinalMinimo(casamento));
         assertEquals(new BigDecimal("0.00"), comPadrao.calcularSinalMinimo(balcao));
-        assertThrows(RegraDeNegocioException.class, () -> comPadrao.liberarParaProducao(pequena.getIdPedido(), false));
+        assertThrows(RegraDeNegocioException.class, () -> comPadrao.liberarParaProducao(pequena.getIdPedido(), usuarios.lucas.getIdFuncionario(), false));
     }
 
     @Test

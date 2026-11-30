@@ -47,6 +47,15 @@ public final class Sessao {
     }
 
     /**
+     * O identificador de quem está logado, que o servidor grava no log de auditoria.
+     *
+     * @return o identificador, ou {@code 0} se ninguém entrou (o servidor recusa)
+     */
+    public static long idDoUsuario() {
+        return usuario == null ? 0 : usuario.id();
+    }
+
+    /**
      * Confere se o usuário logado tem algum dos papéis.
      *
      * @param papeis os papéis aceitos

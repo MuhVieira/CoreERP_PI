@@ -110,11 +110,11 @@ class PagamentoServiceTest {
     void pagamentoDoSaldoComTaxaZeraOSaldoEDeixaConcluir() {
         int id = pedidoDe(TipoPedido.ENCOMENDA, "200.00");
         pagar(id, "50.00", FormaPagamento.DINHEIRO, TipoPagamento.SINAL);
-        pedidos.liberarParaProducao(id, false);
-        pedidos.marcarComoPronto(id);
+        pedidos.liberarParaProducao(id, usuarios.lucas.getIdFuncionario(), false);
+        pedidos.marcarComoPronto(id, usuarios.lucas.getIdFuncionario());
 
         Pagamento quitacao = pagar(id, "150.00", FormaPagamento.CARTAO_DEBITO, TipoPagamento.QUITACAO);
-        pedidos.concluir(id);
+        pedidos.concluir(id, usuarios.lucas.getIdFuncionario());
 
         assertEquals(new BigDecimal("3.00"), quitacao.getTaxaAplicada());
         assertEquals(new BigDecimal("147.00"), quitacao.getValorLiquido());
@@ -126,9 +126,9 @@ class PagamentoServiceTest {
     void grandeEncomendaSoVaiParaACozinhaDepoisDoSinal() {
         int id = pedidoDe(TipoPedido.ENCOMENDA, "600.00");
 
-        assertThrows(RegraDeNegocioException.class, () -> pedidos.liberarParaProducao(id, false));
+        assertThrows(RegraDeNegocioException.class, () -> pedidos.liberarParaProducao(id, usuarios.lucas.getIdFuncionario(), false));
         pagar(id, "300.00", FormaPagamento.PIX, TipoPagamento.SINAL);
-        pedidos.liberarParaProducao(id, false);
+        pedidos.liberarParaProducao(id, usuarios.lucas.getIdFuncionario(), false);
 
         assertEquals(StatusPedido.EM_PRODUCAO, pedidos.buscar(id).getStatusPedido());
     }
@@ -171,7 +171,7 @@ class PagamentoServiceTest {
     @Test
     void recusaPedidoCancelado() {
         int id = pedidoDe(TipoPedido.BALCAO, "89.90");
-        pedidos.cancelar(id);
+        pedidos.cancelar(id, usuarios.lucas.getIdFuncionario());
 
         assertThrows(RegraDeNegocioException.class,
                 () -> pagar(id, "89.90", FormaPagamento.PIX, TipoPagamento.INTEGRAL));
@@ -180,8 +180,8 @@ class PagamentoServiceTest {
     @Test
     void recusaPedidoConcluido() {
         int id = pedidoDe(TipoPedido.BALCAO, "89.90");
-        pedidos.liberarParaProducao(id, false);
-        pedidos.marcarComoPronto(id);
+        pedidos.liberarParaProducao(id, usuarios.lucas.getIdFuncionario(), false);
+        pedidos.marcarComoPronto(id, usuarios.lucas.getIdFuncionario());
         pedidos.concluirComExcecao(id, usuarios.lucas.getIdFuncionario(), "Cliente pagou na entrega");
 
         assertThrows(RegraDeNegocioException.class,

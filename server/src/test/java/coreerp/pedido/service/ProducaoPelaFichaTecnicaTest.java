@@ -17,7 +17,7 @@ import coreerp.producao.service.BaixaEstoqueService;
 import coreerp.produto.dao.ProdutoEmMemoriaDAO;
 import coreerp.produto.model.ItemReceita;
 import coreerp.produto.model.Produto;
-import coreerp.usuario.dao.FuncionarioEmMemoriaDAO;
+import coreerp.usuario.service.CenarioDeUsuarios;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.AfterEach;
@@ -36,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * de insumos de verdade num banco H2 em memória.
  */
 class ProducaoPelaFichaTecnicaTest {
+
+    private final CenarioDeUsuarios usuarios = new CenarioDeUsuarios();
 
     private static final int ID_PEDIDO = 10;
 
@@ -158,7 +160,7 @@ class ProducaoPelaFichaTecnicaTest {
     @Test
     void pedidoServiceLiberaECancelaComOEstoqueDeVerdade() {
         PedidoService service = new PedidoService(new PedidoEmMemoriaDAO(), new PagamentosFalsos(), producao,
-                new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00")), new FuncionarioEmMemoriaDAO(),
+                new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00")), usuarios.dao,
                 Clock.systemDefaultZone());
         Pedido pedido = new Pedido();
         pedido.adicionarItem(item(bolo, 2));
@@ -167,11 +169,11 @@ class ProducaoPelaFichaTecnicaTest {
         pedido.setFormaEntrega(FormaEntrega.RETIRADA);
         int idPedido = service.registrar(pedido).getIdPedido();
 
-        service.liberarParaProducao(idPedido, false);
+        service.liberarParaProducao(idPedido, usuarios.lucas.getIdFuncionario(), false);
         assertValor("400", estoqueDe(farinha));
         assertValor("6", estoqueDe(ovo));
 
-        assertValor("8.70", service.cancelar(idPedido));
+        assertValor("8.70", service.cancelar(idPedido, usuarios.lucas.getIdFuncionario()));
         assertEquals(StatusPedido.CANCELADO, service.buscar(idPedido).getStatusPedido());
         assertValor("400", estoqueDe(farinha));
     }
