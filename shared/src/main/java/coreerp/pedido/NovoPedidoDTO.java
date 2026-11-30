@@ -1,6 +1,7 @@
 package coreerp.pedido;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -11,11 +12,13 @@ import java.util.List;
  * @param formaEntrega retirada ou entrega
  * @param idEndereco   um dos endereços do cliente, na entrega; na retirada é ignorado
  *                     (use {@code 0})
+ * @param dataHoraEntrega a data e a hora combinadas para a entrega ou a retirada (RF01); obrigatória
+ *                     na encomenda, e {@code null} no balcão vale a hora do registro
  * @param observacoes  as observações do pedido, ou {@code null}
  * @param itens        os itens, com pelo menos um
  */
 public record NovoPedidoDTO(int idCliente, TipoPedido tipo, FormaEntrega formaEntrega, int idEndereco,
-                            String observacoes, List<NovoItemDTO> itens) implements Serializable {
+                            LocalDateTime dataHoraEntrega, String observacoes, List<NovoItemDTO> itens) implements Serializable {
 
     /**
      * Guarda uma cópia que não pode ser alterada da lista de itens.

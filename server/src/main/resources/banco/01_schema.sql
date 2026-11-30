@@ -153,6 +153,7 @@ CREATE TABLE pedido (
     id_cliente        INTEGER       NOT NULL,
     id_endereco       INTEGER,                 -- vazio em retirada
     data_hora_pedido  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    data_hora_entrega TIMESTAMP,               -- entrega ou retirada combinada (RF01)
     tipo_pedido       VARCHAR(30)   NOT NULL,
     forma_entrega     VARCHAR(30)   NOT NULL,
     descricao_pedido  VARCHAR(500),

@@ -59,7 +59,10 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -134,6 +137,8 @@ public class TelaNovoPedido extends JPanel {
     private boolean gravando;
     private BigDecimal sinalRecebido = BigDecimal.ZERO;
     private final JTextField campoSinal = Digitacao.valor(Campos.estilizar(new JTextField(), "0,00"));
+    private final JTextField campoDataEntrega = Digitacao.data(Campos.estilizar(new JTextField(), "dd/mm/aaaa"));
+    private final JTextField campoHoraEntrega = Digitacao.hora(Campos.estilizar(new JTextField(), "hh:mm"));
     private final JTextField campoObservacao = Digitacao.limitar(
             Campos.estilizar(new JTextField(), "ex.: sem coco, alergia a amendoim"), TAMANHO_DA_OBSERVACAO);
     private JPanel colunaResumo;
@@ -200,6 +205,13 @@ public class TelaNovoPedido extends JPanel {
             @Override public void removeUpdate(DocumentEvent e) { lerSinal(); }
             @Override public void changedUpdate(DocumentEvent e) { lerSinal(); }
         });
+        DocumentListener aoDigitarAData = new DocumentListener() {
+            @Override public void insertUpdate(DocumentEvent e) { atualizarResumo(); }
+            @Override public void removeUpdate(DocumentEvent e) { atualizarResumo(); }
+            @Override public void changedUpdate(DocumentEvent e) { atualizarResumo(); }
+        };
+        campoDataEntrega.getDocument().addDocumentListener(aoDigitarAData);
+        campoHoraEntrega.getDocument().addDocumentListener(aoDigitarAData);
         irParaPasso(1);
     }
 
@@ -349,7 +361,8 @@ public class TelaNovoPedido extends JPanel {
         String observacao = campoObservacao.getText().isBlank() ? null : campoObservacao.getText().trim();
         NovoPedidoDTO novo = new NovoPedidoDTO(cliente.id(), tipoPedido,
                 entrega ? FormaEntrega.ENTREGA : FormaEntrega.RETIRADA,
-                entrega && enderecoEscolhido != null ? enderecoEscolhido.id() : 0, observacao, itens);
+                entrega && enderecoEscolhido != null ? enderecoEscolhido.id() : 0,
+                tipoPedido == TipoPedido.ENCOMENDA ? dataHoraCombinada() : null, observacao, itens);
         BigDecimal sinal = sinalRecebido;
         FormaPagamento forma = formaPagamento;
         boolean ficaSemSinal = exigeSinal(tipoPedido, total(), regras) && sinal.compareTo(sinalMinimo()) < 0;
@@ -450,6 +463,8 @@ public class TelaNovoPedido extends JPanel {
         entrega = true;
         formaPagamento = FormaPagamento.PIX;
         campoSinal.setText("");
+        campoDataEntrega.setText("");
+        campoHoraEntrega.setText("");
         campoObservacao.setText("");
         sinalRecebido = BigDecimal.ZERO;
         irParaPasso(1);
@@ -846,12 +861,53 @@ public class TelaNovoPedido extends JPanel {
                 comoEntrega,
                 (JComponent) Box.createVerticalStrut(Tema.SP_3),
                 entrega ? escolhaDoEndereco() : (JComponent) Box.createVerticalStrut(0),
+                (JComponent) Box.createVerticalStrut(Tema.SP_4),
+                quandoEntregar(),
                 (JComponent) Box.createVerticalStrut(Tema.SP_5),
                 Blocos.rotuloSecao("Pagamento"),
                 (JComponent) Box.createVerticalStrut(Tema.SP_2),
                 Blocos.linha(Tema.SP_3,
                         Blocos.coluna(6, Campos.rotulo("Forma"), forma),
                         Blocos.coluna(6, Campos.rotulo("Sinal recebido agora (R$)"), limitar(campoSinal, 200))));
+    }
+
+    private JComponent quandoEntregar() {
+        String oQue = entrega ? "entrega" : "retirada";
+        if (tipoPedido != TipoPedido.ENCOMENDA) {
+            return Blocos.texto("Balcão: a " + oQue + " é agora, na hora do registro.",
+                    Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2);
+        }
+        campoDataEntrega.setPreferredSize(new Dimension(140, Tema.ALTURA_CONTROLE));
+        campoHoraEntrega.setPreferredSize(new Dimension(90, Tema.ALTURA_CONTROLE));
+        return Blocos.linha(Tema.SP_3,
+                Blocos.coluna(6, Campos.rotulo("Data da " + oQue + " *"), campoDataEntrega),
+                Blocos.coluna(6, Campos.rotulo("Hora *"), campoHoraEntrega));
+    }
+
+    private LocalDateTime dataHoraCombinada() {
+        return dataHoraCombinada(campoDataEntrega.getText(), campoHoraEntrega.getText());
+    }
+
+    /**
+     * Junta a data e a hora digitadas na data e hora combinadas da entrega ou da retirada (RF01).
+     *
+     * @param data a data como {@code dd/mm/aaaa}
+     * @param hora a hora como {@code hh:mm}
+     * @return a data e a hora, ou {@code null} se uma delas estiver incompleta ou não existir (ex.: 31/02, 25:00)
+     */
+    static LocalDateTime dataHoraCombinada(String data, String hora) {
+        String dia = Digitacao.digitos(data);
+        String horario = Digitacao.digitos(hora);
+        if (dia.length() != 8 || horario.length() != 4) {
+            return null;
+        }
+        try {
+            return LocalDateTime.of(LocalDate.of(Integer.parseInt(dia.substring(4)),
+                            Integer.parseInt(dia.substring(2, 4)), Integer.parseInt(dia.substring(0, 2))),
+                    LocalTime.of(Integer.parseInt(horario.substring(0, 2)), Integer.parseInt(horario.substring(2))));
+        } catch (DateTimeException invalida) {
+            return null;
+        }
     }
 
     private JComponent escolhaDoEndereco() {
@@ -1172,6 +1228,7 @@ public class TelaNovoPedido extends JPanel {
             case 1 -> cliente != null;
             case 2 -> !quantidades.isEmpty() && regras != null;
             default -> !gravando && !adicionandoEndereco && (!entrega || enderecoEscolhido != null)
+                    && (tipoPedido != TipoPedido.ENCOMENDA || dataHoraCombinada() != null)
                     && sinalRecebido.compareTo(total()) <= 0;
         };
         continuar.setEnabled(pode);
@@ -1186,10 +1243,15 @@ public class TelaNovoPedido extends JPanel {
         if (passo < 3) {
             return "A definir";
         }
-        if (!entrega) {
-            return ROTULO_RETIRADA;
+        String quando = "";
+        if (tipoPedido == TipoPedido.ENCOMENDA) {
+            LocalDateTime combinada = dataHoraCombinada();
+            quando = combinada == null ? " · informe a data" : " · " + Formatos.dataHora(combinada);
         }
-        return enderecoEscolhido == null ? "Entrega · escolha o endereço" : "Entrega · " + enderecoEscolhido.bairro();
+        if (!entrega) {
+            return ROTULO_RETIRADA + quando;
+        }
+        return (enderecoEscolhido == null ? "Entrega · escolha o endereço" : "Entrega · " + enderecoEscolhido.bairro()) + quando;
     }
 
     private JComponent caixaSinal() {

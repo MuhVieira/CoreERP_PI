@@ -60,12 +60,39 @@ class PedidoServiceTest {
         return cliente;
     }
 
+    @Test
+    void encomendaPrecisaDaDataDaEntregaAPartirDeAgora() {
+        Pedido semData = pedido(TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, "89.90");
+        semData.setDataHoraEntrega(null);
+        assertEquals("Informe a data e a hora da entrega.",
+                assertThrows(RegraDeNegocioException.class, () -> service.registrar(semData)).getMessage());
+
+        Pedido passada = pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "89.90");
+        passada.setDataHoraEntrega(AGORA.minusHours(1));
+        assertEquals("A data da retirada já passou. Confira o dia e a hora.",
+                assertThrows(RegraDeNegocioException.class, () -> service.registrar(passada)).getMessage());
+
+        Pedido combinada = pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "89.90");
+        combinada.setDataHoraEntrega(AGORA.plusDays(3).withHour(10).withMinute(0));
+        assertEquals(AGORA.plusDays(3).withHour(10).withMinute(0), service.registrar(combinada).getDataHoraEntrega());
+    }
+
+    @Test
+    void balcaoSemDataCombinadaFicaComAHoraDoRegistro() {
+        Pedido balcao = service.registrar(pedido(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "12.00"));
+
+        assertEquals(AGORA, balcao.getDataHoraEntrega());
+    }
+
     private static Pedido pedido(TipoPedido tipo, FormaEntrega forma, String precoDoBolo) {
         Cliente ana = clienteComEndereco("Ana Paula Ribeiro", "32165498791");
         Pedido pedido = new Pedido();
         pedido.setCliente(ana);
         pedido.setTipoPedido(tipo);
         pedido.setFormaEntrega(forma);
+        if (tipo == TipoPedido.ENCOMENDA) {
+            pedido.setDataHoraEntrega(AGORA.plusDays(2).withHour(15).withMinute(0));
+        }
         if (forma == FormaEntrega.ENTREGA) {
             pedido.setEndereco(ana.getEnderecos().get(0));
         }

@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -152,5 +153,14 @@ class TelaNovoPedidoTest {
 
         assertEquals(List.of(centro, novo), comNovo.enderecos());
         assertEquals(List.of(centro), ana.enderecos());
+    }
+
+    @Test
+    void dataEHoraCombinadasSoValemCompletasEExistentes() {
+        assertEquals(LocalDateTime.of(2026, 12, 2, 14, 30), TelaNovoPedido.dataHoraCombinada("02/12/2026", "14:30"));
+        assertNull(TelaNovoPedido.dataHoraCombinada("02/12/202", "14:30"));
+        assertNull(TelaNovoPedido.dataHoraCombinada("31/02/2026", "14:30"));
+        assertNull(TelaNovoPedido.dataHoraCombinada("02/12/2026", "25:00"));
+        assertNull(TelaNovoPedido.dataHoraCombinada("", ""));
     }
 }

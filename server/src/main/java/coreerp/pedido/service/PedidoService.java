@@ -89,11 +89,14 @@ public class PedidoService {
      * Registra um pedido novo (UC27), com a data e a hora atuais e o status
      * {@link StatusPedido#AGUARDANDO_PAGAMENTO}.
      *
+     * <p>A encomenda precisa da data e da hora combinadas para a entrega ou a retirada, a partir de
+     * agora (RF01). No balcão (pronta entrega), sem data combinada, vale a hora do registro.</p>
+     *
      * @param pedido o pedido montado na tela, com o cliente, o tipo, a forma de entrega e os itens
      * @return o mesmo pedido, já com o identificador
      * @throws RegraDeNegocioException se o pedido já foi registrado, se faltar o cliente, o tipo, a
-     *         forma de entrega ou os itens, ou se for de entrega sem endereço ou num endereço que
-     *         não é do cliente
+     *         forma de entrega ou os itens, se for de entrega sem endereço ou num endereço que
+     *         não é do cliente, ou se for encomenda sem a data da entrega ou com a data já passada
      */
     public Pedido registrar(Pedido pedido) {
         if (pedido == null) {
@@ -121,6 +124,15 @@ public class PedidoService {
         }
         if (pedido.getItens().isEmpty()) {
             throw new RegraDeNegocioException("O pedido precisa ter pelo menos um item.");
+        }
+        LocalDateTime agora = LocalDateTime.now(relogio).withSecond(0).withNano(0);
+        if (pedido.getDataHoraEntrega() == null) {
+            if (pedido.getTipoPedido() == TipoPedido.ENCOMENDA) {
+                throw new RegraDeNegocioException("Informe a data e a hora da " + textoDaEntrega(pedido) + ".");
+            }
+            pedido.setDataHoraEntrega(agora);
+        } else if (pedido.getDataHoraEntrega().isBefore(agora)) {
+            throw new RegraDeNegocioException("A data da " + textoDaEntrega(pedido) + " já passou. Confira o dia e a hora.");
         }
         pedido.setDataHoraPedido(LocalDateTime.now(relogio));
         dao.salvar(pedido);
@@ -417,5 +429,9 @@ public class PedidoService {
 
     private static String emReais(BigDecimal valor) {
         return String.format(BRASIL, "R$ %,.2f", valor);
+    }
+
+    private static String textoDaEntrega(Pedido pedido) {
+        return pedido.getFormaEntrega() == FormaEntrega.ENTREGA ? "entrega" : "retirada";
     }
 }

@@ -19,7 +19,7 @@ class TelaCozinhaTest {
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 29, 14, 30);
 
     private static PedidoDTO pedido(int id, StatusPedido status, LocalDateTime registro, String pago, String sinal) {
-        return new PedidoDTO(id, 7, "Mariana Souza", null, registro, TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA,
+        return new PedidoDTO(id, 7, "Mariana Souza", null, registro, null, TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA,
                 status, null, null, null, List.of(), new BigDecimal("600.00"), new BigDecimal(pago),
                 BigDecimal.ZERO, new BigDecimal(sinal));
     }
@@ -78,5 +78,24 @@ class TelaCozinhaTest {
     void oTopoDizQuantasComandasHaEQuandoOQuadroFoiAtualizado() {
         assertEquals("1 comanda no quadro  ·  atualizado às 14:30:00", TelaCozinha.resumo(1, AGORA));
         assertEquals("3 comandas no quadro  ·  atualizado às 14:30:00", TelaCozinha.resumo(3, AGORA));
+    }
+
+    @Test
+    void oQuadroVaiPelaDataCombinadaDaEntregaQuandoElaExiste() {
+        PedidoDTO semData = pedido(1, StatusPedido.EM_PRODUCAO, AGORA.minusHours(3), "0.00", "0.00");
+        PedidoDTO amanha = comEntrega(pedido(2, StatusPedido.EM_PRODUCAO, AGORA.minusHours(5), "0.00", "0.00"),
+                AGORA.plusDays(1));
+        PedidoDTO daquiAPouco = comEntrega(pedido(3, StatusPedido.EM_PRODUCAO, AGORA.minusHours(1), "0.00", "0.00"),
+                AGORA.plusHours(2));
+
+        assertEquals(List.of(1, 3, 2), TelaCozinha.doQuadro(List.of(amanha, daquiAPouco, semData)).stream()
+                .map(PedidoDTO::id).toList());
+        assertEquals(AGORA.minusHours(3), TelaCozinha.horaDeSair(semData));
+    }
+
+    private static PedidoDTO comEntrega(PedidoDTO p, LocalDateTime quando) {
+        return new PedidoDTO(p.id(), p.idCliente(), p.cliente(), p.telefone(), p.dataHora(), quando, p.tipo(),
+                p.formaEntrega(), p.status(), p.endereco(), p.bairro(), p.observacoes(), p.itens(), p.total(),
+                p.totalPago(), p.saldoDevedor(), p.sinalMinimo());
     }
 }

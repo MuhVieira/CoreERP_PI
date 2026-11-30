@@ -155,16 +155,16 @@ INSERT INTO receita (id_produto, id_insumo, quantidade_utilizada) VALUES
     (7, 13, 1);
 
 -- Pedidos (todos os status)
-INSERT INTO pedido (id_cliente, id_endereco, data_hora_pedido, tipo_pedido, forma_entrega, descricao_pedido, status) VALUES
-    (1, 1, '2026-10-20 10:15', 'ENCOMENDA', 'ENTREGA', 'Bolo de aniversário com a frase "Parabéns Ana"', 'CONCLUIDO'),
-    (2, NULL, '2026-10-22 14:40', 'PRONTA_ENTREGA', 'RETIRADA', NULL, 'CONCLUIDO'),
-    (3, 4, '2026-10-25 09:05', 'ENCOMENDA', 'ENTREGA', 'Cento de brigadeiro para festa infantil', 'CONCLUIDO'),
-    (2, 3, '2026-10-28 13:25', 'ENCOMENDA', 'ENTREGA', 'Cancelado pelo cliente após a produção', 'CANCELADO'),
-    (1, NULL, '2026-11-05 10:50', 'PRONTA_ENTREGA', 'RETIRADA', NULL, 'CONCLUIDO'),
-    (4, 5, '2026-11-09 16:20', 'ENCOMENDA', 'ENTREGA', 'Torta para reunião de família', 'EM_ROTA'),
-    (5, NULL, '2026-11-10 11:00', 'ENCOMENDA', 'RETIRADA', 'Retirada no balcão às 17h', 'PRONTO'),
-    (7, 8, '2026-11-12 08:30', 'ENCOMENDA', 'ENTREGA', 'Evento corporativo dia 19/11', 'EM_PRODUCAO'),
-    (6, NULL, '2026-11-14 15:10', 'ENCOMENDA', 'RETIRADA', NULL, 'AGUARDANDO_PAGAMENTO');
+INSERT INTO pedido (id_cliente, id_endereco, data_hora_pedido, data_hora_entrega, tipo_pedido, forma_entrega, descricao_pedido, status) VALUES
+    (1, 1, '2026-10-20 10:15', '2026-10-22 15:00', 'ENCOMENDA', 'ENTREGA', 'Bolo de aniversário com a frase "Parabéns Ana"', 'CONCLUIDO'),
+    (2, NULL, '2026-10-22 14:40', '2026-10-22 14:40', 'PRONTA_ENTREGA', 'RETIRADA', NULL, 'CONCLUIDO'),
+    (3, 4, '2026-10-25 09:05', '2026-10-26 16:00', 'ENCOMENDA', 'ENTREGA', 'Cento de brigadeiro para festa infantil', 'CONCLUIDO'),
+    (2, 3, '2026-10-28 13:25', '2026-10-30 10:00', 'ENCOMENDA', 'ENTREGA', 'Cancelado pelo cliente após a produção', 'CANCELADO'),
+    (1, NULL, '2026-11-05 10:50', '2026-11-05 10:50', 'PRONTA_ENTREGA', 'RETIRADA', NULL, 'CONCLUIDO'),
+    (4, 5, '2026-11-09 16:20', '2026-11-11 18:00', 'ENCOMENDA', 'ENTREGA', 'Torta para reunião de família', 'EM_ROTA'),
+    (5, NULL, '2026-11-10 11:00', '2026-11-10 17:00', 'ENCOMENDA', 'RETIRADA', 'Retirada no balcão às 17h', 'PRONTO'),
+    (7, 8, '2026-11-12 08:30', '2026-11-19 08:00', 'ENCOMENDA', 'ENTREGA', 'Evento corporativo dia 19/11', 'EM_PRODUCAO'),
+    (6, NULL, '2026-11-14 15:10', '2026-12-05 15:00', 'ENCOMENDA', 'RETIRADA', NULL, 'AGUARDANDO_PAGAMENTO');
 
 -- Itens dos pedidos
 INSERT INTO item_pedido (id_pedido, id_produto, quantidade, preco_venda, observacao_restricao) VALUES

@@ -17,7 +17,7 @@ class TelaPedidosTest {
     private static PedidoDTO pedido(StatusPedido status, FormaEntrega forma, String bairro,
                                     String pago, String sinal, List<ItemPedidoDTO> itens) {
         return new PedidoDTO(1, 7, "Mariana Souza", null, LocalDateTime.of(2026, 11, 28, 9, 30),
-                TipoPedido.ENCOMENDA, forma, status, bairro == null ? null : "Rua das Acácias, 214", bairro, null,
+                null, TipoPedido.ENCOMENDA, forma, status, bairro == null ? null : "Rua das Acácias, 214", bairro, null,
                 itens, new BigDecimal("600.00"), new BigDecimal(pago), BigDecimal.ZERO, new BigDecimal(sinal));
     }
 
@@ -62,6 +62,16 @@ class TelaPedidosTest {
                 "Centro", "0.00", "0.00", List.of())));
         assertEquals("Entrega", TelaPedidos.comoEntrega(pedido(StatusPedido.PRONTO, FormaEntrega.ENTREGA,
                 null, "0.00", "0.00", List.of())));
+    }
+
+    @Test
+    void aEncomendaMostraODiaEAHoraCombinados() {
+        PedidoDTO p = pedido(StatusPedido.PRONTO, FormaEntrega.ENTREGA, "Centro", "0.00", "0.00", List.of());
+        PedidoDTO combinado = new PedidoDTO(p.id(), p.idCliente(), p.cliente(), p.telefone(), p.dataHora(),
+                LocalDateTime.of(2026, 12, 2, 14, 0), p.tipo(), p.formaEntrega(), p.status(), p.endereco(), p.bairro(),
+                p.observacoes(), p.itens(), p.total(), p.totalPago(), p.saldoDevedor(), p.sinalMinimo());
+
+        assertEquals("Entrega · Centro · 02/12 14:00", TelaPedidos.comoEntrega(combinado));
     }
 
     @Test

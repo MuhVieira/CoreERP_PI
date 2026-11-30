@@ -136,6 +136,17 @@ public final class Digitacao {
     }
 
     /**
+     * Hora: 4 algarismos, mostrados como {@code hh:mm}. A hora válida (até 23:59) é conferida ao usar o valor.
+     *
+     * @param campo o campo
+     * @param <T>   o tipo do campo
+     * @return o mesmo campo
+     */
+    public static <T extends JTextComponent> T hora(T campo) {
+        return aplicar(campo, true, s -> mascara(s, "##:##"));
+    }
+
+    /**
      * Telefone com DDD, mostrado como {@code (19) 3887-0001} (fixo) ou {@code (19) 98111-0003}
      * (celular). Recusa na hora o dígito que não cabe (regras do {@link Documentos}): zero no DDD,
      * número que não começa com 9 (celular) nem com 2 a 5 (fixo), o 12º dígito do celular e o 11º

@@ -24,6 +24,7 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.rmi.RemoteException;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +43,8 @@ import java.util.concurrent.ExecutionException;
  * servidor no {@link PedidoDTO}; a tela só mostra.</p>
  */
 public class TelaPedidos extends JPanel implements Tela {
+
+    private static final DateTimeFormatter DIA_E_HORA = DateTimeFormatter.ofPattern("dd/MM HH:mm");
 
     private final PedidoRemoto pedidos;
     private final CardLayout pilha = new CardLayout();
@@ -324,10 +327,16 @@ public class TelaPedidos extends JPanel implements Tela {
      * @return "Retirada no balcão", ou "Entrega" com o bairro quando ele existir
      */
     static String comoEntrega(PedidoDTO pedido) {
+        String como;
         if (pedido.formaEntrega() == FormaEntrega.RETIRADA) {
-            return "Retirada no balcão";
+            como = "Retirada no balcão";
+        } else {
+            como = pedido.bairro() == null || pedido.bairro().isBlank() ? "Entrega" : "Entrega · " + pedido.bairro();
         }
-        return pedido.bairro() == null || pedido.bairro().isBlank() ? "Entrega" : "Entrega · " + pedido.bairro();
+        if (pedido.tipo() == TipoPedido.ENCOMENDA && pedido.dataHoraEntrega() != null) {
+            como += " · " + pedido.dataHoraEntrega().format(DIA_E_HORA);
+        }
+        return como;
     }
 
     /**

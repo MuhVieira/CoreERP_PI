@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -117,6 +118,7 @@ class ParametroServiceTest {
         pedido.setCliente(new Cliente("Ana Paula Ribeiro", "32165498791", LocalDate.of(1990, 4, 12)));
         pedido.setTipoPedido(TipoPedido.ENCOMENDA);
         pedido.setFormaEntrega(FormaEntrega.RETIRADA);
+        pedido.setDataHoraEntrega(LocalDateTime.of(2030, 1, 10, 14, 0));
         pedido.adicionarItem(new ItemPedido(1, 1, new BigDecimal(preco)));
         return pedido;
     }

@@ -51,6 +51,9 @@ public class Pedido {
     @Column(name = "data_hora_pedido", nullable = false)
     private LocalDateTime dataHoraPedido;
 
+    @Column(name = "data_hora_entrega")
+    private LocalDateTime dataHoraEntrega;
+
     @Convert(converter = TipoPedidoNoBanco.class)
     @Column(name = "tipo_pedido", nullable = false, length = 30)
     private TipoPedido tipoPedido;
@@ -210,6 +213,24 @@ public class Pedido {
      */
     public void setDataHoraPedido(LocalDateTime dataHoraPedido) {
         this.dataHoraPedido = dataHoraPedido;
+    }
+
+    /**
+     * Devolve a data e a hora combinadas com o cliente para a entrega ou a retirada (RF01).
+     *
+     * @return a data e a hora combinadas, ou {@code null} nos pedidos gravados antes desta informação existir
+     */
+    public LocalDateTime getDataHoraEntrega() {
+        return dataHoraEntrega;
+    }
+
+    /**
+     * Define a data e a hora combinadas com o cliente para a entrega ou a retirada (RF01).
+     *
+     * @param dataHoraEntrega a data e a hora combinadas
+     */
+    public void setDataHoraEntrega(LocalDateTime dataHoraEntrega) {
+        this.dataHoraEntrega = dataHoraEntrega;
     }
 
     /**

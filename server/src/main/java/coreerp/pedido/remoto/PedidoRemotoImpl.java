@@ -136,6 +136,7 @@ public class PedidoRemotoImpl implements PedidoRemoto {
         pedido.setCliente(cliente);
         pedido.setTipoPedido(novo.tipo());
         pedido.setFormaEntrega(novo.formaEntrega());
+        pedido.setDataHoraEntrega(novo.dataHoraEntrega());
         pedido.setObservacoes(semBrancos(novo.observacoes()));
         if (novo.formaEntrega() == FormaEntrega.ENTREGA && novo.idEndereco() != 0) {
             pedido.setEndereco(enderecoDoCliente(cliente, novo.idEndereco()));
@@ -187,7 +188,7 @@ public class PedidoRemotoImpl implements PedidoRemoto {
                     item.getQuantidade(), item.getPrecoUnitario(), item.calcularSubtotal(), item.getObservacao()));
         }
         return new PedidoDTO(pedido.getIdPedido(), cliente.getIdCliente(), cliente.getNome(), primeiroTelefone(cliente),
-                pedido.getDataHoraPedido(), pedido.getTipoPedido(), pedido.getFormaEntrega(), pedido.getStatusPedido(),
+                pedido.getDataHoraPedido(), pedido.getDataHoraEntrega(), pedido.getTipoPedido(), pedido.getFormaEntrega(), pedido.getStatusPedido(),
                 endereco == null ? null : porExtenso(endereco), endereco == null ? null : endereco.getBairro(),
                 pedido.getObservacoes(), itens, pedido.calcularTotal(), pagamentos.totalPago(pedido.getIdPedido()),
                 pedidos.calcularSaldoDevedor(pedido), pedidos.calcularSinalMinimo(pedido));

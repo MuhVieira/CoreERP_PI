@@ -17,6 +17,8 @@ import java.util.List;
  * @param cliente       o nome do cliente
  * @param telefone      o primeiro telefone do cliente, ou {@code null} se ele não tiver
  * @param dataHora      quando o pedido foi registrado
+ * @param dataHoraEntrega a data e a hora combinadas para a entrega ou a retirada (RF01), ou {@code null}
+ *                      nos pedidos gravados antes dessa informação existir
  * @param tipo          balcão ou encomenda
  * @param formaEntrega  retirada ou entrega
  * @param status        a etapa atual do pedido
@@ -31,7 +33,7 @@ import java.util.List;
  *                      o pedido não é grande encomenda ou está cancelado
  */
 public record PedidoDTO(int id, int idCliente, String cliente, String telefone, LocalDateTime dataHora,
-                        TipoPedido tipo, FormaEntrega formaEntrega, StatusPedido status, String endereco,
+                        LocalDateTime dataHoraEntrega, TipoPedido tipo, FormaEntrega formaEntrega, StatusPedido status, String endereco,
                         String bairro, String observacoes, List<ItemPedidoDTO> itens, BigDecimal total,
                         BigDecimal totalPago, BigDecimal saldoDevedor, BigDecimal sinalMinimo)
         implements Serializable {

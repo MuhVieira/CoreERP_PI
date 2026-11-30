@@ -84,6 +84,7 @@ class PagamentoServiceTest {
         pedido.setCliente(ana);
         pedido.setTipoPedido(tipo);
         pedido.setFormaEntrega(FormaEntrega.RETIRADA);
+        pedido.setDataHoraEntrega(LocalDateTime.of(2030, 1, 10, 14, 0));
         pedido.adicionarItem(new ItemPedido(ID_BOLO, 1, new BigDecimal(total)));
         return pedidos.registrar(pedido).getIdPedido();
     }

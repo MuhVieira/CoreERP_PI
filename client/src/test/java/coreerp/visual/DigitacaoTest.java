@@ -188,4 +188,11 @@ class DigitacaoTest {
 
         assertEquals("(19) 98111-0003, 19 3887-0001, ", telefones.getText());
     }
+
+    @Test
+    void horaGanhaOsDoisPontosEParaNoQuartoAlgarismo() throws BadLocationException {
+        JTextField hora = Digitacao.hora(new JTextField());
+        digitar(hora, "14305");
+        assertEquals("14:30", hora.getText());
+    }
 }

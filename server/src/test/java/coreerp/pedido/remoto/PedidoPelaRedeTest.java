@@ -56,6 +56,7 @@ class PedidoPelaRedeTest {
 
     private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
     private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 27, 15, 0);
+    private static final LocalDateTime ENTREGA_COMBINADA = AGORA.plusDays(2).withHour(14);
 
     private final Map<Integer, BigDecimal> pagos = new HashMap<>();
     private final List<FaltaInsumo> faltas = new ArrayList<>();
@@ -109,7 +110,7 @@ class PedidoPelaRedeTest {
     @Test
     void registraPedidoDeBalcaoComOPrecoDoCadastroEAObservacaoDoItem() throws Exception {
         PedidoDTO pedido = remoto.registrar(new NovoPedidoDTO(beatriz.getIdCliente(), TipoPedido.BALCAO,
-                FormaEntrega.RETIRADA, 0, "  ", List.of(new NovoItemDTO(torta.getIdProduto(), 2, " sem lactose "))));
+                FormaEntrega.RETIRADA, 0, null, "  ", List.of(new NovoItemDTO(torta.getIdProduto(), 2, " sem lactose "))));
 
         assertTrue(pedido.id() > 0);
         assertEquals("Beatriz Santos", pedido.cliente());
@@ -152,7 +153,7 @@ class PedidoPelaRedeTest {
     @Test
     void produtoQueNaoExisteChegaComoRegraDeNegocio() {
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> remoto.registrar(
-                new NovoPedidoDTO(beatriz.getIdCliente(), TipoPedido.BALCAO, FormaEntrega.RETIRADA, 0, null,
+                new NovoPedidoDTO(beatriz.getIdCliente(), TipoPedido.BALCAO, FormaEntrega.RETIRADA, 0, null, null,
                         List.of(new NovoItemDTO(99, 1, null)))));
 
         assertEquals("O produto #99 não foi encontrado.", erro.getMessage());
@@ -161,7 +162,7 @@ class PedidoPelaRedeTest {
     @Test
     void clienteQueNaoExisteChegaComoRegraDeNegocio() {
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> remoto.registrar(
-                new NovoPedidoDTO(99, TipoPedido.BALCAO, FormaEntrega.RETIRADA, 0, null,
+                new NovoPedidoDTO(99, TipoPedido.BALCAO, FormaEntrega.RETIRADA, 0, null, null,
                         List.of(new NovoItemDTO(bolo.getIdProduto(), 1, null)))));
 
         assertEquals("O cliente #99 não foi encontrado.", erro.getMessage());
@@ -173,7 +174,7 @@ class PedidoPelaRedeTest {
 
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> remoto.registrar(
                 new NovoPedidoDTO(mariana.getIdCliente(), TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA,
-                        enderecoDaBeatriz, null, List.of(new NovoItemDTO(bolo.getIdProduto(), 1, null)))));
+                        enderecoDaBeatriz, ENTREGA_COMBINADA, null, List.of(new NovoItemDTO(bolo.getIdProduto(), 1, null)))));
 
         assertEquals("O endereço de entrega não é um dos endereços do cliente.", erro.getMessage());
     }
@@ -181,7 +182,7 @@ class PedidoPelaRedeTest {
     @Test
     void entregaSemEnderecoChegaComAMensagemDoService() {
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> remoto.registrar(
-                new NovoPedidoDTO(mariana.getIdCliente(), TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, 0, null,
+                new NovoPedidoDTO(mariana.getIdCliente(), TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, 0, ENTREGA_COMBINADA, null,
                         List.of(new NovoItemDTO(bolo.getIdProduto(), 1, null)))));
 
         assertEquals("Informe o endereço de entrega.", erro.getMessage());
@@ -201,7 +202,7 @@ class PedidoPelaRedeTest {
     void pedidoLiberadoApareceNaFilaDaCozinha() throws Exception {
         int id = encomendaDaMariana().id();
         int balcao = remoto.registrar(new NovoPedidoDTO(beatriz.getIdCliente(), TipoPedido.BALCAO,
-                FormaEntrega.RETIRADA, 0, null, List.of(new NovoItemDTO(torta.getIdProduto(), 1, null)))).id();
+                FormaEntrega.RETIRADA, 0, null, null, List.of(new NovoItemDTO(torta.getIdProduto(), 1, null)))).id();
         pagos.put(id, new BigDecimal("167.50"));
 
         remoto.liberarParaProducao(id, false);
@@ -285,7 +286,7 @@ class PedidoPelaRedeTest {
 
     private PedidoDTO encomendaDaMariana() throws Exception {
         return remoto.registrar(new NovoPedidoDTO(mariana.getIdCliente(), TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA,
-                mariana.getEnderecos().get(0).getIdEndereco(), "Festa às 14h",
+                mariana.getEnderecos().get(0).getIdEndereco(), ENTREGA_COMBINADA, "Festa às 14h",
                 List.of(new NovoItemDTO(bolo.getIdProduto(), 1, null), new NovoItemDTO(torta.getIdProduto(), 1, null))));
     }
 

@@ -5,6 +5,7 @@ import coreerp.pedido.ItemPedidoDTO;
 import coreerp.pedido.PedidoDTO;
 import coreerp.pedido.PedidoRemoto;
 import coreerp.pedido.TelaPedidos;
+import coreerp.pedido.TipoPedido;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Tela;
 import coreerp.visual.Alerta;
@@ -78,6 +79,7 @@ public class TelaCozinha extends JPanel implements Tela {
     static final int SEGUNDOS_ENTRE_ATUALIZACOES = 10;
 
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM");
     private static final DateTimeFormatter HORA_COM_SEGUNDOS = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     /** As colunas do quadro. */
@@ -305,13 +307,25 @@ public class TelaCozinha extends JPanel implements Tela {
      * Separa os pedidos que vão para o quadro, do mais antigo para o mais novo.
      *
      * @param doServidor todos os pedidos do servidor
-     * @return só os que têm coluna na cozinha, ordenados pela hora do registro
+     * @return só os que têm coluna na cozinha, do que precisa sair primeiro (data combinada da entrega
+     *         ou da retirada, RF01) para o último; sem data combinada, vale a hora do registro
      */
     static List<PedidoDTO> doQuadro(List<PedidoDTO> doServidor) {
         return doServidor.stream()
                 .filter(p -> etapa(p) != null)
-                .sorted(Comparator.comparing(PedidoDTO::dataHora).thenComparingInt(PedidoDTO::id))
+                .sorted(Comparator.comparing(TelaCozinha::horaDeSair).thenComparingInt(PedidoDTO::id))
                 .toList();
+    }
+
+    /**
+     * Quando o pedido precisa sair da cozinha: a data combinada da entrega ou da retirada, ou a hora
+     * do registro nos pedidos sem data combinada.
+     *
+     * @param pedido o pedido
+     * @return a data e a hora
+     */
+    static LocalDateTime horaDeSair(PedidoDTO pedido) {
+        return pedido.dataHoraEntrega() != null ? pedido.dataHoraEntrega() : pedido.dataHora();
     }
 
     /**
@@ -384,9 +398,12 @@ public class TelaCozinha extends JPanel implements Tela {
             JLabel tipo = Blocos.texto(entrega() ? "Entrega" : "Retirada", Tema.Peso.MEDIO, Tema.FS_PEQUENO, Tema.TEXTO_1);
             tipo.setIcon((entrega() ? Icone.BIKE : Icone.STORE).icone(14, Tema.TEXTO_1));
             tipo.setIconTextGap(4);
-            JLabel hora = Blocos.texto(pedido.dataHora().format(HORA), Tema.Peso.SEMINEGRITO, 22f, Tema.TEXTO_1);
+            LocalDateTime sair = horaDeSair(pedido);
+            JLabel hora = Blocos.texto(sair.format(HORA), Tema.Peso.SEMINEGRITO, 22f, Tema.TEXTO_1);
             hora.setHorizontalAlignment(JLabel.RIGHT);
-            JLabel quando = Blocos.texto("Pedido " + haQuantoTempo(pedido.dataHora(), LocalDateTime.now()),
+            JLabel quando = Blocos.texto(pedido.dataHoraEntrega() != null && pedido.tipo() == TipoPedido.ENCOMENDA
+                            ? (entrega() ? "Entrega " : "Retirada ") + sair.format(DIA)
+                            : "Pedido " + haQuantoTempo(pedido.dataHora(), LocalDateTime.now()),
                     Tema.Peso.MEDIO, Tema.FS_LEGENDA, Tema.TEXTO_2);
             JPanel direita = Blocos.coluna(0, hora, quando);
             hora.setAlignmentX(Component.RIGHT_ALIGNMENT);
