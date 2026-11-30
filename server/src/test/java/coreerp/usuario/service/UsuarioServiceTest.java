@@ -162,6 +162,17 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void recusaCpfComDigitoVerificadorErrado() {
+        Funcionario digitoErrado = leonor();
+        digitoErrado.setCpf("123.456.789-10");
+        Funcionario todosIguais = leonor();
+        todosIguais.setCpf("111.111.111-11");
+
+        assertEquals("O CPF 123.456.789-10 não é válido: confira os dígitos.", recusa(() -> cadastrar(digitoErrado)));
+        assertEquals("O CPF 111.111.111-11 não é válido: confira os dígitos.", recusa(() -> cadastrar(todosIguais)));
+    }
+
+    @Test
     void recusaCpfQueNaoTemOnzeDigitosOuQueJaExiste() {
         Funcionario cpfCurto = leonor();
         cpfCurto.setCpf("123.456.789");
@@ -410,6 +421,23 @@ class UsuarioServiceTest {
         assertEquals("Já existe um funcionário com esse e-mail.", recusa(() -> service.atualizarDados(idLucas,
                 leonor.getIdFuncionario(), emailDoLucas, cenario.atendimento.getIdSetor(), cenario.atendente.getIdCargo())));
         assertEquals("Leonor Martins", leonor.getNome());
+    }
+
+    @Test
+    void atualizarAceitaOCpfJaGravadoMesmoComDigitoErradoMasRecusaUmNovo() {
+        Funcionario antigo = cenario.gravar("Ana Antiga", "ana", SENHA, Papel.OPERACIONAL);
+        antigo.setCpf("12345678900");
+        Funcionario mesmoCpf = leonor();
+        mesmoCpf.setCpf("123.456.789-00");
+        Funcionario cpfNovoErrado = leonor();
+        cpfNovoErrado.setCpf("123.456.789-10");
+
+        service.atualizarDados(idLucas, antigo.getIdFuncionario(), mesmoCpf,
+                cenario.atendimento.getIdSetor(), cenario.atendente.getIdCargo());
+        assertEquals("Leonor Martins", antigo.getNome());
+        assertEquals("O CPF 123.456.789-10 não é válido: confira os dígitos.", recusa(() -> service.atualizarDados(
+                idLucas, antigo.getIdFuncionario(), cpfNovoErrado, cenario.atendimento.getIdSetor(),
+                cenario.atendente.getIdCargo())));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package coreerp.usuario.service;
 
+import coreerp.comum.Documentos;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.usuario.Papel;
 import coreerp.usuario.dao.FuncionarioDAO;
@@ -107,7 +108,8 @@ public class UsuarioService {
     /**
      * Cadastra um usuário novo (UC03), com o papel dele (UC04).
      *
-     * <p>Confere cada campo que o banco exige, deixa o CPF e os telefones só com os dígitos e o
+     * <p>Confere cada campo que o banco exige (o CPF pelos dígitos verificadores), deixa o CPF e os
+     * telefones só com os dígitos e o
      * login e o e-mail em minúsculas, guarda só o hash da senha e grava o funcionário junto com a
      * linha do log. Os dependentes e os telefones (RF20) são opcionais.</p>
      *
@@ -152,7 +154,8 @@ public class UsuarioService {
      *
      * <p>O login, o papel e a senha não mudam aqui: o papel tem regra própria (UC04, não deixa
      * ficar sem Super Admin) e a senha só muda por {@link #redefinirSenha}. O CPF e o e-mail só são
-     * conferidos contra os outros funcionários quando mudam.</p>
+     * conferidos contra os outros funcionários quando mudam, e o dígito verificador do CPF também
+     * (um CPF antigo que já está gravado não trava a edição do resto).</p>
      *
      * @param idQuemPede    o identificador de quem está logado
      * @param idFuncionario o funcionário que vai ser alterado
@@ -323,11 +326,17 @@ public class UsuarioService {
     }
 
     private String validarCpf(String cpf, String cpfAtual) {
-        String digitos = cpf == null ? "" : cpf.replaceAll("\\D", "");
-        if (digitos.length() != 11) {
+        String digitos = Documentos.digitos(cpf);
+        if (digitos.length() != Documentos.DIGITOS_DO_CPF) {
             throw new RegraDeNegocioException("O CPF precisa ter 11 dígitos.");
         }
-        if (!digitos.equals(cpfAtual) && dao.cpfEmUso(digitos)) {
+        if (digitos.equals(cpfAtual)) {
+            return digitos;
+        }
+        if (!Documentos.cpfValido(digitos)) {
+            throw new RegraDeNegocioException("O CPF " + cpf.trim() + " não é válido: confira os dígitos.");
+        }
+        if (dao.cpfEmUso(digitos)) {
             throw new RegraDeNegocioException("Já existe um funcionário com esse CPF.");
         }
         return digitos;

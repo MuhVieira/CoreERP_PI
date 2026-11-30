@@ -7,6 +7,8 @@ import coreerp.usuario.OpcaoDTO;
 import coreerp.usuario.Papel;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JTextField;
+import java.lang.reflect.Field;
 import java.rmi.RemoteException;
 import java.time.LocalDate;
 import java.util.List;
@@ -83,6 +85,26 @@ class FormularioDeFuncionarioTest {
         assertEquals(LocalDate.now(), formulario.montarDados().dataAdmissao());
         assertNull(formulario.montarDados().dependentes());
         assertEquals(Papel.OPERACIONAL, formulario.montarNovo().papel());
+    }
+
+    @Test
+    void recusaCpfNovoComDigitoErradoMasAceitaOJaGravado() throws Exception {
+        FormularioDeFuncionario formulario = new FormularioDeFuncionario(leonor());
+        formulario.atualizarOpcoes(SETORES, CARGOS);
+        JTextField cpf = campo(formulario, "cpf");
+
+        cpf.setText("12345678910");
+        assertEquals("O CPF 123.456.789-10 não é válido: confira os dígitos.", formulario.conferir());
+        cpf.setText("12345678909");
+        assertNull(formulario.conferir());
+        cpf.setText("34567891228");
+        assertNull(formulario.conferir());
+    }
+
+    private static JTextField campo(FormularioDeFuncionario formulario, String nome) throws Exception {
+        Field f = FormularioDeFuncionario.class.getDeclaredField(nome);
+        f.setAccessible(true);
+        return (JTextField) f.get(formulario);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package coreerp.usuario.service;
 
+import coreerp.comum.Documentos;
 import coreerp.usuario.Papel;
 import coreerp.usuario.dao.FuncionarioEmMemoriaDAO;
 import coreerp.usuario.model.Cargo;
@@ -52,13 +53,24 @@ public final class CenarioDeUsuarios {
      * @return o funcionário gravado
      */
     public Funcionario gravar(String nome, String login, String senha, Papel papel) {
-        Funcionario f = new Funcionario(nome, String.format("%011d", proximoCpf++), login + "@saboremagia.com.br",
+        Funcionario f = new Funcionario(nome, proximoCpfValido(), login + "@saboremagia.com.br",
                 LocalDate.of(1990, 5, 20), LocalDate.of(2022, 2, 1), login, papel);
         f.setSetor(atendimento);
         f.setCargo(atendente);
         f.setSenhaHash(hash.gerar(senha.toCharArray()));
         dao.cadastrar(f, new LogAuditoria(f, "Carga do cenário de teste", "funcionario", LocalDateTime.now(RELOGIO)));
         return f;
+    }
+
+    private String proximoCpfValido() {
+        String base = String.format("%09d", proximoCpf++);
+        for (int verificadores = 0; verificadores < 100; verificadores++) {
+            String cpf = base + String.format("%02d", verificadores);
+            if (Documentos.cpfValido(cpf)) {
+                return cpf;
+            }
+        }
+        throw new IllegalStateException("Sem CPF válido para " + base);
     }
 
     /**

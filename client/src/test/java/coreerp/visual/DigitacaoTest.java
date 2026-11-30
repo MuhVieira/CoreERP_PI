@@ -65,6 +65,18 @@ class DigitacaoTest {
     }
 
     @Test
+    void cpfSoRecebeOnzeDigitosMesmoColando() throws BadLocationException {
+        JTextField cpf = Digitacao.cpf(new JTextField());
+
+        cpf.getDocument().insertString(0, "123.456.789-0912", null);
+        assertEquals("", cpf.getText());
+        cpf.getDocument().insertString(0, "123.456.789-09", null);
+        assertEquals("123.456.789-09", cpf.getText());
+        digitar(cpf, "7");
+        assertEquals("123.456.789-09", cpf.getText());
+    }
+
+    @Test
     void valorAceitaUmaVirgulaComDuasCasasETrocaOPontoFinal() {
         assertEquals("240,50", Digitacao.valorDigitado("240,50"));
         assertEquals("1.234,50", Digitacao.valorDigitado("1.234,50"));

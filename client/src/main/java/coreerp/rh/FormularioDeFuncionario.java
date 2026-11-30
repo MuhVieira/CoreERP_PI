@@ -1,5 +1,6 @@
 package coreerp.rh;
 
+import coreerp.comum.Documentos;
 import coreerp.usuario.DadosDoFuncionarioDTO;
 import coreerp.usuario.FuncionarioDTO;
 import coreerp.usuario.NovoFuncionarioDTO;
@@ -68,6 +69,7 @@ public final class FormularioDeFuncionario {
     private final JPasswordField confirmacao = Digitacao.limitar(
             Campos.estilizar(new JPasswordField(), "digite a senha de novo"), Digitacao.TAMANHO_DA_SENHA);
     private final JPanel painel = new JPanel(new GridLayout(0, 2, Tema.SP_4, 4));
+    private final String cpfGravado;
 
     /**
      * Monta o formulário.
@@ -77,6 +79,7 @@ public final class FormularioDeFuncionario {
     public FormularioDeFuncionario(FuncionarioDTO existente) {
         cadastro = existente == null;
         idEmEdicao = cadastro ? 0 : existente.id();
+        cpfGravado = cadastro ? "" : Documentos.digitos(existente.cpf());
         adicionar("Nome completo *", nome, "CPF *", cpf);
         adicionar("E-mail *", email, "Telefones", telefones);
         adicionar("Data de nascimento *", nascimento, "Data de admissão *", admissao);
@@ -164,8 +167,9 @@ public final class FormularioDeFuncionario {
 
     /**
      * Confere na estação, na ordem do formulário, os campos obrigatórios e o formato de cada um
-     * (CPF com 11 dígitos, e-mail com @, telefones com DDD, datas, senha com pelo menos 8
-     * caracteres e igual à confirmação). O campo com problema fica com a borda vermelha. O que
+     * (CPF com 11 dígitos e dígitos verificadores certos, e-mail com @, telefones com DDD, datas,
+     * senha com pelo menos 8 caracteres e igual à confirmação). O campo com problema fica com a
+     * borda vermelha. O que
      * depende do banco (CPF, e-mail ou login repetido) o servidor confere.
      *
      * @return a mensagem do problema, ou {@code null} se dá para enviar
@@ -176,8 +180,11 @@ public final class FormularioDeFuncionario {
         if (nome.getText().isBlank()) {
             return erro(nome, "Preencha o nome completo.");
         }
-        if (Digitacao.digitos(cpf.getText()).length() != 11) {
+        if (Digitacao.digitos(cpf.getText()).length() != Documentos.DIGITOS_DO_CPF) {
             return erro(cpf, "O CPF precisa ter 11 dígitos.");
+        }
+        if (!Documentos.digitos(cpf.getText()).equals(cpfGravado) && !Documentos.cpfValido(cpf.getText())) {
+            return erro(cpf, "O CPF " + cpf.getText() + " não é válido: confira os dígitos.");
         }
         if (email.getText().indexOf('@') < 1) {
             return erro(email, "Digite um e-mail válido, por exemplo leonor@saboremagia.com.br.");
