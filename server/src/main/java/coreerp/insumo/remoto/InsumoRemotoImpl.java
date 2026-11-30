@@ -5,6 +5,7 @@ import coreerp.fornecedor.model.Fornecedor;
 import coreerp.insumo.InsumoDTO;
 import coreerp.insumo.InsumoRemoto;
 import coreerp.insumo.MovimentacaoDTO;
+import coreerp.insumo.NovoInsumoDTO;
 import coreerp.insumo.TipoDeAjuste;
 import coreerp.insumo.enums.TipoMovimentacao;
 import coreerp.insumo.model.Insumo;
@@ -28,12 +29,15 @@ import java.util.function.Supplier;
 
 /**
  * O estoque de insumos pela rede (M03). Os saldos vêm do banco; o consumo previsto, dos pedidos
- * aguardando pagamento com entrega nos próximos 7 dias, pela ficha técnica.
+ * aguardando pagamento com entrega nos próximos 7 dias, pela ficha técnica. O cadastro e a alteração
+ * do insumo são só da gestão (o estoque mínimo é do comerciante, RN13) e não mexem no saldo (RN12).
  */
 public class InsumoRemotoImpl implements InsumoRemoto {
 
     /** Quantos dias o consumo previsto olha para a frente. */
     public static final int DIAS_DO_CONSUMO_PREVISTO = 7;
+    private static final int TAMANHO_DO_NOME = 120;
+    private static final int TAMANHO_DA_UNIDADE = 20;
 
     private static final int MAXIMO_DE_DIAS_DO_HISTORICO = 365;
     private static final LocalDateTime DESDE_SEMPRE = LocalDate.of(2000, 1, 1).atStartOfDay();
@@ -142,6 +146,52 @@ public class InsumoRemotoImpl implements InsumoRemoto {
             }
         });
         return buscar(idInsumo);
+    }
+
+    @Override
+    public InsumoDTO cadastrarInsumo(long idQuemFaz, NovoInsumoDTO novo) {
+        Funcionario quem = papeis.gestao(idQuemFaz, "cadastrar insumos");
+        Insumo insumo = montar(novo);
+        traduzir(() -> estoque.cadastrarInsumo(insumo, quem.getIdFuncionario()));
+        return buscar(insumo.getIdInsumo());
+    }
+
+    @Override
+    public InsumoDTO atualizarInsumo(long idQuemFaz, int idInsumo, NovoInsumoDTO dados) {
+        Funcionario quem = papeis.gestao(idQuemFaz, "alterar o cadastro dos insumos");
+        Insumo insumo = montar(dados);
+        insumo.setIdInsumo(idInsumo);
+        traduzir(() -> estoque.atualizarInsumo(insumo, quem.getIdFuncionario()));
+        return buscar(idInsumo);
+    }
+
+    /**
+     * Monta o insumo com o que veio da tela.
+     *
+     * @param dados o cadastro
+     * @return o insumo, ainda sem gravar
+     * @throws RegraDeNegocioException se faltar os dados, o custo ou o mínimo, se o nome ou a unidade
+     *                                 forem longos demais, ou se o custo tiver mais de 4 casas
+     */
+    private static Insumo montar(NovoInsumoDTO dados) {
+        if (dados == null) {
+            throw new RegraDeNegocioException("Os dados do insumo não foram informados.");
+        }
+        if (dados.nome() != null && dados.nome().trim().length() > TAMANHO_DO_NOME) {
+            throw new RegraDeNegocioException("O nome do insumo pode ter no máximo " + TAMANHO_DO_NOME + " caracteres.");
+        }
+        if (dados.unidade() != null && dados.unidade().trim().length() > TAMANHO_DA_UNIDADE) {
+            throw new RegraDeNegocioException("A unidade pode ter no máximo " + TAMANHO_DA_UNIDADE + " caracteres.");
+        }
+        if (dados.custoUnitario() == null) {
+            throw new RegraDeNegocioException("Informe o custo de uma unidade do insumo (zero ou mais).");
+        }
+        if (dados.custoUnitario().stripTrailingZeros().scale() > 4) {
+            throw new RegraDeNegocioException("O custo deve ter no máximo 4 casas depois da vírgula.");
+        }
+        Insumo insumo = new Insumo(dados.nome(), dados.unidade(), dados.estoqueMinimo(), dados.custoUnitario());
+        insumo.setDataValidade(dados.validade());
+        return insumo;
     }
 
     private InsumoDTO buscar(int idInsumo) {

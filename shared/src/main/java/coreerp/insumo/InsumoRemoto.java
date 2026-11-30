@@ -58,4 +58,30 @@ public interface InsumoRemoto extends Remote {
      */
     InsumoDTO registrarAjuste(long idQuemFaz, int idInsumo, TipoDeAjuste tipo, BigDecimal quantidade, String motivo)
             throws RemoteException;
+
+    /**
+     * Cadastra um insumo com o saldo zerado; a primeira quantidade entra pela entrada de compra.
+     *
+     * @param idQuemFaz o usuário logado, que precisa ser Administrativo ou Super Admin (o estoque
+     *                  mínimo é definido pelo comerciante, RN13)
+     * @param novo      o cadastro do insumo
+     * @return o insumo gravado
+     * @throws RemoteException se a rede falhar; uma {@link coreerp.comum.RegraDeNegocioException} avisa se
+     *                         quem faz não puder, se faltar o nome ou a unidade, se o custo ou o mínimo
+     *                         forem negativos ou se já existir um insumo com o mesmo nome
+     */
+    InsumoDTO cadastrarInsumo(long idQuemFaz, NovoInsumoDTO novo) throws RemoteException;
+
+    /**
+     * Altera o cadastro de um insumo: nome, unidade, estoque mínimo, custo e validade. O saldo não
+     * muda aqui (RN12).
+     *
+     * @param idQuemFaz o usuário logado, que precisa ser Administrativo ou Super Admin
+     * @param idInsumo  o insumo
+     * @param dados     o cadastro novo
+     * @return o insumo como ficou
+     * @throws RemoteException se a rede falhar; uma {@link coreerp.comum.RegraDeNegocioException} avisa
+     *                         nos mesmos casos do cadastro ou se o insumo não existir
+     */
+    InsumoDTO atualizarInsumo(long idQuemFaz, int idInsumo, NovoInsumoDTO dados) throws RemoteException;
 }

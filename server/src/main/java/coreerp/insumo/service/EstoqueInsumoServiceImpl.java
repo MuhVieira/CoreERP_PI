@@ -156,6 +156,61 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
     }
 
     @Override
+    public Insumo cadastrarInsumo(Insumo insumo, Integer idFuncionario) {
+        if (insumo == null) {
+            throw new IllegalArgumentException("O insumo é obrigatório.");
+        }
+        validarDadosCadastrais(insumo);
+        insumo.setQuantidadeEstoque(BigDecimal.ZERO.setScale(CASAS_QUANTIDADE));
+        executarEmTransacao(em -> {
+            conferirNomeLivre(em, insumo.getNome(), 0);
+            new InsumoHibernateDAO(em).salvar(insumo);
+            auditar(em, idFuncionario, "Cadastrou o insumo " + insumo.getNome() + " (" + insumo.getUnidadeMedida()
+                    + ") com estoque mínimo " + texto(insumo.getEstoqueMinimo()) + " e custo "
+                    + texto(insumo.getCustoUnitario()) + " por " + insumo.getUnidadeMedida(), "insumo");
+        });
+        return insumo;
+    }
+
+    @Override
+    public void atualizarInsumo(Insumo dadosNovos, Integer idFuncionario) {
+        if (dadosNovos == null) {
+            throw new IllegalArgumentException("O insumo é obrigatório.");
+        }
+        validarDadosCadastrais(dadosNovos);
+        executarEmTransacao(em -> {
+            Insumo existente = buscarParaAtualizar(em, dadosNovos.getIdInsumo());
+            conferirNomeLivre(em, dadosNovos.getNome(), existente.getIdInsumo());
+            String antes = existente.getNome();
+            existente.setNome(dadosNovos.getNome());
+            existente.setUnidadeMedida(dadosNovos.getUnidadeMedida());
+            existente.setCustoUnitario(dadosNovos.getCustoUnitario());
+            existente.setEstoqueMinimo(dadosNovos.getEstoqueMinimo());
+            existente.setDataValidade(dadosNovos.getDataValidade());
+            auditar(em, idFuncionario, "Alterou o cadastro do insumo " + antes
+                    + (antes.equals(existente.getNome()) ? "" : " (agora " + existente.getNome() + ")")
+                    + ": unidade " + existente.getUnidadeMedida() + ", estoque mínimo "
+                    + texto(existente.getEstoqueMinimo()) + ", custo " + texto(existente.getCustoUnitario()), "insumo");
+        });
+    }
+
+    /**
+     * Recusa o nome que outro insumo já usa, sem diferenciar maiúsculas.
+     *
+     * @param em        o {@link EntityManager} da transação
+     * @param nome      o nome pedido
+     * @param idProprio o insumo que está sendo alterado, ou {@code 0} no cadastro
+     * @throws IllegalArgumentException se outro insumo já tiver o nome
+     */
+    private static void conferirNomeLivre(EntityManager em, String nome, int idProprio) {
+        boolean usado = new InsumoHibernateDAO(em).buscarPorNome(nome).stream()
+                .anyMatch(i -> i.getIdInsumo() != idProprio && i.getNome().equalsIgnoreCase(nome));
+        if (usado) {
+            throw new IllegalArgumentException("Já existe um insumo com o nome \"" + nome + "\".");
+        }
+    }
+
+    @Override
     public List<Insumo> listarInsumos() {
         return consultar(em -> new InsumoHibernateDAO(em).listarTodos());
     }

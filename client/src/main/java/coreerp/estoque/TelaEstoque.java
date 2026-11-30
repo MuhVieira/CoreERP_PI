@@ -12,6 +12,7 @@ import coreerp.importacao.ResultadoDaImportacaoDTO;
 import coreerp.insumo.InsumoDTO;
 import coreerp.insumo.InsumoRemoto;
 import coreerp.insumo.MovimentacaoDTO;
+import coreerp.insumo.NovoInsumoDTO;
 import coreerp.insumo.TipoDeAjuste;
 import coreerp.pedido.TelaPedidos;
 import coreerp.principal.ConexaoHost;
@@ -59,6 +60,8 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -75,7 +78,9 @@ import java.util.concurrent.ExecutionException;
  * registrados aqui, com o motivo e quem fez (RF18).</p>
  *
  * <p>A aba Lista de compras (RF13) mostra o que comprar para os pedidos em aberto voltarem ao estoque
- * mínimo, com a data-limite de cada item. O Administrativo importa insumos novos por CSV (RF19).</p>
+ * mínimo, com a data-limite de cada item. O Administrativo cadastra insumos um a um ("Novo insumo"),
+ * altera o cadastro clicando na linha (nome, unidade, mínimo, custo e validade, sem mexer no saldo) e
+ * importa vários de uma vez por CSV (RF19).</p>
  */
 public class TelaEstoque extends JPanel implements Tela {
 
@@ -85,6 +90,8 @@ public class TelaEstoque extends JPanel implements Tela {
     private static final String TODAS = "Todas as situações";
     private static final String VENCE = "Vence em até 7 dias";
     private static final int TAMANHO_DO_MOTIVO = 200;
+    private static final int TAMANHO_DO_NOME = 120;
+    private static final int TAMANHO_DA_UNIDADE = 20;
     private static final DateTimeFormatter MES_ANO = DateTimeFormatter.ofPattern("MM/yyyy");
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -149,15 +156,20 @@ public class TelaEstoque extends JPanel implements Tela {
                 .largura(8, 125, true);
         tabela.minimo(7, 150);
         tabela.aoClicar(8, linha -> ajustar(mostrados.get(linha)));
+        if (Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN)) {
+            tabela.aoClicarNaLinha(linha -> cadastrar(mostrados.get(linha)));
+        }
 
         areaAlerta.setOpaque(false);
         areaChips.setOpaque(false);
         montarChips();
         JComponent linhaDaBusca = busca;
         if (Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN)) {
+            Botao novo = new Botao("Novo insumo", Icone.PLUS, Botao.Estilo.SECUNDARIO);
+            novo.addActionListener(e -> cadastrar(null));
             Botao importar = new Botao("Importar CSV", Icone.FILE_TEXT, Botao.Estilo.SECUNDARIO);
             importar.addActionListener(e -> importarCsv());
-            linhaDaBusca = Blocos.esquerdaDireita(busca, importar);
+            linhaDaBusca = Blocos.esquerdaDireita(busca, Blocos.linha(Tema.SP_2, novo, importar));
         }
         JPanel barra = Blocos.coluna(Tema.SP_3, linhaDaBusca, areaChips);
         JPanel pagina = new JPanel(new BorderLayout(0, Tema.SP_5));
@@ -586,6 +598,126 @@ public class TelaEstoque extends JPanel implements Tela {
                         JOptionPane.WARNING_MESSAGE);
             }
         }
+    }
+
+    /**
+     * Cadastra um insumo novo ou altera o cadastro de um existente (só a gestão; o servidor confere).
+     * O saldo não muda aqui: ele só muda pelas movimentações (RN12).
+     *
+     * @param atual o insumo a alterar, ou {@code null} para cadastrar um novo
+     */
+    private void cadastrar(InsumoDTO atual) {
+        JTextField nome = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: Leite condensado"), TAMANHO_DO_NOME);
+        JTextField unidade = Digitacao.limitar(Campos.estilizar(new JTextField(), "g, ml, kg, l ou un"), TAMANHO_DA_UNIDADE);
+        JTextField minimo = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: 1200"), 12);
+        JTextField custo = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: 0,0185"), 12);
+        JTextField validade = Digitacao.data(Campos.estilizar(new JTextField(), "dd/mm/aaaa"));
+        if (atual != null) {
+            nome.setText(atual.nome());
+            unidade.setText(atual.unidade());
+            minimo.setText(numeroParaDigitar(atual.estoqueMinimo()));
+            custo.setText(numeroParaDigitar(atual.custoUnitario()));
+            validade.setText(atual.validade() == null ? "" : Formatos.data(atual.validade()));
+        }
+        JPanel formulario = new JPanel(new GridLayout(0, 1, 0, Tema.SP_2));
+        if (atual != null) {
+            formulario.add(new JLabel("Saldo: " + Formatos.quantidade(atual.saldo()) + " " + atual.unidade()
+                    + " (muda só pela entrada, pelo ajuste ou pela perda)"));
+        }
+        formulario.add(new JLabel("Nome:"));
+        formulario.add(nome);
+        formulario.add(new JLabel("Unidade de medida:"));
+        formulario.add(unidade);
+        formulario.add(new JLabel("Estoque mínimo (abaixo dele entra na lista de compras):"));
+        formulario.add(minimo);
+        formulario.add(new JLabel("Custo de uma unidade (R$, até 4 casas):"));
+        formulario.add(custo);
+        formulario.add(new JLabel("Validade do lote atual (opcional):"));
+        formulario.add(validade);
+        String titulo = atual == null ? "Novo insumo" : "Alterar cadastro · " + atual.nome();
+        while (true) {
+            int resposta = JOptionPane.showConfirmDialog(this, formulario, titulo, JOptionPane.OK_CANCEL_OPTION,
+                    JOptionPane.PLAIN_MESSAGE);
+            if (resposta != JOptionPane.OK_OPTION) {
+                return;
+            }
+            LeituraDoInsumo leitura = lerInsumo(nome.getText(), unidade.getText(), minimo.getText(), custo.getText(),
+                    validade.getText());
+            if (leitura.erro() != null) {
+                JOptionPane.showMessageDialog(this, leitura.erro(), "Confira o insumo", JOptionPane.WARNING_MESSAGE);
+                continue;
+            }
+            try {
+                InsumoDTO gravado = atual == null
+                        ? remoto.cadastrarInsumo(Sessao.idDoUsuario(), leitura.insumo())
+                        : remoto.atualizarInsumo(Sessao.idDoUsuario(), atual.idInsumo(), leitura.insumo());
+                JOptionPane.showMessageDialog(this, gravado.nome() + (atual == null
+                        ? " cadastrado com saldo zero: a primeira quantidade entra pela entrada de compra."
+                        : " alterado."), titulo, JOptionPane.INFORMATION_MESSAGE);
+                recarregar();
+                return;
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), titulo, JOptionPane.WARNING_MESSAGE);
+            }
+        }
+    }
+
+    /**
+     * Confere o cadastro do insumo antes de mandar ao servidor, que confere de novo.
+     *
+     * @param nome     o nome
+     * @param unidade  a unidade de medida
+     * @param minimo   o estoque mínimo, como digitado (vazio vale zero)
+     * @param custo    o custo de uma unidade, como digitado
+     * @param validade a validade em dd/mm/aaaa, ou vazio
+     * @return o insumo para mandar ou o aviso do que corrigir
+     */
+    static LeituraDoInsumo lerInsumo(String nome, String unidade, String minimo, String custo, String validade) {
+        if (nome == null || nome.isBlank()) {
+            return new LeituraDoInsumo(null, "Preencha o nome do insumo.");
+        }
+        if (unidade == null || unidade.isBlank()) {
+            return new LeituraDoInsumo(null, "Preencha a unidade de medida (g, ml, kg, l ou un).");
+        }
+        BigDecimal valorMinimo = minimo == null || minimo.isBlank() ? BigDecimal.ZERO : lerZeroOuMais(minimo);
+        if (valorMinimo == null) {
+            return new LeituraDoInsumo(null, "Digite o estoque mínimo, zero ou mais (ex.: 1200).");
+        }
+        BigDecimal valorCusto = lerZeroOuMais(custo);
+        if (valorCusto == null) {
+            return new LeituraDoInsumo(null, "Digite o custo de uma unidade, zero ou mais (ex.: 0,0185).");
+        }
+        LocalDate data = null;
+        if (validade != null && !Digitacao.digitos(validade).isEmpty()) {
+            try {
+                data = LocalDate.parse(validade.trim(), DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                        .withResolverStyle(ResolverStyle.STRICT));
+            } catch (DateTimeParseException e) {
+                return new LeituraDoInsumo(null, "A validade " + validade.trim() + " não é uma data: use dd/mm/aaaa.");
+            }
+        }
+        return new LeituraDoInsumo(new NovoInsumoDTO(nome.trim(), unidade.trim(), valorMinimo, valorCusto, data), null);
+    }
+
+    private static BigDecimal lerZeroOuMais(String texto) {
+        BigDecimal valor = lerNumero(texto);
+        if (valor != null) {
+            return valor;
+        }
+        return texto != null && texto.trim().matches("0+([.,]0*)?") ? BigDecimal.ZERO : null;
+    }
+
+    private static String numeroParaDigitar(BigDecimal valor) {
+        return valor.stripTrailingZeros().toPlainString().replace('.', ',');
+    }
+
+    /**
+     * O resultado da conferência do cadastro do insumo.
+     *
+     * @param insumo o insumo para mandar ao servidor, ou {@code null}
+     * @param erro   o aviso do que corrigir, ou {@code null}
+     */
+    record LeituraDoInsumo(NovoInsumoDTO insumo, String erro) {
     }
 
     private void importarCsv() {

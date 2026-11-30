@@ -5,6 +5,7 @@ import coreerp.fornecedor.model.Fornecedor;
 import coreerp.fornecedor.model.TelefoneFornecedor;
 import coreerp.insumo.InsumoDTO;
 import coreerp.insumo.MovimentacaoDTO;
+import coreerp.insumo.NovoInsumoDTO;
 import coreerp.insumo.TipoDeAjuste;
 import coreerp.insumo.model.Insumo;
 import coreerp.insumo.model.MovimentacaoEstoque;
@@ -56,6 +57,7 @@ class InsumoRemotoImplTest {
     private final List<Pedido> pedidos = new ArrayList<>();
     private final List<Produto> produtos = new ArrayList<>();
     private Funcionario jose;
+    private Funcionario lucas;
     private Fornecedor granja;
     private Insumo ovos;
 
@@ -85,6 +87,12 @@ class InsumoRemotoImplTest {
         jose.setCargo(cargo);
         jose.setSenhaHash("x");
         em.persist(jose);
+        lucas = new Funcionario("Lucas", "11144477735", "lucas@saboremagia.com.br", LocalDate.of(1990, 1, 1),
+                LocalDate.of(2022, 1, 1), "lucas", Papel.ADMINISTRATIVO);
+        lucas.setSetor(setor);
+        lucas.setCargo(cargo);
+        lucas.setSenhaHash("x");
+        em.persist(lucas);
         granja = new Fornecedor("Granja Ovos do Sol", "66777888000181", null);
         em.persist(granja);
         ovos = new Insumo("Ovos", "un", new BigDecimal("30"), new BigDecimal("0.90"));
@@ -209,5 +217,48 @@ class InsumoRemotoImplTest {
     void historicoAceitaDe1A365Dias() {
         assertThrows(RegraDeNegocioException.class, () -> remoto.listarMovimentacoes(0));
         assertThrows(RegraDeNegocioException.class, () -> remoto.listarMovimentacoes(366));
+    }
+
+    @Test
+    void gestaoCadastraInsumoComSaldoZeradoEOLogRegistra() {
+        InsumoDTO novo = remoto.cadastrarInsumo(lucas.getIdFuncionario(), new NovoInsumoDTO(" Leite condensado ", "g",
+                new BigDecimal("1200"), new BigDecimal("0.0185"), LocalDate.of(2027, 3, 1)));
+
+        assertEquals("Leite condensado", novo.nome());
+        assertEquals(0, novo.saldo().signum());
+        assertEquals(0, new BigDecimal("1200").compareTo(novo.estoqueMinimo()));
+        assertEquals(LocalDate.of(2027, 3, 1), novo.validade());
+        assertEquals(List.of("Cadastrou o insumo Leite condensado (g) com estoque mínimo 1200 e custo 0,0185 por g"),
+                log());
+    }
+
+    @Test
+    void insumoRepetidoOuDeQuemNaoEhGestaoNaoEntra() {
+        NovoInsumoDTO repetido = new NovoInsumoDTO("ovos", "un", BigDecimal.ZERO, BigDecimal.ONE, null);
+        assertEquals("Já existe um insumo com o nome \"ovos\".", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.cadastrarInsumo(lucas.getIdFuncionario(), repetido)).getMessage());
+        assertEquals("Só um usuário Administrativo pode cadastrar insumos.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.cadastrarInsumo(jose.getIdFuncionario(), new NovoInsumoDTO("Açúcar", "g", BigDecimal.ZERO,
+                        BigDecimal.ONE, null))).getMessage());
+        assertEquals("A unidade de medida é obrigatória.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.cadastrarInsumo(lucas.getIdFuncionario(), new NovoInsumoDTO("Açúcar", " ", BigDecimal.ZERO,
+                        BigDecimal.ONE, null))).getMessage());
+        assertEquals(1, remoto.listarInsumos().size());
+        assertEquals(List.of(), log());
+    }
+
+    @Test
+    void alterarOCadastroNaoMexeNoSaldoEVaiParaOLog() {
+        InsumoDTO alterado = remoto.atualizarInsumo(lucas.getIdFuncionario(), ovos.getIdInsumo(),
+                new NovoInsumoDTO("Ovos brancos", "un", new BigDecimal("48"), new BigDecimal("0.95"), null));
+
+        assertEquals("Ovos brancos", alterado.nome());
+        assertEquals(0, new BigDecimal("40").compareTo(alterado.saldo()));
+        assertEquals(0, new BigDecimal("48").compareTo(alterado.estoqueMinimo()));
+        assertEquals(List.of("Alterou o cadastro do insumo Ovos (agora Ovos brancos): unidade un, estoque mínimo 48, "
+                + "custo 0,95"), log());
+        assertEquals("Insumo com ID 99 não foi encontrado.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.atualizarInsumo(lucas.getIdFuncionario(), 99, new NovoInsumoDTO("X", "g", BigDecimal.ZERO,
+                        BigDecimal.ONE, null))).getMessage());
     }
 }

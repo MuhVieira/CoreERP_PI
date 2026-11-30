@@ -84,6 +84,26 @@ public interface EstoqueInsumoService {
     void atualizarInsumo(Insumo insumo);
 
     /**
+     * Cadastra um insumo novo pela tela, com o estoque zerado e o log de auditoria (RN12, RF18).
+     *
+     * @param insumo        o insumo, com nome, unidade, custo e estoque mínimo
+     * @param idFuncionario quem cadastrou
+     * @return o insumo gravado, já com o identificador
+     * @throws IllegalArgumentException se algum dado for inválido ou já existir um insumo com o mesmo nome
+     */
+    Insumo cadastrarInsumo(Insumo insumo, Integer idFuncionario);
+
+    /**
+     * Atualiza o cadastro de um insumo pela tela, com o log de auditoria. O saldo não muda aqui (RN12).
+     *
+     * @param insumo        o insumo com os dados novos (identificado pelo id)
+     * @param idFuncionario quem alterou
+     * @throws IllegalArgumentException se o insumo não existir, se algum dado for inválido ou se outro
+     *                                  insumo já tiver o mesmo nome
+     */
+    void atualizarInsumo(Insumo insumo, Integer idFuncionario);
+
+    /**
      * Lista todos os insumos.
      *
      * @return os insumos, em ordem alfabética

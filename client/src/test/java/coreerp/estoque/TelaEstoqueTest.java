@@ -5,6 +5,7 @@ import coreerp.importacao.LinhaDeInsumoDTO;
 import coreerp.importacao.ResultadoDaImportacaoDTO;
 import coreerp.insumo.InsumoDTO;
 import coreerp.insumo.MovimentacaoDTO;
+import coreerp.insumo.NovoInsumoDTO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -92,5 +93,27 @@ class TelaEstoqueTest {
         Files.writeString(arquivo, "Açúcar;g", Charset.forName("windows-1252"));
 
         assertEquals("Açúcar;g", TelaEstoque.lerArquivo(arquivo));
+    }
+
+    @Test
+    void cadastroDoInsumoCertoViraONovoInsumo() {
+        TelaEstoque.LeituraDoInsumo leitura = TelaEstoque.lerInsumo(" Leite condensado ", " g ", "1.200", "0,0185",
+                "01/03/2027");
+
+        assertNull(leitura.erro());
+        assertEquals(new NovoInsumoDTO("Leite condensado", "g", new BigDecimal("1200"), new BigDecimal("0.0185"),
+                LocalDate.of(2027, 3, 1)), leitura.insumo());
+        assertEquals(BigDecimal.ZERO, TelaEstoque.lerInsumo("Sal", "g", "", "0", "").insumo().estoqueMinimo());
+    }
+
+    @Test
+    void cadastroDoInsumoComProblemaDizOQueCorrigir() {
+        assertEquals("Preencha o nome do insumo.", TelaEstoque.lerInsumo(" ", "g", "1", "1", "").erro());
+        assertEquals("Preencha a unidade de medida (g, ml, kg, l ou un).",
+                TelaEstoque.lerInsumo("Sal", "", "1", "1", "").erro());
+        assertEquals("Digite o custo de uma unidade, zero ou mais (ex.: 0,0185).",
+                TelaEstoque.lerInsumo("Sal", "g", "1", "abc", "").erro());
+        assertEquals("A validade 31/02/2027 não é uma data: use dd/mm/aaaa.",
+                TelaEstoque.lerInsumo("Sal", "g", "1", "1", "31/02/2027").erro());
     }
 }
