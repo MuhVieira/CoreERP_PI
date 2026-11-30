@@ -87,6 +87,44 @@ public final class Digitacao {
     }
 
     /**
+     * CPF ou CNPJ no mesmo campo, para o cliente que pode ser pessoa física ou empresa: até 11
+     * algarismos mostrados como CPF ({@code 000.000.000-00}); do 12º ao 14º, como CNPJ
+     * ({@code 00.000.000/0000-00}).
+     *
+     * @param campo o campo
+     * @param <T>   o tipo do campo
+     * @return o mesmo campo
+     */
+    public static <T extends JTextComponent> T cpfOuCnpj(T campo) {
+        return aplicar(campo, true, Digitacao::cpfOuCnpjFormatado);
+    }
+
+    /**
+     * CEP: 8 algarismos, mostrados como {@code 00000-000}.
+     *
+     * @param campo o campo
+     * @param <T>   o tipo do campo
+     * @return o mesmo campo
+     */
+    public static <T extends JTextComponent> T cep(T campo) {
+        return aplicar(campo, true, s -> mascara(s, "#####-###"));
+    }
+
+    /**
+     * UF: 2 letras, que viram maiúsculas.
+     *
+     * @param campo o campo
+     * @param <T>   o tipo do campo
+     * @return o mesmo campo
+     */
+    public static <T extends JTextComponent> T uf(T campo) {
+        return aplicar(campo, false, s -> {
+            String maiusculo = s.toUpperCase(Locale.ROOT);
+            return maiusculo.length() <= 2 && maiusculo.matches("[A-Z]*") ? maiusculo : null;
+        });
+    }
+
+    /**
      * Data: 8 algarismos, mostrados como {@code dd/mm/aaaa}.
      *
      * @param campo o campo
@@ -268,6 +306,21 @@ public final class Digitacao {
             return ddd + resto;
         }
         return ddd + resto.substring(0, prefixo) + "-" + resto.substring(prefixo);
+    }
+
+    /**
+     * Formata o CPF ou o CNPJ enquanto ele é digitado, trocando de máscara pela quantidade de
+     * algarismos.
+     *
+     * @param texto o texto digitado
+     * @return o documento formatado, ou {@code null} se há letras ou mais de 14 algarismos
+     */
+    static String cpfOuCnpjFormatado(String texto) {
+        if (!texto.matches("[0-9 ./\\-]*")) {
+            return null;
+        }
+        String d = digitos(texto);
+        return d.length() <= Documentos.DIGITOS_DO_CPF ? mascara(d, "###.###.###-##") : mascara(d, "##.###.###/####-##");
     }
 
     /**

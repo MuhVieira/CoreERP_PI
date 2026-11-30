@@ -1,10 +1,14 @@
 package coreerp.pedido;
 
+import coreerp.cliente.ClienteDTO;
+import coreerp.cliente.EnderecoDTO;
+import coreerp.pagamento.TipoPagamento;
 import coreerp.parametro.ParametrosDoPedidoDTO;
 import coreerp.produto.ProdutoDTO;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +23,11 @@ class TelaNovoPedidoTest {
             new ParametrosDoPedidoDTO(new BigDecimal("50"), new BigDecimal("0.00"));
     private static final ParametrosDoPedidoDTO A_PARTIR_DE_500_COM_30_5 =
             new ParametrosDoPedidoDTO(new BigDecimal("30.50"), new BigDecimal("500.00"));
+
+    private static ClienteDTO cliente(int id, String nome, LocalDateTime ultimo, String... telefones) {
+        return new ClienteDTO(id, nome, "32165498791", List.of(telefones), List.of(), ultimo == null ? 0 : 2,
+                ultimo == null ? 0 : 2, ultimo, new BigDecimal("50.00"));
+    }
 
     private static ProdutoDTO produto(int id, String nome, String preco) {
         return new ProdutoDTO(id, nome, new BigDecimal(preco), BigDecimal.ZERO, 0);
@@ -89,5 +98,59 @@ class TelaNovoPedidoTest {
                 List.of(boloMaisCaro, produto(3, "Brigadeiro", "3.00")));
 
         assertEquals(Map.of(boloMaisCaro, 6), atualizadas);
+    }
+
+    @Test
+    void buscaPeloTelefoneOlhaTodosOsTelefonesEMostraPrimeiroQuemPediuPorUltimo() {
+        ClienteDTO ana = cliente(1, "Ana", LocalDateTime.of(2026, 11, 2, 10, 0), "19991234567", "1938751234");
+        ClienteDTO bia = cliente(2, "Bia", LocalDateTime.of(2026, 11, 28, 9, 0), "19998765432");
+        ClienteDTO caio = cliente(3, "Caio", null, "11938751299");
+        List<ClienteDTO> todos = List.of(ana, bia, caio);
+
+        assertEquals(List.of(bia, ana, caio), TelaNovoPedido.clientesPeloTelefone(todos, ""));
+        assertEquals(List.of(ana, caio), TelaNovoPedido.clientesPeloTelefone(todos, "3875"));
+        assertEquals(List.of(ana), TelaNovoPedido.clientesPeloTelefone(todos, "1938751234"));
+        assertEquals(List.of(), TelaNovoPedido.clientesPeloTelefone(todos, "1940000000"));
+    }
+
+    @Test
+    void semBuscaMostraSoOsCincoMaisRecentes() {
+        List<ClienteDTO> sete = new java.util.ArrayList<>();
+        for (int i = 1; i <= 7; i++) {
+            sete.add(cliente(i, "Cliente " + i, LocalDateTime.of(2026, 11, i, 10, 0), "1999123450" + i));
+        }
+
+        assertEquals(List.of(7, 6, 5, 4, 3),
+                TelaNovoPedido.clientesPeloTelefone(sete, "").stream().map(ClienteDTO::id).toList());
+        assertEquals(7, TelaNovoPedido.clientesPeloTelefone(sete, "1999").size());
+    }
+
+    @Test
+    void detalheDoClienteMostraOTelefoneQueBateuEOsPedidos() {
+        ClienteDTO ana = cliente(1, "Ana", LocalDateTime.of(2026, 11, 28, 10, 0), "19991234567", "1938751234");
+
+        assertEquals("(19) 3875-1234 · 2 pedidos · último em 28/11/2026", TelaNovoPedido.detalheDoCliente(ana, "3875"));
+        assertEquals("(19) 99123-4567 · 2 pedidos · último em 28/11/2026", TelaNovoPedido.detalheDoCliente(ana, ""));
+        assertEquals("(11) 93875-1299 · nenhum pedido ainda",
+                TelaNovoPedido.detalheDoCliente(cliente(3, "Caio", null, "11938751299"), ""));
+    }
+
+    @Test
+    void pagamentoNoRegistroEhIntegralQuandoCobreOTotalESinalQuandoNao() {
+        assertEquals(TipoPagamento.INTEGRAL, TelaNovoPedido.tipoDoPagamento(new BigDecimal("179.00"), new BigDecimal("179.00")));
+        assertEquals(TipoPagamento.SINAL, TelaNovoPedido.tipoDoPagamento(new BigDecimal("89.50"), new BigDecimal("179.00")));
+    }
+
+    @Test
+    void enderecoNovoEntraNoFimDaListaDoCliente() {
+        EnderecoDTO centro = new EnderecoDTO(1, "13330010", "Rua A", "1", null, "Centro", "Indaiatuba", "SP");
+        EnderecoDTO novo = new EnderecoDTO(9, "13334170", "Rua B", "2", null, "Cidade Nova", "Indaiatuba", "SP");
+        ClienteDTO ana = new ClienteDTO(1, "Ana", "32165498791", List.of("19991234567"), List.of(centro), 0, 0, null,
+                new BigDecimal("0.00"));
+
+        ClienteDTO comNovo = TelaNovoPedido.comEndereco(ana, novo);
+
+        assertEquals(List.of(centro, novo), comNovo.enderecos());
+        assertEquals(List.of(centro), ana.enderecos());
     }
 }
