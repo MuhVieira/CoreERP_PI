@@ -50,7 +50,18 @@ Rode o 01 e o 03, nessa ordem, no banco sabor_magia (pelo pgAdmin ou pelo psql).
 completo, com o primeiro Super Admin, está no README.md do projeto, seção 4.
 
 
-5. Opções
+5. Cópia de segurança
+---------------------
+
+O servidor copia o banco sozinho todo dia às 02:00, na pasta CoreERP/copias do usuário, e
+guarda as 7 mais recentes. Ele precisa do pg_dump, que vem com o PostgreSQL. No Windows, antes
+de abrir o servidor:
+  set PATH=%PATH%;C:\Program Files\PostgreSQL\18\bin
+Uma vez por dia, leve a cópia mais recente para um pendrive ou HD externo criptografado.
+O Super Admin faz uma cópia na hora em Configurações > Cópia de segurança.
+
+
+6. Opções
 ---------
 
 Para passar opções do Java aos scripts, defina a variável COREERP_OPCOES antes de abrir.

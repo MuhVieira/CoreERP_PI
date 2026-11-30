@@ -231,7 +231,8 @@ Servidor do CoreERP no ar.
   Porta:  1099
   Banco:  PostgreSQL 18.6 em jdbc:postgresql://localhost:5432/sabor_magia (usuário erpcore_user, senha do arquivo de senhas)
   Parâmetros: /home/loja/.coreerp/parametros.properties
-  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, PedidoRemoto, PagamentoRemoto, ParametroRemoto, ProdutoRemoto, ClienteRemoto, FinanceiroRemoto, EntregaRemoto, DashboardRemoto
+  Cópias: /home/loja/CoreERP/copias, todo dia às 02:00 (a próxima em 6 h 12 min)
+  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, PedidoRemoto, PagamentoRemoto, ParametroRemoto, ProdutoRemoto, ClienteRemoto, FinanceiroRemoto, EntregaRemoto, DashboardRemoto, FornecedorRemoto, InsumoRemoto, ComprasRemoto, ImportacaoRemoto, RelatorioRemoto, FiscalRemoto, LgpdRemoto, BackupRemoto
 Nas estações: -Dcoreerp.servidor=192.168.0.10
 ```
 
@@ -260,6 +261,8 @@ As opções aceitas:
 | `-Dcoreerp.banco.usuario=erpcore_user` | servidor | Usuário do banco (esse é o padrão) |
 | `-Dcoreerp.banco.senha=...` | servidor | Senha do banco. Prefira o arquivo de senhas (abaixo), para a senha não ficar na configuração do IntelliJ |
 | `-Dcoreerp.parametros=C:\CoreERP\parametros.properties` | servidor | Arquivo dos parâmetros do M12: o percentual do sinal, o valor da grande encomenda e as taxas de cada forma de pagamento (padrão: `.coreerp/parametros.properties` na pasta do usuário). Só é criado quando o gerente muda um parâmetro; sem ele, valem os padrões (sinal de 50% em toda encomenda e as taxas padrão) |
+| `-Dcoreerp.copias=D:\CoreERP\copias` | servidor | Pasta das cópias de segurança do banco (padrão: `CoreERP/copias` na pasta do usuário). Ficam as 7 mais recentes ([Cópia de segurança](#cópia-de-segurança)) |
+| `-Dcoreerp.copias.hora=23:30` | servidor | Hora da cópia diária automática (padrão: `02:00`). O servidor precisa estar ligado nessa hora |
 | `-Dcoreerp.impressora="ELGIN i9"` | estação | Nome da impressora térmica da Cozinha, como o sistema mostra. A comanda vai em ESC/POS e sai sozinha ao iniciar a produção. Sem ela, a comanda é salva em arquivo |
 | `-Dcoreerp.comandas=C:\CoreERP\comandas` | estação | Pasta das comandas salvas quando não há impressora (padrão: `CoreERP/comandas` na pasta do usuário): o `.bin` com os bytes ESC/POS e o `.txt` para ler |
 
@@ -352,6 +355,21 @@ Funcionários novos entram pelo menu **RH › Cadastrar funcionário** (ou por *
 Num banco antigo, carregado antes da v13.4.1, os funcionários vêm com papéis antigos (`PRODUCAO`, `GERENTE`...) e aparecem como **Sem papel válido**. Recarregue o banco do zero (`00_reset.sql`, `01_schema.sql` e `03_dados.sql`, como acima) e defina a senha do Lucas de novo.
 
 **Na v15.0.0 o schema mudou** (`pedido.data_hora_entrega` e as colunas novas da `despesa`): um banco carregado antes dela não abre o servidor (`Schema-validation: missing column`). Recarregue do zero, como acima, e defina as senhas de novo.
+
+### Cópia de segurança
+
+O servidor copia o banco sozinho todo dia às 02:00 (RNF05), com o `pg_dump`, e guarda as 7 cópias mais recentes em `CoreERP/copias`, na pasta do usuário que roda o servidor (as opções `-Dcoreerp.copias` e `-Dcoreerp.copias.hora` trocam a pasta e a hora). O Super Admin vê as cópias e faz uma na hora em **Configurações › Cópia de segurança**; a cópia feita por ali vai para o log de auditoria.
+
+- O `pg_dump` vem com o PostgreSQL. No Windows, coloque `C:\Program Files\PostgreSQL\18\bin` no `PATH` antes de abrir o servidor; sem ele, a cópia falha com "pg_dump não foi encontrado no servidor".
+- A senha é a mesma do servidor: a digitada no `rodar-servidor` (vai para o `pg_dump` sem aparecer na linha de comando) ou a do arquivo de senhas.
+- **Mídia externa criptografada:** uma vez por dia, copie a cópia mais recente para um pendrive ou HD externo criptografado (BitLocker no Windows, LUKS no Linux). Uma cópia que fica só no servidor se perde junto com ele.
+- **Restauração (testar uma vez por mês):** crie um banco vazio e restaure nele a cópia, sem mexer no `sabor_magia`:
+
+```bash
+createdb -h localhost -U erpcore_user sabor_magia_teste && pg_restore -h localhost -U erpcore_user -d sabor_magia_teste --no-owner CAMINHO_DA_COPIA.dump
+```
+
+Confira com `psql -h localhost -U erpcore_user -d sabor_magia_teste -c 'SELECT count(*) FROM pedido'` e apague depois com `dropdb -h localhost -U erpcore_user sabor_magia_teste`. Para voltar de verdade, restaure do mesmo jeito no `sabor_magia` vazio (depois do `00_reset.sql`).
 
 ---
 
