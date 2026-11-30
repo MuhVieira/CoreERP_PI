@@ -94,6 +94,18 @@ public class Alerta extends JPanel {
     }
 
     /**
+     * Aviso azul de que a tela mostra dados de exemplo, e não os da loja. Vai no topo das telas
+     * que ainda não buscam no servidor, para ninguém confundir os números com os de verdade.
+     *
+     * @param ondeEstaoOsReais uma linha curta dizendo onde ficam os dados de verdade, ex.: "Os
+     *                         clientes da loja aparecem em cada pedido."
+     * @return o aviso pronto
+     */
+    public static Alerta dadosDeExemplo(String ondeEstaoOsReais) {
+        return new Alerta(Tipo.INFORMACAO, "Dados de exemplo: esta tela ainda não usa o servidor", ondeEstaoOsReais, null);
+    }
+
+    /**
      * O botão de ação do alerta, para ligar o que ele faz.
      *
      * @return o botão, ou {@code null} se o alerta não tiver botão

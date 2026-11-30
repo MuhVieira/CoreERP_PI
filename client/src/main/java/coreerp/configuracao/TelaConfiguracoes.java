@@ -12,6 +12,7 @@ import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
 import coreerp.visual.Botao;
 import coreerp.visual.Campos;
+import coreerp.visual.Digitacao;
 import coreerp.visual.Cartao;
 import coreerp.visual.Formatos;
 import coreerp.visual.Icone;
@@ -90,9 +91,9 @@ public class TelaConfiguracoes extends JPanel implements Tela {
             Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2);
     private final JPanel areaAlertaRegras = new JPanel(new BorderLayout());
     private final JCheckBox porValor = new JCheckBox("Valor da encomenda a partir de", true);
-    private final JTextField campoValor = Campos.estilizar(new JTextField("0,00"), "0,00");
+    private final JTextField campoValor = Digitacao.valor(Campos.estilizar(new JTextField("0,00"), "0,00"));
     private final JCheckBox porQuantidade = new JCheckBox("Quantidade de unidades acima de", false);
-    private final JTextField campoQuantidade = Campos.estilizar(new JTextField("50"), "0");
+    private final JTextField campoQuantidade = Digitacao.numero(Campos.estilizar(new JTextField("50"), "0"), 5);
     private final JCheckBox porTipo = new JCheckBox("Tipo do pedido", false);
     private final JCheckBox tipoFesta = new JCheckBox("Festa", false);
     private final JCheckBox tipoCasamento = new JCheckBox("Casamento", false);
@@ -284,8 +285,13 @@ public class TelaConfiguracoes extends JPanel implements Tela {
     }
 
     private void mostrarFalhaDasRegras(Throwable causa) {
-        trocarAlertaDasRegras(new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar as regras do servidor",
-                mensagemDeFalha(causa) + " As regras voltam quando a tela for aberta de novo.", null));
+        Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar as regras do servidor",
+                mensagemDeFalha(causa), "Tentar de novo");
+        alerta.getBotao().addActionListener(e -> {
+            alerta.getBotao().setEnabled(false);
+            recarregarRegras();
+        });
+        trocarAlertaDasRegras(alerta);
         rodapeRegras.setText("Sem conexão com o servidor: as regras não podem ser salvas agora.");
     }
 
@@ -471,6 +477,7 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         Tabela t = new Tabela("Forma de pagamento", "Taxa", "Recebimento", "Situação", "Ações");
         t.colunaDireita(1, 4);
         t.largura(4, 120, true);
+        t.minimo(0, 250);
         Object[][] formas = {
                 {Icone.QR_CODE, "Pix", "0,99%", "na hora"},
                 {Icone.CREDIT_CARD, "Cartão de débito", "1,37%", "1 dia útil"},
@@ -487,8 +494,10 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         JPanel p = new JPanel(new BorderLayout(0, Tema.SP_5));
         p.setOpaque(false);
         p.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
-        p.add(new Alerta(Alerta.Tipo.INFORMACAO, "A taxa de cada forma entra no lucro real do pedido (D3).",
-                "O sistema não guarda dados de cartão e não se integra à maquininha.", null), BorderLayout.NORTH);
+        p.add(Blocos.coluna(Tema.SP_4, Alerta.dadosDeExemplo("As taxas abaixo são fixas. A taxa que vale é a do "
+                        + "servidor, mostrada ao registrar cada pagamento."),
+                new Alerta(Alerta.Tipo.INFORMACAO, "A taxa de cada forma entra no lucro real do pedido (D3).",
+                "O sistema não guarda dados de cartão e não se integra à maquininha.", null)), BorderLayout.NORTH);
         p.add(t.emCartao(null, null), BorderLayout.CENTER);
         return p;
     }
@@ -501,28 +510,33 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         Cartao c = new Cartao(null);
         c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
         c.setBorder(BorderFactory.createEmptyBorder(Tema.SP_6, Tema.SP_6, Tema.SP_6, Tema.SP_6));
-        String[][] campos = {
-                {"Nome da loja", "Sabor & Magia Confeitaria"}, {"CNPJ", "12.345.678/0001-90"},
-                {"Telefone / WhatsApp", "(11) 98000-1234"}, {"Endereço", "Rua das Flores, 120 · Centro"},
-                {"Regime tributário", "Simples Nacional"}, {"Imposto estimado sobre a venda", "6%"},
-                {"Margem mínima dos produtos", "55%"}, {"Capacidade da cozinha por dia", "10 encomendas"}};
         JPanel grade = new JPanel(new GridLayout(0, 2, Tema.SP_5, Tema.SP_4));
         grade.setOpaque(false);
-        for (String[] campo : campos) {
-            JTextField f = Campos.estilizar(new JTextField(campo[1]), "");
-            grade.add(Blocos.coluna(6, Campos.rotulo(campo[0]), f));
-        }
+        campoDaLoja(grade, "Nome da loja *", Digitacao.limitar(new JTextField("Sabor & Magia Confeitaria"), 120));
+        campoDaLoja(grade, "CNPJ *", Digitacao.cnpj(new JTextField("12.345.678/0001-90")));
+        campoDaLoja(grade, "Telefone / WhatsApp *", Digitacao.telefone(new JTextField("(11) 98000-1234")));
+        campoDaLoja(grade, "Endereço *", Digitacao.limitar(new JTextField("Rua das Flores, 120 · Centro"), 150));
+        campoDaLoja(grade, "Regime tributário", Digitacao.limitar(new JTextField("Simples Nacional"), 40));
+        campoDaLoja(grade, "Imposto estimado sobre a venda (%)", Digitacao.valor(new JTextField("6")));
+        campoDaLoja(grade, "Margem mínima dos produtos (%)", Digitacao.valor(new JTextField("55")));
+        campoDaLoja(grade, "Capacidade da cozinha (encomendas por dia)", Digitacao.numero(new JTextField("10"), 3));
         c.add(grade);
         c.add(Box.createVerticalStrut(Tema.SP_5));
         Botao salvar = new Botao("Salvar dados da loja", Icone.CHECK, Botao.Estilo.PRIMARIO);
-        salvar.addActionListener(e -> JOptionPane.showMessageDialog(this, "Dados da loja salvos.", "Loja", JOptionPane.INFORMATION_MESSAGE));
+        salvar.addActionListener(e -> JOptionPane.showMessageDialog(this, "Os dados da loja ainda não são gravados: "
+                + "esta aba ainda não usa o servidor.", "Loja", JOptionPane.INFORMATION_MESSAGE));
         c.add(Blocos.esquerdaDireita(null, salvar));
         for (java.awt.Component comp : c.getComponents()) {
             ((JComponent) comp).setAlignmentX(LEFT_ALIGNMENT);
         }
-        JPanel p = Blocos.coluna(0, c);
+        JPanel p = Blocos.coluna(Tema.SP_4, Alerta.dadosDeExemplo("Os dados abaixo são fixos e ainda não são gravados "
+                + "no servidor."), c);
         p.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
         return Blocos.rolavel(p);
+    }
+
+    private static void campoDaLoja(JPanel grade, String rotulo, JTextField campo) {
+        grade.add(Blocos.coluna(6, Campos.rotulo(rotulo), Campos.estilizar(campo, "")));
     }
 
     /** Botão "Cadastrar usuário" do cabeçalho: vai para a aba de usuários e abre o cadastro. */

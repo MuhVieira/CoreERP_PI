@@ -154,10 +154,14 @@ public class TelaFuncionarios extends JPanel implements Tela {
     private void mostrarFalha(Throwable causa) {
         String detalhe = causa instanceof RegraDeNegocioException ? causa.getMessage()
                 : causa instanceof RemoteException
-                ? "Confira se o computador do servidor está ligado, na mesma rede e com o banco conectado. "
-                + "A lista volta quando a tela for aberta de novo."
+                ? "Confira se o computador do servidor está ligado, na mesma rede e com o banco conectado."
                 : causa.getMessage();
-        trocarAlerta(new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar os funcionários", detalhe, null));
+        Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar os funcionários", detalhe, "Tentar de novo");
+        alerta.getBotao().addActionListener(e -> {
+            alerta.getBotao().setEnabled(false);
+            recarregar();
+        });
+        trocarAlerta(alerta);
         rodape.setText("Sem conexão com o servidor");
     }
 

@@ -13,7 +13,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.Rectangle;
 
@@ -54,14 +53,15 @@ public final class Blocos {
     }
 
     /**
-     * Coloca os itens lado a lado, alinhados à esquerda.
+     * Coloca os itens lado a lado, alinhados à esquerda. Se não couberem na largura, os últimos
+     * descem para a linha de baixo, em vez de ficarem escondidos.
      *
      * @param espaco espaço em pixels entre os itens
      * @param itens  os componentes
      * @return o painel transparente
      */
     public static JPanel linha(int espaco, JComponent... itens) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)) {
+        JPanel p = new JPanel(new LinhaQueQuebra(0, Tema.SP_2)) {
             @Override
             public Dimension getMaximumSize() { // dentro de uma coluna, não estica na altura
                 return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
@@ -128,6 +128,25 @@ public final class Blocos {
         JPanel topo = new PainelQueAcompanhaLargura();
         topo.setOpaque(false);
         topo.add(conteudo, BorderLayout.NORTH); // não estica o conteúdo na altura
+        return rolagem(topo);
+    }
+
+    /**
+     * Página que ocupa a altura toda quando há espaço e rola quando a janela é baixa (ex.: o
+     * Financeiro, com indicadores em cima e a tabela embaixo). Numa janela baixa, a tabela fica
+     * com a altura que ela pede, em vez de sumir.
+     *
+     * @param conteudo a página, que estica na altura quando sobra espaço
+     * @return o painel com barra de rolagem
+     */
+    public static JScrollPane rolavelQueEstica(JComponent conteudo) {
+        JPanel topo = new PainelQueAcompanhaLargura();
+        topo.setOpaque(false);
+        topo.add(conteudo, BorderLayout.CENTER);
+        return rolagem(topo);
+    }
+
+    private static JScrollPane rolagem(JPanel topo) {
         JScrollPane s = new JScrollPane(topo);
         s.setBorder(BorderFactory.createEmptyBorder());
         s.setOpaque(false);

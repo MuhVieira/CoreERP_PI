@@ -82,6 +82,7 @@ public class TelaPedidos extends JPanel implements Tela {
         tabela.colunaDireita(4, 5);
         tabela.largura(0, 90, false).largura(1, 200, false).largura(2, 210, false)
                 .largura(3, 200, false).largura(4, 125, false).largura(5, 125, false).largura(6, 215, false);
+        tabela.minimo(0, 58).minimo(1, 95).minimo(2, 125).minimo(3, 60).minimo(4, 105).minimo(5, 105).minimo(6, 182);
         tabela.aoClicarNaLinha(linha -> abrirDetalhe(mostrados.get(linha)));
 
         JPanel barra = Blocos.coluna(Tema.SP_3, busca, areaChips);
@@ -128,8 +129,15 @@ public class TelaPedidos extends JPanel implements Tela {
 
     private void mostrarFalha(Throwable causa) {
         todos.clear();
-        trocarAlerta(new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar os pedidos do servidor",
-                mensagemDeFalha(causa) + " A lista volta quando a tela for aberta de novo.", null));
+        Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar os pedidos do servidor",
+                causa instanceof RemoteException
+                        ? "Confira se o computador do servidor está ligado, na mesma rede e com o banco conectado."
+                        : mensagemDeFalha(causa), "Tentar de novo");
+        alerta.getBotao().addActionListener(e -> {
+            alerta.getBotao().setEnabled(false);
+            recarregar();
+        });
+        trocarAlerta(alerta);
         montarChips();
         filtrar();
         rodape.setText("Sem conexão com o servidor.");

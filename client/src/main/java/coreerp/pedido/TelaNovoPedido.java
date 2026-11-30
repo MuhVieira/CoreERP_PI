@@ -12,6 +12,7 @@ import coreerp.visual.Blocos;
 import coreerp.visual.Botao;
 import coreerp.visual.Campos;
 import coreerp.visual.Cartao;
+import coreerp.visual.Digitacao;
 import coreerp.visual.Formatos;
 import coreerp.visual.Icone;
 import coreerp.visual.Segmentado;
@@ -40,6 +41,8 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
@@ -81,6 +84,12 @@ public class TelaNovoPedido extends JPanel {
             new Cliente("Fernanda Rocha", "(11) 99145-7780", "2 pedidos · último em 05/10"));
 
     private static final BigDecimal CEM = new BigDecimal("100");
+    private static final int TAMANHO_DO_NOME = 120;
+    private static final int TAMANHO_DO_ENDERECO = 150;
+    private static final int TAMANHO_DA_OBSERVACAO = 200;
+    private static final int LARGURA_DO_RESUMO = 380;
+    private static final int LARGURA_DO_RESUMO_ESTREITO = 300;
+    private static final int LARGURA_DA_TELA_ESTREITA = 900;
     private static final String ROTULO_BALCAO = "Balcão";
     private static final String ROTULO_ENCOMENDA = "Encomenda";
     private static final String ROTULO_ENTREGA = "Entrega";
@@ -106,9 +115,13 @@ public class TelaNovoPedido extends JPanel {
     private TipoPedido tipoPedido = TipoPedido.BALCAO;
     private boolean entrega = true;
     private BigDecimal sinalRecebido = BigDecimal.ZERO;
-    private final JTextField campoEndereco = Campos.estilizar(new JTextField(), "Rua, número e bairro");
-    private final JTextField campoSinal = Campos.estilizar(new JTextField(), "0,00");
-    private final JTextField campoObservacao = Campos.estilizar(new JTextField(), "ex.: sem coco, alergia a amendoim");
+    private final JTextField campoEndereco = Digitacao.limitar(
+            Campos.estilizar(new JTextField(), "Rua, número e bairro"), TAMANHO_DO_ENDERECO);
+    private final JTextField campoSinal = Digitacao.valor(Campos.estilizar(new JTextField(), "0,00"));
+    private final JTextField campoObservacao = Digitacao.limitar(
+            Campos.estilizar(new JTextField(), "ex.: sem coco, alergia a amendoim"), TAMANHO_DA_OBSERVACAO);
+    private JPanel colunaResumo;
+    private boolean estreita;
 
     /**
      * Cria a tela de novo pedido, com o catálogo e a regra do sinal do servidor.
@@ -141,6 +154,21 @@ public class TelaNovoPedido extends JPanel {
         moldura.add(Blocos.rolavel(areaPasso), BorderLayout.CENTER);
         moldura.add(criarColunaResumo(), BorderLayout.EAST);
         add(moldura, BorderLayout.CENTER);
+        moldura.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                boolean agoraEstreita = moldura.getWidth() < LARGURA_DA_TELA_ESTREITA;
+                if (agoraEstreita != estreita) {
+                    estreita = agoraEstreita;
+                    colunaResumo.setPreferredSize(new Dimension(
+                            estreita ? LARGURA_DO_RESUMO_ESTREITO : LARGURA_DO_RESUMO, 0));
+                    if (passo == 2) {
+                        irParaPasso(2);
+                    }
+                    moldura.revalidate();
+                }
+            }
+        });
 
         continuar.addActionListener(e -> proximoPasso());
         campoSinal.getDocument().addDocumentListener(new DocumentListener() {
@@ -223,13 +251,14 @@ public class TelaNovoPedido extends JPanel {
     private JComponent criarColunaResumo() {
         resumo.setOpaque(false);
         resumo.setLayout(new BoxLayout(resumo, BoxLayout.Y_AXIS));
-        JPanel coluna = new JPanel(new BorderLayout());
+        JPanel coluna = new JPanel(new BorderLayout(0, Tema.SP_4));
+        colunaResumo = coluna;
         coluna.setBackground(Tema.SUPERFICIE);
-        coluna.setPreferredSize(new Dimension(380, 0));
+        coluna.setPreferredSize(new Dimension(LARGURA_DO_RESUMO, 0));
         coluna.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 1, 0, 0, Tema.BORDA),
                 BorderFactory.createEmptyBorder(Tema.SP_6, Tema.SP_6, Tema.SP_6, Tema.SP_6)));
-        coluna.add(resumo, BorderLayout.NORTH);
+        coluna.add(Blocos.rolavel(resumo), BorderLayout.CENTER);
         JPanel rodape = new JPanel(new BorderLayout());
         rodape.setOpaque(false);
         rodape.add(continuar, BorderLayout.CENTER);
@@ -297,7 +326,7 @@ public class TelaNovoPedido extends JPanel {
     // ------------------------------------------------------------------
 
     private JComponent passoCliente() {
-        JTextField telefone = Campos.busca("(11) 90000-0000", 360);
+        JTextField telefone = Digitacao.telefone(Campos.busca("(11) 90000-0000", 300));
         telefone.setText(telefoneDigitado);
         Botao cadastrarNovo = new Botao("Cadastrar cliente novo", Icone.USER_PLUS, Botao.Estilo.SECUNDARIO);
         cadastrarNovo.addActionListener(e -> {
@@ -409,8 +438,8 @@ public class TelaNovoPedido extends JPanel {
      * o telefone identifica o cliente).
      */
     private JComponent cartaoCadastro(boolean telefoneNaoEncontrado) {
-        JTextField nome = Campos.estilizar(new JTextField(), "Nome do cliente");
-        JTextField fone = Campos.estilizar(new JTextField(telefoneDigitado), "(11) 90000-0000");
+        JTextField nome = Digitacao.limitar(Campos.estilizar(new JTextField(), "Nome do cliente"), TAMANHO_DO_NOME);
+        JTextField fone = Digitacao.telefone(Campos.estilizar(new JTextField(telefoneDigitado), "(11) 90000-0000"));
         nome.setPreferredSize(new Dimension(300, Tema.ALTURA_CONTROLE));
         fone.setPreferredSize(new Dimension(200, Tema.ALTURA_CONTROLE));
         JLabel erro = Blocos.texto(" ", Tema.Peso.MEDIO, Tema.FS_PEQUENO, Tema.ACAO_PERIGO);
@@ -425,7 +454,7 @@ public class TelaNovoPedido extends JPanel {
                 nome.requestFocusInWindow();
                 return;
             }
-            if (fone.getText().replaceAll("\\D", "").length() < 10) {
+            if (Digitacao.digitos(fone.getText()).length() < 10) {
                 fone.putClientProperty("JComponent.outline", "error");
                 erro.setText("Telefone com DDD, ex.: (11) 98421-3307.");
                 fone.requestFocusInWindow();
@@ -486,7 +515,7 @@ public class TelaNovoPedido extends JPanel {
     // ------------------------------------------------------------------
 
     private JComponent passoItens() {
-        JPanel grade = new JPanel(new GridLayout(0, 2, Tema.SP_3, Tema.SP_3));
+        JPanel grade = new JPanel(new GridLayout(0, estreita ? 1 : 2, Tema.SP_3, Tema.SP_3));
         grade.setOpaque(false);
         for (ProdutoDTO p : catalogo) {
             grade.add(cartaoProduto(p));
@@ -833,9 +862,13 @@ public class TelaNovoPedido extends JPanel {
                 g2.fillOval(x + 8, (h - 22) / 2, 22, 22);
                 g2.setFont(Tema.fonte(Tema.Peso.SEMINEGRITO, Tema.FS_LEGENDA));
                 FontMetrics fmn = g2.getFontMetrics();
-                g2.setColor(ativo ? Tema.AZUL_MARINHO_900 : feito ? new Color(0x166534) : Tema.TEXTO_2);
-                String num = feito ? "✓" : String.valueOf(n);
-                g2.drawString(num, x + 8 + (22 - fmn.stringWidth(num)) / 2, (h - fmn.getHeight()) / 2 + fmn.getAscent());
+                if (feito) {
+                    Icone.CHECK.icone(14, new Color(0x166534)).paintIcon(this, g2, x + 8 + 4, (h - 14) / 2);
+                } else {
+                    g2.setColor(ativo ? Tema.AZUL_MARINHO_900 : Tema.TEXTO_2);
+                    String num = String.valueOf(n);
+                    g2.drawString(num, x + 8 + (22 - fmn.stringWidth(num)) / 2, (h - fmn.getHeight()) / 2 + fmn.getAscent());
+                }
                 g2.setFont(Tema.fonte(ativo ? Tema.Peso.SEMINEGRITO : Tema.Peso.MEDIO, Tema.FS_CORPO));
                 g2.setColor(ativo ? Color.WHITE : Tema.TEXTO_2);
                 g2.drawString(NOMES[i], x + 38, (h - fm.getHeight()) / 2 + fm.getAscent());

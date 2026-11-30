@@ -11,8 +11,8 @@ import coreerp.visual.SeloStatus;
  */
 public enum StatusExibicao {
 
-    /** Esperando o sinal ou a aprovação. */
-    AGUARDANDO_PAGAMENTO("Aguardando aprovação", SeloStatus.Tom.AMBAR),
+    /** Esperando o sinal (grande encomenda) ou o pagamento. */
+    AGUARDANDO_PAGAMENTO("Aguardando pagamento", SeloStatus.Tom.AMBAR),
     /** Na cozinha. */
     EM_PRODUCAO("Em produção", SeloStatus.Tom.AZUL),
     /** Pronto, esperando sair. */

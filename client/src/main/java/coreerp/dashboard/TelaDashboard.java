@@ -9,6 +9,7 @@ import coreerp.visual.CartaoIndicador;
 import coreerp.visual.Formatos;
 import coreerp.visual.GraficoBarras;
 import coreerp.visual.Icone;
+import coreerp.visual.LinhaQueQuebra;
 import coreerp.visual.Segmentado;
 import coreerp.visual.SeloStatus;
 import coreerp.visual.Tema;
@@ -23,6 +24,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.math.BigDecimal;
@@ -86,7 +88,9 @@ public class TelaDashboard extends JPanel implements Tela {
         baixo.add(cartaoLucroDoMes());
         baixo.add(cartaoContasDaSemana());
 
-        add(Blocos.rolavel(Blocos.coluna(Tema.SP_5, topo, indicadores, meio, baixo)), BorderLayout.CENTER);
+        Alerta exemplo = Alerta.dadosDeExemplo("Os números abaixo são fixos. Os pedidos e as contas de verdade "
+                + "estão em Pedidos e em Financeiro.");
+        add(Blocos.rolavel(Blocos.coluna(Tema.SP_5, exemplo, topo, indicadores, meio, baixo)), BorderLayout.CENTER);
         mostrarPeriodo("Hoje");
     }
 
@@ -125,15 +129,23 @@ public class TelaDashboard extends JPanel implements Tela {
         c.add(Box.createVerticalStrut(Tema.SP_3));
         int[] quantidades = {1, 3, 3, 1, 1};
         SeloStatus.Tom[] tons = {SeloStatus.Tom.AMBAR, SeloStatus.Tom.AZUL, SeloStatus.Tom.ROXO, SeloStatus.Tom.CIANO, SeloStatus.Tom.VERDE};
-        String[] nomes = {"Aguardando", "Em produção", "Pronto", "Em rota / retirada", "Concluído"};
+        String[] nomes = {"Aguardando pagamento", "Em produção", "Pronto", "Em rota / retirada", "Concluído"};
         c.add(new BarraDeStatus(quantidades, new Color[]{new Color(0xD97706), new Color(0x2563EB), new Color(0x7C3AED),
                 new Color(0x0891B2), new Color(0x16A34A)}));
         c.add(Box.createVerticalStrut(Tema.SP_3));
-        JPanel grade = new JPanel(new GridLayout(0, 3, Tema.SP_4, Tema.SP_2));
+        JPanel grade = new JPanel(new LinhaQueQuebra(Tema.SP_2, Tema.SP_2)) {
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
         grade.setOpaque(false);
         for (int i = 0; i < nomes.length; i++) {
-            grade.add(Blocos.esquerdaDireita(new SeloStatus(nomes[i], tons[i]),
-                    Blocos.texto(String.valueOf(quantidades[i]), Tema.Peso.SEMINEGRITO, Tema.FS_CORPO + 1, Tema.TEXTO_1)));
+            JPanel item = new JPanel(new FlowLayout(FlowLayout.LEFT, Tema.SP_2, 0));
+            item.setOpaque(false);
+            item.add(new SeloStatus(nomes[i], tons[i]));
+            item.add(Blocos.texto(String.valueOf(quantidades[i]), Tema.Peso.SEMINEGRITO, Tema.FS_CORPO + 1, Tema.TEXTO_1));
+            grade.add(item);
         }
         c.add(grade);
         c.add(Box.createVerticalStrut(Tema.SP_4));

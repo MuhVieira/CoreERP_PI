@@ -40,6 +40,7 @@ import java.awt.Shape;
 import java.awt.geom.RoundRectangle2D;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.rmi.RemoteException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -141,8 +142,17 @@ public class TelaCozinha extends JPanel implements Tela {
                     trocarAlerta(null);
                     resumoTopo.setText(resumo(comandas.size(), LocalDateTime.now()));
                 } catch (ExecutionException e) {
-                    trocarAlerta(new Alerta(Alerta.Tipo.PERIGO, "Não foi possível buscar os pedidos no servidor",
-                            TelaPedidos.mensagemDeFalha(e.getCause()) + " O quadro tenta de novo sozinho.", null));
+                    Throwable causa = e.getCause();
+                    Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, "Não foi possível buscar os pedidos no servidor",
+                            (causa instanceof RemoteException
+                                    ? "Confira se o servidor está ligado e na mesma rede."
+                                    : TelaPedidos.mensagemDeFalha(causa)) + " O quadro tenta de novo sozinho.",
+                            "Tentar agora");
+                    alerta.getBotao().addActionListener(ev -> {
+                        alerta.getBotao().setEnabled(false);
+                        recarregar();
+                    });
+                    trocarAlerta(alerta);
                     resumoTopo.setText("Sem conexão com o servidor.");
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();

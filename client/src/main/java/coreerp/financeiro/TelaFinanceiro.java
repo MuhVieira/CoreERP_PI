@@ -9,6 +9,7 @@ import coreerp.visual.Campos;
 import coreerp.visual.Cartao;
 import coreerp.visual.CartaoIndicador;
 import coreerp.visual.Chips;
+import coreerp.visual.Digitacao;
 import coreerp.visual.Formatos;
 import coreerp.visual.GraficoBarras;
 import coreerp.visual.Icone;
@@ -97,6 +98,8 @@ public class TelaFinanceiro extends JPanel implements Tela {
     private final JPanel fluxoConteudo = new JPanel(new BorderLayout());
     private String lado = "Todas";
     private String filtroSituacao = "Todos";
+    private static final int TAMANHO_DO_MOTIVO = 200;
+
     private String situacaoDaCarga = "carregando…";
     private Runnable atualizarCabecalho = () -> { };
 
@@ -244,9 +247,14 @@ public class TelaFinanceiro extends JPanel implements Tela {
         String titulo = causa instanceof RemoteException ? "Não foi possível falar com o servidor"
                 : "Não foi possível carregar o Financeiro";
         String detalhe = causa instanceof RemoteException
-                ? "Confira se o computador do servidor está ligado e na mesma rede. A lista volta quando a tela for aberta de novo."
+                ? "Confira se o computador do servidor está ligado e na mesma rede."
                 : causa.getMessage();
-        trocar(areaAlerta, new Alerta(Alerta.Tipo.PERIGO, titulo, detalhe, null));
+        Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, titulo, detalhe, "Tentar de novo");
+        alerta.getBotao().addActionListener(e -> {
+            alerta.getBotao().setEnabled(false);
+            recarregar();
+        });
+        trocar(areaAlerta, alerta);
         rodape.setText("Sem conexão com o servidor");
         situacaoDaCarga = "sem conexão com o servidor";
         atualizarCabecalho.run();
@@ -302,6 +310,7 @@ public class TelaFinanceiro extends JPanel implements Tela {
         tabela.colunaDireita(3, 6);
         tabela.largura(0, 110, false).largura(1, 300, false).largura(2, 130, false).largura(3, 125, false)
                 .largura(4, 105, false).largura(5, 165, false).largura(6, 175, false);
+        tabela.minimo(3, 115).minimo(4, 105).minimo(6, 175);
         tabela.aoClicar(6, linha -> darBaixa(mostradas.get(linha)));
         tabela.aoClicarNaLinha(linha -> oferecerCancelamento(mostradas.get(linha)));
 
@@ -312,7 +321,7 @@ public class TelaFinanceiro extends JPanel implements Tela {
         pagina.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
         pagina.add(Blocos.coluna(Tema.SP_5, areaAlerta, indicadores), BorderLayout.NORTH);
         pagina.add(tabela.emCartao(barra, rodape), BorderLayout.CENTER);
-        return pagina;
+        return Blocos.rolavelQueEstica(pagina);
     }
 
     private void atualizarAlerta() {
@@ -461,7 +470,8 @@ public class TelaFinanceiro extends JPanel implements Tela {
     }
 
     private void receber(Linha l) {
-        JTextField valor = Campos.estilizar(new JTextField(Formatos.moeda(l.saldo()).replace("R$", "").trim()), "0,00");
+        JTextField valor = Digitacao.valor(Campos.estilizar(
+                new JTextField(Formatos.moeda(l.saldo()).replace("R$", "").trim()), "0,00"));
         JComboBox<String> forma = new JComboBox<>(FORMAS);
         JPanel campos = new JPanel(new GridLayout(0, 1, 0, 4));
         campos.add(new JLabel("Receber de \"" + l.descricao() + "\". Saldo: " + Formatos.moeda(l.saldo())));
@@ -485,11 +495,15 @@ public class TelaFinanceiro extends JPanel implements Tela {
         if (l.aReceber() || (l.situacao() != SituacaoConta.PENDENTE && l.situacao() != SituacaoConta.ATRASADA)) {
             return;
         }
-        String motivo = JOptionPane.showInputDialog(this,
-                "Cancelar \"" + l.descricao() + "\" (" + Formatos.moeda(l.valor()) + ")?\n"
-                        + "A conta continua na lista, marcada como cancelada.\nMotivo:",
-                "Cancelar lançamento", JOptionPane.QUESTION_MESSAGE);
-        if (motivo != null) {
+        JTextField campoMotivo = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: lançada em dobro"),
+                TAMANHO_DO_MOTIVO);
+        JPanel campos = new JPanel(new GridLayout(0, 1, 0, 4));
+        campos.add(new JLabel("Cancelar \"" + l.descricao() + "\" (" + Formatos.moeda(l.valor()) + ")?"));
+        campos.add(new JLabel("A conta continua na lista, marcada como cancelada."));
+        campos.add(Campos.rotulo("Motivo (até " + TAMANHO_DO_MOTIVO + " caracteres)"));
+        campos.add(campoMotivo);
+        if (confirmar(campos, "Cancelar lançamento", "Cancelar lançamento")) {
+            String motivo = campoMotivo.getText().trim();
             executar("Cancelar lançamento", () -> financeiro.cancelarConta(l.id(), motivo));
         }
     }
@@ -497,13 +511,14 @@ public class TelaFinanceiro extends JPanel implements Tela {
     /** Botão "Lançar despesa" do cabeçalho: abre o formulário e manda para o servidor. */
     @Override
     public void acaoPrincipal() {
-        JTextField descricao = Campos.estilizar(new JTextField(), "ex.: Energia · novembro");
-        JTextField favorecido = Campos.estilizar(new JTextField(), "ex.: Enel (opcional)");
+        JTextField descricao = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: Energia · novembro"), 80);
+        JTextField favorecido = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: Enel (opcional)"), 80);
         JComboBox<CategoriaDespesa> categoria = new JComboBox<>(CategoriaDespesa.values());
         categoria.setSelectedItem(CategoriaDespesa.SEM_CATEGORIA);
-        JTextField valor = Campos.estilizar(new JTextField(), "ex.: 650,00");
-        JTextField vencimento = Campos.estilizar(new JTextField(LocalDate.now().plusDays(7).format(DATA_DIGITADA)), "dd/mm/aaaa");
-        JTextField comprovante = Campos.estilizar(new JTextField(), "nome do arquivo (opcional)");
+        JTextField valor = Digitacao.valor(Campos.estilizar(new JTextField(), "ex.: 650,00"));
+        JTextField vencimento = Digitacao.data(Campos.estilizar(
+                new JTextField(LocalDate.now().plusDays(7).format(DATA_DIGITADA)), "dd/mm/aaaa"));
+        JTextField comprovante = Digitacao.limitar(Campos.estilizar(new JTextField(), "nome do arquivo (opcional)"), 120);
         JPanel campos = new JPanel(new GridLayout(0, 1, 0, 4));
         campos.setPreferredSize(new Dimension(380, 430));
         campos.add(Campos.rotulo("Descrição *"));
@@ -522,11 +537,21 @@ public class TelaFinanceiro extends JPanel implements Tela {
             if (!confirmar(campos, "Lançar despesa", "Lançar despesa")) {
                 return;
             }
+            Digitacao.limparErros(descricao, valor, vencimento);
             BigDecimal v = lerValor(valor.getText());
             LocalDate venc = lerData(vencimento.getText());
-            String erro = v == null ? "Digite o valor da despesa, por exemplo 650,00."
-                    : venc == null ? "Digite o vencimento no formato dd/mm/aaaa, por exemplo "
-                    + LocalDate.now().format(DATA_DIGITADA) + "." : null;
+            String erro = null;
+            if (descricao.getText().isBlank()) {
+                Digitacao.marcarErro(descricao);
+                erro = "Preencha a descrição da despesa, por exemplo Energia · novembro.";
+            } else if (v == null || v.signum() <= 0) {
+                Digitacao.marcarErro(valor);
+                erro = "Digite o valor da despesa, por exemplo 650,00.";
+            } else if (venc == null) {
+                Digitacao.marcarErro(vencimento);
+                erro = "Digite o vencimento no formato dd/mm/aaaa, por exemplo "
+                        + LocalDate.now().format(DATA_DIGITADA) + ".";
+            }
             if (erro == null) {
                 NovaDespesaDTO nova = new NovaDespesaDTO(descricao.getText(), favorecido.getText(),
                         (CategoriaDespesa) categoria.getSelectedItem(), v, venc, comprovante.getText());

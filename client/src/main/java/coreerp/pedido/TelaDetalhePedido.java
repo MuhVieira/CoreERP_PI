@@ -14,6 +14,7 @@ import coreerp.visual.Blocos;
 import coreerp.visual.Botao;
 import coreerp.visual.Campos;
 import coreerp.visual.Cartao;
+import coreerp.visual.Digitacao;
 import coreerp.visual.Formatos;
 import coreerp.visual.Icone;
 import coreerp.visual.SeloStatus;
@@ -66,6 +67,8 @@ import java.util.function.Consumer;
  * </ul>
  */
 public class TelaDetalhePedido extends JPanel {
+
+    private static final int TAMANHO_DA_JUSTIFICATIVA = 150;
 
     private final PedidoRemoto pedidos;
     private final PagamentoRemoto pagamentosRemoto;
@@ -156,15 +159,26 @@ public class TelaDetalhePedido extends JPanel {
         removeAll();
         JPanel topo = Blocos.coluna(Tema.SP_4, Blocos.link("Voltar para pedidos", Icone.ARROW_LEFT, voltar), criarTitulo());
         if (falha != null) {
-            topo = Blocos.coluna(Tema.SP_4, topo, new Alerta(Alerta.Tipo.PERIGO,
-                    "Não foi possível atualizar o pedido pelo servidor", falha, null));
+            Alerta semServidor = new Alerta(Alerta.Tipo.PERIGO,
+                    "Não foi possível atualizar o pedido pelo servidor", falha, "Tentar de novo");
+            semServidor.getBotao().setEnabled(!ocupado);
+            semServidor.getBotao().addActionListener(e -> {
+                ocupado = true;
+                montar();
+                recarregar();
+            });
+            topo = Blocos.coluna(Tema.SP_4, topo, semServidor);
         }
         if (TelaPedidos.faltaSinal(pedido)) {
-            topo = Blocos.coluna(Tema.SP_4, topo, new Alerta(Alerta.Tipo.PERIGO,
+            Alerta semSinal = new Alerta(Alerta.Tipo.PERIGO,
                     "Bloqueado: falta " + Formatos.moeda(pedido.sinalMinimo().subtract(pedido.totalPago()))
                             + " de sinal para ir para a cozinha",
                     "A grande encomenda exige " + Formatos.moeda(pedido.sinalMinimo())
-                            + " de sinal (RN02). Registre o pagamento para liberar.", null));
+                            + " de sinal (RN02). Registre o pagamento para liberar.", "Registrar pagamento");
+            semSinal.getBotao().setIcon(Icone.BANKNOTE.icone(16));
+            semSinal.getBotao().setEnabled(!ocupado && pagamentosCarregados);
+            semSinal.getBotao().addActionListener(e -> registrarPagamento());
+            topo = Blocos.coluna(Tema.SP_4, topo, semSinal);
         }
         if (pedido.status() == StatusPedido.CANCELADO) {
             topo = Blocos.coluna(Tema.SP_4, topo, new Alerta(Alerta.Tipo.PERIGO, "Pedido cancelado",
@@ -438,10 +452,17 @@ public class TelaDetalhePedido extends JPanel {
                     "Não dá para concluir", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        String justificativa = JOptionPane.showInputDialog(this, "Ainda falta receber " + falta + ".\n"
-                        + "Para concluir com saldo devedor (RN04), escreva a justificativa. Ela vai para o log de auditoria.",
-                "Concluir com exceção", JOptionPane.WARNING_MESSAGE);
-        if (justificativa == null || justificativa.isBlank()) {
+        JTextField campoJustificativa = Digitacao.limitar(
+                Campos.estilizar(new JTextField(), "ex.: cliente paga o restante na sexta"), TAMANHO_DA_JUSTIFICATIVA);
+        JPanel formulario = new JPanel(new GridLayout(0, 1, 0, Tema.SP_2));
+        formulario.add(new JLabel("Ainda falta receber " + falta + "."));
+        formulario.add(new JLabel("Para concluir com saldo devedor (RN04), escreva a justificativa. Ela vai para o log de auditoria."));
+        formulario.add(Campos.rotulo("Justificativa * (até " + TAMANHO_DA_JUSTIFICATIVA + " caracteres)"));
+        formulario.add(campoJustificativa);
+        int resposta = JOptionPane.showConfirmDialog(this, formulario, "Concluir com exceção",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
+        String justificativa = campoJustificativa.getText();
+        if (resposta != JOptionPane.OK_OPTION || justificativa.isBlank()) {
             return;
         }
         long quemAutoriza = idDeQuemEstaLogado();
@@ -456,7 +477,7 @@ public class TelaDetalhePedido extends JPanel {
         BigDecimal saldo = pedido.saldoDevedor();
         BigDecimal sugerido = TelaPedidos.faltaSinal(pedido)
                 ? pedido.sinalMinimo().subtract(pedido.totalPago()) : saldo;
-        JTextField campoValor = Campos.estilizar(new JTextField(textoDoValor(sugerido)), "0,00");
+        JTextField campoValor = Digitacao.valor(Campos.estilizar(new JTextField(textoDoValor(sugerido)), "0,00"));
         JComboBox<FormaPagamento> campoForma = new JComboBox<>(FormaPagamento.values());
         campoForma.setRenderer(new DefaultListCellRenderer() {
             @Override
@@ -617,7 +638,9 @@ public class TelaDetalhePedido extends JPanel {
     /** A linha do tempo com os 5 passos do pedido. */
     private static final class LinhaDoTempo extends JComponent {
 
-        private static final String[] PASSOS = {"Aguardando pagamento", "Em produção", "Pronto", "Em rota", "Concluído"};
+        private static final String[] PASSOS = {StatusExibicao.AGUARDANDO_PAGAMENTO.getTexto(),
+                StatusExibicao.EM_PRODUCAO.getTexto(), StatusExibicao.PRONTO.getTexto(),
+                StatusExibicao.EM_ROTA.getTexto(), StatusExibicao.CONCLUIDO.getTexto()};
         private final int atual;
         private final boolean cancelado;
         private final String registro;

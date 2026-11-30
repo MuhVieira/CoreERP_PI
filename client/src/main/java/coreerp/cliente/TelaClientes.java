@@ -1,5 +1,6 @@
 package coreerp.cliente;
 
+import coreerp.visual.Alerta;
 import coreerp.principal.Tela;
 import coreerp.visual.Blocos;
 import coreerp.visual.Campos;
@@ -70,7 +71,7 @@ public class TelaClientes extends JPanel implements Tela {
 
     /** Monta a tela. */
     public TelaClientes() {
-        super(new BorderLayout());
+        super(new BorderLayout(0, Tema.SP_5));
         setOpaque(false);
 
         Chips chips = new Chips(t -> {
@@ -97,10 +98,13 @@ public class TelaClientes extends JPanel implements Tela {
         tabela.colunaDireita(2, 4);
         tabela.largura(0, 450, false).largura(1, 150, false).largura(2, 70, false)
                 .largura(3, 140, false).largura(4, 130, false).largura(5, 50, true);
+        tabela.minimo(1, 130).minimo(3, 110).minimo(4, 115);
         tabela.aoClicarNaLinha(linha -> abrirFicha(mostrados.get(linha)));
 
         JPanel barra = Blocos.coluna(Tema.SP_3, Blocos.esquerdaDireita(busca, ordenacao), chips);
         JLabel regra = Blocos.texto("Recorrente: 3 ou mais pedidos nos últimos 12 meses", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2);
+        add(Alerta.dadosDeExemplo("A lista abaixo é fixa. Os clientes da loja aparecem em cada pedido."),
+                BorderLayout.NORTH);
         add(tabela.emCartao(barra, Blocos.esquerdaDireita(rodape, regra)), BorderLayout.CENTER);
         filtrar();
     }

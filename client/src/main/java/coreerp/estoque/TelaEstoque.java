@@ -101,7 +101,7 @@ public class TelaEstoque extends JPanel implements Tela {
         }
         detalhe.append(". Mais ").append(acabando).append(" acabando.");
         Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, ruptura.size() + " itens com ruptura prevista nos próximos 7 dias",
-                detalhe.toString(), "Ver lista de compras");
+                detalhe.toString(), "Ver itens em ruptura");
 
         Segmentado segmentado = new Segmentado(t -> {
             tipo = t;
@@ -116,6 +116,7 @@ public class TelaEstoque extends JPanel implements Tela {
         chips.adicionar("Acabando", (int) acabando, SeloStatus.Tom.AMBAR);
         chips.adicionar("Ok", (int) todos.stream().filter(i -> i.situacao().equals("Ok")).count(), SeloStatus.Tom.VERDE);
         chips.adicionar("Vence em até 7 dias", (int) todos.stream().filter(Item::venceEmAte7Dias).count(), SeloStatus.Tom.AMBAR);
+        alerta.getBotao().addActionListener(e -> chips.escolher("Ruptura prevista"));
 
         busca.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { filtrar(); }
@@ -128,16 +129,19 @@ public class TelaEstoque extends JPanel implements Tela {
         tabela.largura(0, 205, false).largura(1, 80, false).largura(2, 75, false).largura(3, 60, false)
                 .largura(4, 120, false).largura(5, 120, false).largura(6, 120, false).largura(7, 150, false)
                 .largura(8, 125, true);
+        tabela.minimo(7, 150);
         tabela.aoClicar(8, linha -> ajustar(mostrados.get(linha)));
 
         JPanel barra = Blocos.coluna(Tema.SP_3, Blocos.linha(Tema.SP_3, busca, segmentado), chips);
         JPanel pagina = new JPanel(new BorderLayout(0, Tema.SP_5));
         pagina.setOpaque(false);
         pagina.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
-        pagina.add(alerta, BorderLayout.NORTH);
+        pagina.add(Blocos.coluna(Tema.SP_4, Alerta.dadosDeExemplo("Os saldos e as movimentações abaixo são fixos, "
+                + "não são os da loja."), alerta),
+                BorderLayout.NORTH);
         pagina.add(tabela.emCartao(barra, rodape), BorderLayout.CENTER);
         filtrar();
-        return pagina;
+        return Blocos.rolavelQueEstica(pagina);
     }
 
     private void filtrar() {

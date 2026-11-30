@@ -6,7 +6,6 @@ import javax.swing.JToggleButton;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -36,7 +35,7 @@ public class Chips extends JPanel {
      * @param aoEscolher chamado com o texto do filtro escolhido (pode ser {@code null})
      */
     public Chips(Consumer<String> aoEscolher) {
-        super(new FlowLayout(FlowLayout.LEFT, Tema.SP_2, 0));
+        super(new LinhaQueQuebra(Tema.SP_2, Tema.SP_2));
         this.aoEscolher = aoEscolher;
         setOpaque(false);
     }
@@ -58,6 +57,16 @@ public class Chips extends JPanel {
             chip.setSelected(true);
         }
         return this;
+    }
+
+    /**
+     * Escolhe um filtro como se a pessoa tivesse clicado nele (ex.: o botão "Ver produtos" de um
+     * alerta escolhe "Margem abaixo do mínimo").
+     *
+     * @param texto o texto do chip, sem a quantidade
+     */
+    public void escolher(String texto) {
+        chips.stream().filter(c -> c.texto.equals(texto)).findFirst().ifPresent(this::marcar);
     }
 
     private void marcar(Chip escolhido) {

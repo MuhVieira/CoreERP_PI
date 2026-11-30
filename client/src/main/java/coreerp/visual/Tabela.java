@@ -10,6 +10,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingConstants;
+import javax.swing.ToolTipManager;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
@@ -17,7 +18,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.HashMap;
@@ -179,6 +179,7 @@ public class Tabela extends JTable {
         setBackground(Tema.SUPERFICIE);
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         setFocusable(false);
+        ToolTipManager.sharedInstance().registerComponent(this);
         setDefaultRenderer(Object.class, new Celula());
 
         JTableHeader cabecalho = getTableHeader();
@@ -247,6 +248,47 @@ public class Tabela extends JTable {
             colunasDireita.add(c);
         }
         return this;
+    }
+
+    /**
+     * Define a largura mínima de uma coluna: numa janela estreita, as outras colunas encolhem
+     * primeiro (use nas colunas de valor e de status, que não podem aparecer cortadas).
+     *
+     * @param coluna  o índice da coluna
+     * @param largura a largura mínima em pixels
+     * @return esta tabela, para encadear
+     */
+    public Tabela minimo(int coluna, int largura) {
+        var col = getColumnModel().getColumn(coluna);
+        col.setMinWidth(largura);
+        col.setPreferredWidth(Math.max(col.getPreferredWidth(), largura));
+        return this;
+    }
+
+    /**
+     * O texto inteiro da célula sob o mouse, para quando ele aparece cortado com reticências.
+     *
+     * @param evento a posição do mouse
+     * @return o texto da célula, ou {@code null} se ela não tem texto
+     */
+    @Override
+    public String getToolTipText(MouseEvent evento) {
+        int linha = rowAtPoint(evento.getPoint());
+        int coluna = columnAtPoint(evento.getPoint());
+        if (linha < 0 || coluna < 0) {
+            return null;
+        }
+        Object valor = getValueAt(linha, coluna);
+        if (valor instanceof Duas d) {
+            return d.detalhe() == null || d.detalhe().isEmpty() ? d.titulo() : d.titulo() + " · " + d.detalhe();
+        }
+        if (valor instanceof Texto t) {
+            return t.texto();
+        }
+        if (valor instanceof Pessoa p) {
+            return p.detalhe() == null || p.detalhe().isEmpty() ? p.nome() : p.nome() + " · " + p.detalhe();
+        }
+        return valor instanceof String texto && !texto.isEmpty() ? texto : null;
     }
 
     /**
@@ -359,11 +401,23 @@ public class Tabela extends JTable {
             celula.setBackground(fundo);
             celula.setBorder(BorderFactory.createEmptyBorder(0, margemEsquerda(coluna), 0, margemDireita(coluna)));
 
-            // FlowLayout alinha à esquerda ou à direita; o BoxLayout com "cola" em cima
-            // e embaixo centraliza na altura da linha
-            JPanel horizontal = new JPanel(new FlowLayout(direita ? FlowLayout.RIGHT : FlowLayout.LEFT, 0, 0));
+            // a "cola" do lado oposto alinha à esquerda ou à direita, e o texto que não cabe
+            // encolhe com reticências; o BoxLayout com "cola" em cima e embaixo centraliza na altura
+            JPanel horizontal = new JPanel() {
+                @Override
+                public Dimension getMaximumSize() {
+                    return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+                }
+            };
             horizontal.setOpaque(false);
+            horizontal.setLayout(new BoxLayout(horizontal, BoxLayout.X_AXIS));
+            if (direita) {
+                horizontal.add(Box.createHorizontalGlue());
+            }
             horizontal.add(conteudo);
+            if (!direita) {
+                horizontal.add(Box.createHorizontalGlue());
+            }
             JPanel vertical = new JPanel();
             vertical.setOpaque(false);
             vertical.setLayout(new BoxLayout(vertical, BoxLayout.Y_AXIS));
@@ -385,8 +439,9 @@ public class Tabela extends JTable {
                 return s.criar();
             }
             if (valor instanceof Pessoa p) {
-                JPanel linhaPessoa = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+                JPanel linhaPessoa = new JPanel();
                 linhaPessoa.setOpaque(false);
+                linhaPessoa.setLayout(new BoxLayout(linhaPessoa, BoxLayout.X_AXIS));
                 linhaPessoa.add(new Avatar(p.nome(), 32));
                 linhaPessoa.add(Box.createHorizontalStrut(Tema.SP_3));
                 linhaPessoa.add(duasLinhas(p.nome(), p.detalhe(), null, false, p.selos()));
@@ -408,8 +463,12 @@ public class Tabela extends JTable {
             p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
             float alinhamento = direita ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT;
 
-            JPanel linha1 = new JPanel(new FlowLayout(direita ? FlowLayout.RIGHT : FlowLayout.LEFT, 0, 0));
+            JPanel linha1 = new JPanel();
             linha1.setOpaque(false);
+            linha1.setLayout(new BoxLayout(linha1, BoxLayout.X_AXIS));
+            if (direita) {
+                linha1.add(Box.createHorizontalGlue());
+            }
             linha1.add(rotulo(titulo, Tema.Peso.MEDIO, Tema.FS_CORPO, cor != null ? cor : Tema.TEXTO_1));
             if (selos != null) {
                 for (Selo s : selos) {
@@ -432,6 +491,7 @@ public class Tabela extends JTable {
             JLabel l = new JLabel(texto);
             l.setFont(Tema.fonte(peso, tamanho));
             l.setForeground(cor);
+            l.setMinimumSize(new Dimension(0, l.getPreferredSize().height));
             return l;
         }
     }

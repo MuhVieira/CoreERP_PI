@@ -60,8 +60,11 @@ public class TelaProdutos extends JPanel implements Tela {
 
         List<Produto> abaixo = todos.stream().filter(p -> p.margem().compareTo(MARGEM_MINIMA) < 0).toList();
         String nomes = abaixo.stream().map(Produto::nome).collect(Collectors.joining(" e "));
-        add(new Alerta(Alerta.Tipo.ATENCAO, abaixo.size() + " produtos estão com margem abaixo de "
-                + MARGEM_MINIMA + "%: " + nomes + ".", null, "Ver produtos"), BorderLayout.NORTH);
+        Alerta margem = new Alerta(Alerta.Tipo.ATENCAO, abaixo.size() + " produtos estão com margem abaixo de "
+                + MARGEM_MINIMA + "%: " + nomes + ".", null, "Ver produtos");
+        add(Blocos.coluna(Tema.SP_4, Alerta.dadosDeExemplo("Os produtos da loja, com o custo da ficha, aparecem "
+                + "no Novo pedido."),
+                margem), BorderLayout.NORTH);
 
         Chips chips = new Chips(t -> {
             filtro = t;
@@ -72,6 +75,7 @@ public class TelaProdutos extends JPanel implements Tela {
             chips.adicionar(categoria, (int) todos.stream().filter(p -> p.categoria().equals(categoria)).count(), null);
         }
         chips.adicionar("Margem abaixo do mínimo", abaixo.size(), SeloStatus.Tom.VERMELHO);
+        margem.getBotao().addActionListener(e -> chips.escolher("Margem abaixo do mínimo"));
 
         busca.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { filtrar(); }
@@ -83,6 +87,7 @@ public class TelaProdutos extends JPanel implements Tela {
         tabela.colunaDireita(2, 3, 4, 6);
         tabela.largura(0, 300, false).largura(1, 140, false).largura(2, 110, false).largura(3, 130, false)
                 .largura(4, 110, false).largura(5, 110, false).largura(6, 120, true);
+        tabela.minimo(2, 110).minimo(3, 105).minimo(4, 95).minimo(5, 100);
         tabela.aoClicar(6, linha -> JOptionPane.showMessageDialog(this,
                 "Editor de \"" + mostrados.get(linha).nome() + "\": abas Dados, Ficha técnica, Personalização e Catálogo.\n"
                         + "A margem é recalculada na hora quando o preço ou a ficha mudam.",

@@ -45,8 +45,9 @@ public class TelaFornecedores extends JPanel implements Tela {
         super(new BorderLayout(0, Tema.SP_5));
         setOpaque(false);
 
-        add(new Alerta(Alerta.Tipo.INFORMACAO, "O prazo de reposição define até quando cada compra precisa ser feita.",
-                "Ex.: Embalagens Festa Mais entrega em 4 dias, então a caixa do pedido de sábado precisa ser pedida até terça.", null),
+        add(Blocos.coluna(Tema.SP_4, Alerta.dadosDeExemplo("A lista abaixo é fixa, não é a da loja."),
+                new Alerta(Alerta.Tipo.INFORMACAO, "O prazo de reposição define até quando cada compra precisa ser feita.",
+                "Ex.: Embalagens Festa Mais entrega em 4 dias, então a caixa do pedido de sábado precisa ser pedida até terça.", null)),
                 BorderLayout.NORTH);
 
         busca.getDocument().addDocumentListener(new DocumentListener() {
@@ -59,6 +60,7 @@ public class TelaFornecedores extends JPanel implements Tela {
         tabela.colunaDireita(2, 4);
         tabela.largura(0, 260, false).largura(1, 200, false).largura(2, 140, false)
                 .largura(3, 280, false).largura(4, 140, false).largura(5, 110, false);
+        tabela.minimo(1, 130).minimo(4, 115).minimo(5, 95);
         tabela.aoClicarNaLinha(linha -> JOptionPane.showMessageDialog(this,
                 "Editar " + mostrados.get(linha).nome() + ": dados de contato, prazo de reposição e insumos fornecidos.",
                 "Fornecedor", JOptionPane.INFORMATION_MESSAGE));
