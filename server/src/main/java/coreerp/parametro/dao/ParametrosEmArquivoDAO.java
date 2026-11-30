@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -58,6 +59,28 @@ public class ParametrosEmArquivoDAO implements ParametrosDAO {
     public synchronized void salvarNumero(String nome, BigDecimal valor) {
         Properties parametros = ler();
         parametros.setProperty(nome, valor.toPlainString());
+        gravar(parametros);
+    }
+
+    @Override
+    public synchronized String buscarTexto(String nome) {
+        return ler().getProperty(nome);
+    }
+
+    @Override
+    public synchronized void salvarTextos(Map<String, String> valores) {
+        Properties parametros = ler();
+        valores.forEach(parametros::setProperty);
+        gravar(parametros);
+    }
+
+    /**
+     * Troca o arquivo inteiro de uma vez: grava num temporário ao lado e move por cima.
+     *
+     * @param parametros todos os parâmetros, os antigos e os novos
+     * @throws RegraDeNegocioException se não conseguir gravar
+     */
+    private void gravar(Properties parametros) {
         try {
             Path pasta = arquivo.toAbsolutePath().getParent();
             Files.createDirectories(pasta);

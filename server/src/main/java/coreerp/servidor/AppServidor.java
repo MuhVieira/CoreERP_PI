@@ -295,7 +295,7 @@ public class AppServidor {
      *
      * @param banco      a persistência do servidor
      * @param pagamentos o total pago de cada pedido
-     * @param parametros o percentual do sinal atual
+     * @param parametros o percentual do sinal e a capacidade diária da cozinha atuais
      * @param relogio    de onde vem a data e a hora do pedido e da exceção de saldo
      * @return as regras dos pedidos, usadas pela implementação remota e pelas entregas
      */
@@ -305,7 +305,8 @@ public class AppServidor {
         ProducaoPelaFichaTecnica producao = new ProducaoPelaFichaTecnica(new ProdutoHibernateDAO(fabrica),
                 new BaixaEstoqueService(new EstoqueInsumoServiceImpl(fabrica)));
         return new PedidoService(new PedidoHibernateDAO(fabrica), pagamentos, producao,
-                parametros::parametrosDoPedido, new FuncionarioHibernateDAO(fabrica), relogio);
+                parametros::parametrosDoPedido, parametros::capacidadeDiaria, new FuncionarioHibernateDAO(fabrica),
+                relogio);
     }
 
     /**

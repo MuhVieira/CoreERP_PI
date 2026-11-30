@@ -23,7 +23,6 @@ import coreerp.visual.Tema;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
@@ -56,7 +55,8 @@ import java.util.concurrent.ExecutionException;
  *   <li><b>Usuários e papéis</b> (RF17, RN01): quem acessa o sistema e o que cada papel vê.
  *       Fica na {@link AbaUsuarios} e só aparece para o Super Admin;</li>
  *   <li><b>Pagamentos e taxas</b>: a taxa de cada forma de pagamento (usada no lucro real);</li>
- *   <li><b>Loja</b>: dados da empresa.</li>
+ *   <li><b>Loja</b>: dados da empresa, o imposto estimado, a margem mínima e a capacidade da cozinha
+ *   ({@link AbaLoja}).</li>
  * </ul>
  *
  * <p>Só Administrativo e Super Admin alteram as regras (RN01). O sinal mínimo, o valor da grande
@@ -110,6 +110,7 @@ public class TelaConfiguracoes extends JPanel implements Tela {
     private final JTabbedPane abas = new JTabbedPane();
     private final AbaUsuarios abaUsuarios;
     private final AbaCopiaDeSeguranca abaCopias;
+    private final AbaLoja abaLoja;
 
     /**
      * Monta a tela. As abas de usuários e de cópia de segurança só são criadas para o Super Admin
@@ -121,6 +122,7 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         parametros = ConexaoHost.parametros();
         abaUsuarios = Sessao.temPapel(Papel.SUPER_ADMIN) ? new AbaUsuarios(ConexaoHost.gestaoDeUsuarios()) : null;
         abaCopias = Sessao.temPapel(Papel.SUPER_ADMIN) ? new AbaCopiaDeSeguranca(ConexaoHost.backup()) : null;
+        abaLoja = new AbaLoja(parametros);
         abas.addTab("Regras de negócio", Icone.SCALE.icone(16), criarRegras());
         if (abaUsuarios != null) {
             abas.addTab("Usuários e papéis", Icone.SHIELD.icone(16), abaUsuarios);
@@ -129,7 +131,7 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         if (abaCopias != null) {
             abas.addTab("Cópia de segurança", Icone.DOWNLOAD.icone(16), abaCopias);
         }
-        abas.addTab("Loja", Icone.STORE.icone(16), criarLoja());
+        abas.addTab("Loja", Icone.STORE.icone(16), abaLoja);
         add(abas, BorderLayout.CENTER);
         atualizarExemplos();
     }
@@ -626,43 +628,6 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         };
     }
 
-    // ------------------------------------------------------------------
-    // Aba: dados da loja
-    // ------------------------------------------------------------------
-
-    private JComponent criarLoja() {
-        Cartao c = new Cartao(null);
-        c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
-        c.setBorder(BorderFactory.createEmptyBorder(Tema.SP_6, Tema.SP_6, Tema.SP_6, Tema.SP_6));
-        JPanel grade = new JPanel(new GridLayout(0, 2, Tema.SP_5, Tema.SP_4));
-        grade.setOpaque(false);
-        campoDaLoja(grade, "Nome da loja *", Digitacao.limitar(new JTextField("Sabor & Magia Confeitaria"), 120));
-        campoDaLoja(grade, "CNPJ *", Digitacao.cnpj(new JTextField("12.345.678/0001-90")));
-        campoDaLoja(grade, "Telefone / WhatsApp *", Digitacao.telefone(new JTextField("(11) 98000-1234")));
-        campoDaLoja(grade, "Endereço *", Digitacao.limitar(new JTextField("Rua das Flores, 120 · Centro"), 150));
-        campoDaLoja(grade, "Regime tributário", Digitacao.limitar(new JTextField("Simples Nacional"), 40));
-        campoDaLoja(grade, "Imposto estimado sobre a venda (%)", Digitacao.valor(new JTextField("6")));
-        campoDaLoja(grade, "Margem mínima dos produtos (%)", Digitacao.valor(new JTextField("55")));
-        campoDaLoja(grade, "Capacidade da cozinha (encomendas por dia)", Digitacao.numero(new JTextField("10"), 3));
-        c.add(grade);
-        c.add(Box.createVerticalStrut(Tema.SP_5));
-        Botao salvar = new Botao("Salvar dados da loja", Icone.CHECK, Botao.Estilo.PRIMARIO);
-        salvar.addActionListener(e -> JOptionPane.showMessageDialog(this, "Os dados da loja ainda não são gravados: "
-                + "esta aba ainda não usa o servidor.", "Loja", JOptionPane.INFORMATION_MESSAGE));
-        c.add(Blocos.esquerdaDireita(null, salvar));
-        for (java.awt.Component comp : c.getComponents()) {
-            ((JComponent) comp).setAlignmentX(LEFT_ALIGNMENT);
-        }
-        JPanel p = Blocos.coluna(Tema.SP_4, Alerta.dadosDeExemplo("Os dados abaixo são fixos e ainda não são gravados "
-                + "no servidor."), c);
-        p.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
-        return Blocos.rolavel(p);
-    }
-
-    private static void campoDaLoja(JPanel grade, String rotulo, JTextField campo) {
-        grade.add(Blocos.coluna(6, Campos.rotulo(rotulo), Campos.estilizar(campo, "")));
-    }
-
     /** Botão "Cadastrar usuário" do cabeçalho: vai para a aba de usuários e abre o cadastro. */
     @Override
     public void acaoPrincipal() {
@@ -685,11 +650,12 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         return abaUsuarios != null;
     }
 
-    /** Toda vez que a tela abre, as regras, as taxas e os usuários são buscados de novo no servidor. */
+    /** Toda vez que a tela abre, as regras, as taxas, a loja e os usuários são buscados de novo no servidor. */
     @Override
     public void aoAbrir() {
         recarregarRegras();
         recarregarTaxas();
+        abaLoja.recarregar();
         if (abaUsuarios != null) {
             abaUsuarios.recarregar();
         }

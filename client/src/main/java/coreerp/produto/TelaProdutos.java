@@ -3,6 +3,7 @@ package coreerp.produto;
 import coreerp.dashboard.DashboardRemoto;
 import coreerp.dashboard.ProdutoVendidoDTO;
 import coreerp.estoque.TelaEstoque;
+import coreerp.parametro.ParametroRemoto;
 import coreerp.pedido.TelaPedidos;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Tela;
@@ -42,18 +43,18 @@ import java.util.stream.Collectors;
  * (preço de hoje de cada insumo), a margem e quanto foi vendido no mês.
  *
  * <p>A margem é calculada assim: (preço − custo da ficha) ÷ preço. Produto com margem abaixo da
- * referência de {@value #MARGEM_DE_REFERENCIA}% aparece em vermelho e no alerta do topo. "Ver ficha"
- * abre os insumos do produto, do que mais pesa no custo para o que menos pesa.</p>
+ * margem mínima da loja (Configurações › Loja, 55% se ninguém mudou) aparece em vermelho e no alerta
+ * do topo. "Ver ficha" abre os insumos do produto, do que mais pesa no custo para o que menos pesa.</p>
  */
 public class TelaProdutos extends JPanel implements Tela {
 
-    /** A margem abaixo da qual o produto aparece no alerta, em porcentagem. */
-    static final int MARGEM_DE_REFERENCIA = 55;
     private static final String TODOS = "Todos";
-    private static final String ABAIXO = "Margem abaixo de " + MARGEM_DE_REFERENCIA + "%";
+    private static final String ABAIXO = "Margem baixa";
 
     private final ProdutoRemoto remoto;
     private final DashboardRemoto painel;
+    private final ParametroRemoto parametros;
+    private BigDecimal margemMinima = new BigDecimal("55");
     private final List<ProdutoDTO> todos = new ArrayList<>();
     private final List<ProdutoDTO> mostrados = new ArrayList<>();
     private final Map<Integer, Integer> vendidosNoMes = new HashMap<>();
@@ -66,19 +67,21 @@ public class TelaProdutos extends JPanel implements Tela {
 
     /** Monta a tela. O catálogo só é buscado em {@link #aoAbrir()}. */
     public TelaProdutos() {
-        this(ConexaoHost.produtos(), ConexaoHost.dashboard());
+        this(ConexaoHost.produtos(), ConexaoHost.dashboard(), ConexaoHost.parametros());
     }
 
     /**
      * Monta a tela com os contratos do servidor.
      *
-     * @param remoto de onde vêm os produtos e as fichas
-     * @param painel de onde vem o que foi vendido no mês
+     * @param remoto     de onde vêm os produtos e as fichas
+     * @param painel     de onde vem o que foi vendido no mês
+     * @param parametros de onde vem a margem mínima da loja
      */
-    TelaProdutos(ProdutoRemoto remoto, DashboardRemoto painel) {
+    TelaProdutos(ProdutoRemoto remoto, DashboardRemoto painel, ParametroRemoto parametros) {
         super(new BorderLayout(0, Tema.SP_5));
         this.remoto = remoto;
         this.painel = painel;
+        this.parametros = parametros;
         setOpaque(false);
         areaAlerta.setOpaque(false);
         areaChips.setOpaque(false);
@@ -118,12 +121,14 @@ public class TelaProdutos extends JPanel implements Tela {
     private void recarregar() {
         new SwingWorker<List<ProdutoDTO>, Void>() {
             private List<ProdutoVendidoDTO> vendidos = List.of();
+            private BigDecimal margemDaLoja = margemMinima;
 
             @Override
             protected List<ProdutoDTO> doInBackground() throws Exception {
                 List<ProdutoDTO> produtos = remoto.listarProdutos();
                 LocalDate hoje = LocalDate.now();
                 vendidos = painel.resultadoEntre(hoje.withDayOfMonth(1), hoje).produtos();
+                margemDaLoja = parametros.buscarDadosDaLoja().margemMinima();
                 return produtos;
             }
 
@@ -132,6 +137,7 @@ public class TelaProdutos extends JPanel implements Tela {
                 try {
                     todos.clear();
                     todos.addAll(get());
+                    margemMinima = margemDaLoja;
                     vendidosNoMes.clear();
                     for (ProdutoVendidoDTO v : vendidos) {
                         vendidosNoMes.put(v.idProduto(), v.quantidade());
@@ -160,7 +166,7 @@ public class TelaProdutos extends JPanel implements Tela {
     }
 
     private void mostrarMargem() {
-        List<ProdutoDTO> abaixo = todos.stream().filter(TelaProdutos::margemBaixa).toList();
+        List<ProdutoDTO> abaixo = todos.stream().filter(p -> margemBaixa(p, margemMinima)).toList();
         if (abaixo.isEmpty()) {
             trocarAlerta(null);
             return;
@@ -168,7 +174,7 @@ public class TelaProdutos extends JPanel implements Tela {
         String nomes = abaixo.stream().map(ProdutoDTO::nome).collect(Collectors.joining(", "));
         Alerta alerta = new Alerta(Alerta.Tipo.ATENCAO, abaixo.size()
                 + (abaixo.size() == 1 ? " produto está" : " produtos estão") + " com margem abaixo de "
-                + MARGEM_DE_REFERENCIA + "%: " + nomes + ".", null, "Ver produtos");
+                + Formatos.percentual(margemMinima) + ": " + nomes + ".", null, "Ver produtos");
         alerta.getBotao().addActionListener(e -> {
             filtro = ABAIXO;
             montarChips();
@@ -193,7 +199,8 @@ public class TelaProdutos extends JPanel implements Tela {
             filtrar();
         });
         chips.adicionar(TODOS, todos.size(), null);
-        chips.adicionar(ABAIXO, (int) todos.stream().filter(TelaProdutos::margemBaixa).count(), SeloStatus.Tom.VERMELHO);
+        chips.adicionar(ABAIXO, (int) todos.stream().filter(p -> margemBaixa(p, margemMinima)).count(),
+                SeloStatus.Tom.VERMELHO);
         if (!escolhido.equals(TODOS)) {
             chips.escolher(escolhido);
         }
@@ -208,7 +215,7 @@ public class TelaProdutos extends JPanel implements Tela {
         mostrados.clear();
         tabela.limpar();
         for (ProdutoDTO p : todos) {
-            boolean passa = filtro.equals(TODOS) || margemBaixa(p);
+            boolean passa = filtro.equals(TODOS) || margemBaixa(p, margemMinima);
             if (passa && (termo.isEmpty() || p.nome().toLowerCase(Locale.ROOT).contains(termo))) {
                 mostrados.add(p);
             }
@@ -221,13 +228,13 @@ public class TelaProdutos extends JPanel implements Tela {
                             + " na ficha"),
                     Tabela.Texto.valor(Formatos.moeda(p.precoUnitario())),
                     Tabela.Texto.suave(Formatos.moeda(p.custoFicha())),
-                    margemBaixa(p) ? new Tabela.Selo(Formatos.percentual(margem), SeloStatus.Tom.VERMELHO, Icone.TRIANGLE_ALERT)
+                    margemBaixa(p, margemMinima) ? new Tabela.Selo(Formatos.percentual(margem), SeloStatus.Tom.VERMELHO, Icone.TRIANGLE_ALERT)
                             : new Tabela.Selo(Formatos.percentual(margem), SeloStatus.Tom.VERDE, Icone.TRENDING_UP),
                     Tabela.Texto.suave(vendidos == 0 ? "—" : String.valueOf(vendidos)),
                     new Tabela.Acao("Ver ficha", Icone.FILE_TEXT));
         }
         rodape.setText(mostrados.size() + " de " + todos.size() + " produtos  ·  custo pelo preço de hoje dos insumos"
-                + "  ·  margem de referência: " + MARGEM_DE_REFERENCIA + "%");
+                + "  ·  margem mínima da loja: " + Formatos.percentual(margemMinima));
         tabela.repaint();
     }
 
@@ -246,13 +253,14 @@ public class TelaProdutos extends JPanel implements Tela {
     }
 
     /**
-     * Diz se a margem está abaixo da referência.
+     * Diz se a margem está abaixo da margem mínima da loja.
      *
-     * @param p o produto
-     * @return {@code true} se a margem for menor que {@value #MARGEM_DE_REFERENCIA}%
+     * @param p            o produto
+     * @param margemMinima a margem mínima, em porcentagem
+     * @return {@code true} se a margem for menor que a mínima
      */
-    static boolean margemBaixa(ProdutoDTO p) {
-        return margem(p).compareTo(BigDecimal.valueOf(MARGEM_DE_REFERENCIA)) < 0;
+    static boolean margemBaixa(ProdutoDTO p, BigDecimal margemMinima) {
+        return margem(p).compareTo(margemMinima) < 0;
     }
 
     private void mostrarFicha(ProdutoDTO p) {

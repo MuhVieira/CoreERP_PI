@@ -13,7 +13,8 @@ import java.util.List;
  * usado pela tela de parâmetros e implementado no servidor.
  *
  * <p>São configuráveis o percentual do sinal e o valor a partir do qual a encomenda é grande
- * (RN02), e a taxa de cada forma de pagamento (D3). O valor novo vale no próximo pedido ou
+ * (RN02), a taxa de cada forma de pagamento (D3) e os dados da loja, com o imposto estimado, a
+ * margem mínima e a capacidade diária da cozinha (RF12). O valor novo vale no próximo pedido ou
  * pagamento, sem reiniciar o servidor. O momento da baixa de estoque e os acessos de cada papel
  * ficam fixos no código.</p>
  */
@@ -77,4 +78,27 @@ public interface ParametroRemoto extends Remote {
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
     void alterarTaxaDePagamento(long idQuemPede, FormaPagamento forma, BigDecimal percentual) throws RemoteException;
+
+    /**
+     * Busca os dados da loja que valem agora. Sem nada gravado, vêm o nome da loja, o Simples
+     * Nacional com 6% de imposto, a margem mínima de 55% e a capacidade de 10 encomendas por dia.
+     *
+     * @return os dados da loja
+     * @throws RegraDeNegocioException se o servidor não conseguir ler os dados gravados
+     * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
+     */
+    DadosDaLojaDTO buscarDadosDaLoja() throws RemoteException;
+
+    /**
+     * Grava os dados da loja (RF14). A capacidade nova vale na próxima encomenda registrada.
+     *
+     * @param idQuemPede o identificador do usuário logado, que precisa ser Administrativo ou Super Admin
+     * @param dados      os dados novos
+     * @return os dados como ficaram gravados (CNPJ e telefone só com os dígitos)
+     * @throws RegraDeNegocioException se quem pede não for Administrativo nem Super Admin, se faltar o
+     *                                 nome, se o CNPJ ou o telefone não forem válidos, se o imposto ou a
+     *                                 margem estiverem fora de 0 a 100, ou se a capacidade for negativa
+     * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
+     */
+    DadosDaLojaDTO alterarDadosDaLoja(long idQuemPede, DadosDaLojaDTO dados) throws RemoteException;
 }

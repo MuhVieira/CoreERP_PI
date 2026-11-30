@@ -1,6 +1,7 @@
 package coreerp.parametro.dao;
 
 import java.math.BigDecimal;
+import java.util.Map;
 
 /**
  * Onde ficam guardados os parâmetros que o usuário Administrativo muda sem alterar o código
@@ -8,6 +9,7 @@ import java.math.BigDecimal;
  *
  * <p>Cada parâmetro é um número com um nome ({@link #PERCENTUAL_SINAL},
  * {@link #VALOR_MINIMO_GRANDE_ENCOMENDA} e uma taxa por forma de pagamento, {@link #taxaDe(String)}).
+ * Os dados da loja são textos com o prefixo {@link #PREFIXO_DA_LOJA}.
  * O banco não tem tabela de parâmetros, então a versão do servidor grava num arquivo
  * ({@link ParametrosEmArquivoDAO}).</p>
  */
@@ -18,6 +20,9 @@ public interface ParametrosDAO {
 
     /** O valor a partir do qual a encomenda é grande e pede sinal (RN02). */
     String VALOR_MINIMO_GRANDE_ENCOMENDA = "pedido.valorMinimoGrandeEncomenda";
+
+    /** O começo do nome de cada dado da loja (ex.: {@code "loja.nome"}). */
+    String PREFIXO_DA_LOJA = "loja.";
 
     /**
      * O nome do parâmetro da taxa de uma forma de pagamento.
@@ -44,6 +49,21 @@ public interface ParametrosDAO {
      * @param valor o valor novo, já conferido pelo service
      */
     void salvarNumero(String nome, BigDecimal valor);
+
+    /**
+     * Busca um parâmetro de texto gravado.
+     *
+     * @param nome o nome do parâmetro
+     * @return o texto, ou {@code null} se ninguém gravou ainda
+     */
+    String buscarTexto(String nome);
+
+    /**
+     * Grava vários parâmetros de texto de uma vez, no lugar dos anteriores: ou grava todos, ou nenhum.
+     *
+     * @param valores o nome e o valor de cada parâmetro, já conferidos pelo service
+     */
+    void salvarTextos(Map<String, String> valores);
 
     /**
      * Busca o percentual do sinal gravado.

@@ -26,7 +26,8 @@ class TelaProdutosTest {
 
     @Test
     void margemAbaixoDaReferenciaAparece() {
-        assertTrue(TelaProdutos.margemBaixa(produto("10.00", "4.60")));
-        assertFalse(TelaProdutos.margemBaixa(produto("10.00", "4.50")));
+        assertTrue(TelaProdutos.margemBaixa(produto("10.00", "4.60"), new BigDecimal("55")));
+        assertFalse(TelaProdutos.margemBaixa(produto("10.00", "4.50"), new BigDecimal("55")));
+        assertFalse(TelaProdutos.margemBaixa(produto("10.00", "4.60"), new BigDecimal("40")));
     }
 }

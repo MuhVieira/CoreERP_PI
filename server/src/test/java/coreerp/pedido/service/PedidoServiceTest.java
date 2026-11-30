@@ -78,6 +78,30 @@ class PedidoServiceTest {
     }
 
     @Test
+    void diaSemCapacidadeRecusaAEncomendaSemGravar() {
+        Clock relogio = Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO);
+        PedidoService comLimite = new PedidoService(dao, pagamentos, producao,
+                () -> new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00")), () -> 2,
+                usuarios.dao, relogio);
+        comLimite.registrar(pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "89.90"));
+        Pedido cancelada = comLimite.registrar(pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "89.90"));
+        comLimite.cancelar(cancelada.getIdPedido(), gerente.getIdFuncionario());
+        comLimite.registrar(pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "89.90"));
+        comLimite.registrar(pedido(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "12.00"));
+        int gravados = dao.listarPedidos().size();
+
+        RegraDeNegocioException recusa = assertThrows(RegraDeNegocioException.class,
+                () -> comLimite.registrar(pedido(TipoPedido.ENCOMENDA, FormaEntrega.ENTREGA, "89.90")));
+
+        assertEquals("O dia 27/11/2026 está sem capacidade: a cozinha já tem 2 encomendas para esse dia e o limite "
+                + "é 2 (Configurações › Loja). Escolha outra data.", recusa.getMessage());
+        assertEquals(gravados, dao.listarPedidos().size());
+        Pedido outroDia = pedido(TipoPedido.ENCOMENDA, FormaEntrega.RETIRADA, "89.90");
+        outroDia.setDataHoraEntrega(AGORA.plusDays(3));
+        assertNotEquals(0, comLimite.registrar(outroDia).getIdPedido());
+    }
+
+    @Test
     void balcaoSemDataCombinadaFicaComAHoraDoRegistro() {
         Pedido balcao = service.registrar(pedido(TipoPedido.BALCAO, FormaEntrega.RETIRADA, "12.00"));
 

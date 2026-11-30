@@ -3,6 +3,8 @@ package coreerp.financeiro;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.fiscal.FiscalRemoto;
 import coreerp.fiscal.ResumoFiscalDTO;
+import coreerp.parametro.DadosDaLojaDTO;
+import coreerp.parametro.ParametroRemoto;
 import coreerp.pedido.TelaPedidos;
 import coreerp.relatorio.MargemDoPedidoDTO;
 import coreerp.relatorio.RelatorioRemoto;
@@ -105,9 +107,8 @@ public class TelaFinanceiro extends JPanel implements Tela {
     private final FinanceiroRemoto financeiro = ConexaoHost.financeiro();
     private final RelatorioRemoto relatorios = ConexaoHost.relatorios();
     private final FiscalRemoto fiscal = ConexaoHost.fiscal();
+    private final ParametroRemoto parametros = ConexaoHost.parametros();
 
-    /** A alíquota do imposto estimado, em porcentagem: a 1ª faixa do Simples Nacional para comércio. */
-    static final BigDecimal ALIQUOTA_ESTIMADA = new BigDecimal("6");
     /** A margem abaixo da qual o pedido aparece em vermelho, em porcentagem. */
     static final BigDecimal MARGEM_MINIMA = new BigDecimal("40");
     private static final String ESTE_MES = "Este mês";
@@ -119,8 +120,7 @@ public class TelaFinanceiro extends JPanel implements Tela {
     private final JPanel areaAlertaLucro = new JPanel(new BorderLayout());
     private final CartaoIndicador receitasDoPeriodo = new CartaoIndicador(Icone.ARROW_DOWN_LEFT, "Receitas", "—", "");
     private final CartaoIndicador despesasDoPeriodo = new CartaoIndicador(Icone.ARROW_UP_RIGHT, "Despesas pagas", "—", "");
-    private final CartaoIndicador impostoDoPeriodo = new CartaoIndicador(Icone.RECEIPT,
-            "Imposto estimado (" + ALIQUOTA_ESTIMADA + "%)", "—", "");
+    private final CartaoIndicador impostoDoPeriodo = new CartaoIndicador(Icone.RECEIPT, "Imposto estimado", "—", "");
     private final CartaoIndicador resultadoDoPeriodo = new CartaoIndicador(Icone.TRENDING_UP, "Resultado", "—", "");
     private String periodoDoLucro = ESTE_MES;
     private final LocalDate fimDoMes = LocalDate.now().with(TemporalAdjusters.lastDayOfMonth());
@@ -728,8 +728,8 @@ public class TelaFinanceiro extends JPanel implements Tela {
     record Periodo(LocalDate inicio, LocalDate fim) {
     }
 
-    /** O que vem do servidor para a aba de lucro. */
-    private record DadosDoLucro(List<MargemDoPedidoDTO> pedidos, ResumoFiscalDTO resumo) {
+    /** O que vem do servidor para a aba de lucro, com os dados da loja (imposto estimado e regime). */
+    private record DadosDoLucro(List<MargemDoPedidoDTO> pedidos, ResumoFiscalDTO resumo, DadosDaLojaDTO loja) {
     }
 
     private JComponent criarLucroPorPedido() {
@@ -760,8 +760,9 @@ public class TelaFinanceiro extends JPanel implements Tela {
         new SwingWorker<DadosDoLucro, Void>() {
             @Override
             protected DadosDoLucro doInBackground() throws Exception {
+                DadosDaLojaDTO loja = parametros.buscarDadosDaLoja();
                 return new DadosDoLucro(relatorios.margemPorPedido(periodo.inicio(), periodo.fim()),
-                        fiscal.resumo(periodo.inicio(), periodo.fim(), ALIQUOTA_ESTIMADA));
+                        fiscal.resumo(periodo.inicio(), periodo.fim(), loja.impostoEstimado()), loja);
             }
 
             @Override
@@ -795,7 +796,8 @@ public class TelaFinanceiro extends JPanel implements Tela {
         ResumoFiscalDTO r = dados.resumo();
         receitasDoPeriodo.mostrar(Formatos.moeda(r.receitas()), "itens e taxas de entrega");
         despesasDoPeriodo.mostrar(Formatos.moeda(r.despesas()), "contas pagas no período");
-        impostoDoPeriodo.mostrar(Formatos.moeda(r.impostoEstimado()), "estimativa, não é a apuração oficial");
+        impostoDoPeriodo.mostrar(Formatos.moeda(r.impostoEstimado()), Formatos.percentual(r.aliquota())
+                + " das receitas · estimativa, não é a apuração oficial");
         resultadoDoPeriodo.mostrar(Formatos.moeda(r.resultado()), "receitas − despesas − imposto");
         List<MargemDoPedidoDTO> baixas = dados.pedidos().stream()
                 .filter(m -> m.receita().signum() > 0 && m.margem().compareTo(MARGEM_MINIMA) < 0).toList();
@@ -825,7 +827,9 @@ public class TelaFinanceiro extends JPanel implements Tela {
         rodapeLucro.setText(dados.pedidos().size() + (dados.pedidos().size() == 1 ? " pedido" : " pedidos") + " de "
                 + Formatos.data(periodo.inicio()) + " a " + Formatos.data(periodo.fim()) + "  ·  receita "
                 + Formatos.moeda(somaReceita) + "  ·  lucro " + Formatos.moeda(somaLucro) + "  ·  margem " + margemTotal
-                + "  ·  imposto estimado com " + ALIQUOTA_ESTIMADA + "% (Simples Nacional, 1ª faixa)");
+                + "  ·  imposto estimado com " + Formatos.percentual(dados.resumo().aliquota())
+                + (dados.loja().regimeTributario().isBlank() ? "" : " (" + dados.loja().regimeTributario() + ")")
+                + "  ·  configurável em Configurações › Loja");
         tabelaLucro.repaint();
     }
 

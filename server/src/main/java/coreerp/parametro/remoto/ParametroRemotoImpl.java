@@ -2,6 +2,7 @@ package coreerp.parametro.remoto;
 
 import coreerp.pagamento.FormaPagamento;
 import coreerp.pagamento.service.TaxasDePagamento;
+import coreerp.parametro.DadosDaLojaDTO;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.parametro.ParametrosDoPedidoDTO;
 import coreerp.parametro.TaxaDePagamentoDTO;
@@ -17,8 +18,8 @@ import java.util.List;
  * {@code shared}).
  *
  * <p>Não tem regra de negócio: passa a chamada para o {@link ParametroService}, que confere o
- * papel de quem pede e os valores, e devolve os parâmetros como {@link ParametrosDoPedidoDTO} e
- * {@link TaxaDePagamentoDTO}.</p>
+ * papel de quem pede e os valores, e devolve os parâmetros como {@link ParametrosDoPedidoDTO},
+ * {@link TaxaDePagamentoDTO} e {@link DadosDaLojaDTO}.</p>
  */
 public class ParametroRemotoImpl implements ParametroRemoto {
 
@@ -60,6 +61,16 @@ public class ParametroRemotoImpl implements ParametroRemoto {
     @Override
     public void alterarTaxaDePagamento(long idQuemPede, FormaPagamento forma, BigDecimal percentual) {
         parametros.alterarTaxaDePagamento(paraId(idQuemPede), forma, percentual);
+    }
+
+    @Override
+    public DadosDaLojaDTO buscarDadosDaLoja() {
+        return parametros.dadosDaLoja();
+    }
+
+    @Override
+    public DadosDaLojaDTO alterarDadosDaLoja(long idQuemPede, DadosDaLojaDTO dados) {
+        return parametros.alterarDadosDaLoja(paraId(idQuemPede), dados);
     }
 
     private static int paraId(long id) {

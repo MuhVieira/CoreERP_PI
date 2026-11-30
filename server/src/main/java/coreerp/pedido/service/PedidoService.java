@@ -17,10 +17,13 @@ import coreerp.usuario.model.LogAuditoria;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -46,6 +49,7 @@ public class PedidoService {
     private final PagamentosDoPedido pagamentos;
     private final ProducaoDoPedido producao;
     private final Supplier<ParametrosDoPedido> parametros;
+    private final IntSupplier capacidadeDiaria;
     private final FuncionarioDAO funcionarios;
     private final Clock relogio;
 
@@ -77,10 +81,29 @@ public class PedidoService {
      */
     public PedidoService(PedidoDAO dao, PagamentosDoPedido pagamentos, ProducaoDoPedido producao,
                          Supplier<ParametrosDoPedido> parametros, FuncionarioDAO funcionarios, Clock relogio) {
+        this(dao, pagamentos, producao, parametros, () -> 0, funcionarios, relogio);
+    }
+
+    /**
+     * Cria o service de pedidos com os parâmetros e a capacidade diária da cozinha (RF12), os dois
+     * consultados de novo a cada pedido.
+     *
+     * @param dao              onde os pedidos são gravados
+     * @param pagamentos       a consulta dos pagamentos de cada pedido
+     * @param producao         a baixa e a perda de estoque dos pedidos
+     * @param parametros       de onde vêm os parâmetros atuais
+     * @param capacidadeDiaria quantas encomendas a cozinha aceita para o mesmo dia; {@code 0} é sem limite
+     * @param funcionarios     de onde vem o papel de quem autoriza a exceção de saldo
+     * @param relogio          o relógio usado na data e hora do pedido e da exceção de saldo
+     */
+    public PedidoService(PedidoDAO dao, PagamentosDoPedido pagamentos, ProducaoDoPedido producao,
+                         Supplier<ParametrosDoPedido> parametros, IntSupplier capacidadeDiaria,
+                         FuncionarioDAO funcionarios, Clock relogio) {
         this.dao = dao;
         this.pagamentos = pagamentos;
         this.producao = producao;
         this.parametros = parametros;
+        this.capacidadeDiaria = capacidadeDiaria;
         this.funcionarios = funcionarios;
         this.relogio = relogio;
     }
@@ -96,7 +119,8 @@ public class PedidoService {
      * @return o mesmo pedido, já com o identificador
      * @throws RegraDeNegocioException se o pedido já foi registrado, se faltar o cliente, o tipo, a
      *         forma de entrega ou os itens, se for de entrega sem endereço ou num endereço que
-     *         não é do cliente, ou se for encomenda sem a data da entrega ou com a data já passada
+     *         não é do cliente, se for encomenda sem a data da entrega ou com a data já passada, ou se
+     *         o dia da entrega já tiver todas as encomendas que a cozinha aceita (RF12, CT05)
      */
     public Pedido registrar(Pedido pedido) {
         if (pedido == null) {
@@ -134,9 +158,36 @@ public class PedidoService {
         } else if (pedido.getDataHoraEntrega().isBefore(agora)) {
             throw new RegraDeNegocioException("A data da " + textoDaEntrega(pedido) + " já passou. Confira o dia e a hora.");
         }
+        if (pedido.getTipoPedido() == TipoPedido.ENCOMENDA) {
+            conferirCapacidade(pedido.getDataHoraEntrega().toLocalDate());
+        }
         pedido.setDataHoraPedido(LocalDateTime.now(relogio));
         dao.salvar(pedido);
         return pedido;
+    }
+
+    /**
+     * Recusa a encomenda se o dia já tem todas as encomendas que a cozinha aceita (RF12, CT05). As
+     * encomendas canceladas não contam.
+     *
+     * @param dia o dia da entrega ou da retirada
+     * @throws RegraDeNegocioException se o dia estiver sem capacidade
+     */
+    private void conferirCapacidade(LocalDate dia) {
+        int capacidade = capacidadeDiaria.getAsInt();
+        if (capacidade <= 0) {
+            return;
+        }
+        long jaMarcadas = dao.listarPedidos().stream()
+                .filter(p -> p.getTipoPedido() == TipoPedido.ENCOMENDA && p.getStatusPedido() != StatusPedido.CANCELADO)
+                .filter(p -> p.getDataHoraEntrega() != null && p.getDataHoraEntrega().toLocalDate().equals(dia))
+                .count();
+        if (jaMarcadas >= capacidade) {
+            throw new RegraDeNegocioException("O dia " + dia.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + " está sem capacidade: a cozinha já tem " + jaMarcadas
+                    + (jaMarcadas == 1 ? " encomenda" : " encomendas") + " para esse dia e o limite é "
+                    + capacidade + " (Configurações › Loja). Escolha outra data.");
+        }
     }
 
     /**

@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import coreerp.cliente.model.Cliente;
 import coreerp.comum.RegraDeNegocioException;
+import coreerp.parametro.DadosDaLojaDTO;
 import coreerp.parametro.dao.ParametrosEmMemoriaDAO;
 import coreerp.pedido.dao.PedidoEmMemoriaDAO;
 import coreerp.pedido.FormaEntrega;
@@ -184,5 +185,52 @@ class ParametroServiceTest {
                 TipoPagamento.SINAL, null);
 
         assertEquals(new BigDecimal("99.00"), pago.getValorLiquido());
+    }
+
+    @Test
+    void semNadaGravadoALojaVemComOPadrao() {
+        DadosDaLojaDTO loja = service.dadosDaLoja();
+
+        assertEquals("Sabor & Magia Confeitaria", loja.nome());
+        assertEquals(0, new BigDecimal("6").compareTo(loja.impostoEstimado()));
+        assertEquals(0, new BigDecimal("55").compareTo(loja.margemMinima()));
+        assertEquals(10, service.capacidadeDiaria());
+    }
+
+    @Test
+    void gerenteGravaOsDadosDaLojaComOsDocumentosSoComDigitos() {
+        DadosDaLojaDTO gravada = service.alterarDadosDaLoja(gerente.getIdFuncionario(), new DadosDaLojaDTO(
+                " Sabor & Magia ", "11.222.333/0001-81", "(19) 98000-1234", "Rua das Flores, 120",
+                "Simples Nacional", new BigDecimal("4.5"), new BigDecimal("60"), 6));
+
+        assertEquals(new DadosDaLojaDTO("Sabor & Magia", "11222333000181", "19980001234", "Rua das Flores, 120",
+                "Simples Nacional", new BigDecimal("4.5"), new BigDecimal("60"), 6), gravada);
+        assertEquals(gravada, service.dadosDaLoja());
+        assertEquals(6, service.capacidadeDiaria());
+    }
+
+    @Test
+    void dadosDaLojaInvalidosOuDeQuemNaoEhGestaoNaoSaoGravados() {
+        DadosDaLojaDTO certa = new DadosDaLojaDTO("Sabor & Magia", "", "", "", "Simples Nacional",
+                new BigDecimal("6"), new BigDecimal("55"), 10);
+        assertEquals("Só um usuário Administrativo pode alterar os dados da loja.", assertThrows(
+                RegraDeNegocioException.class, () -> service.alterarDadosDaLoja(atendente.getIdFuncionario(), certa))
+                .getMessage());
+        assertEquals("Preencha o nome da loja.", recusa(new DadosDaLojaDTO(" ", "", "", "", "",
+                BigDecimal.ONE, BigDecimal.ONE, 1)));
+        assertEquals("O CNPJ da loja não é válido: confira os dígitos.", recusa(new DadosDaLojaDTO("Loja",
+                "12.345.678/0001-00", "", "", "", BigDecimal.ONE, BigDecimal.ONE, 1)));
+        assertEquals("O imposto estimado deve ficar entre 0 e 100%.", recusa(new DadosDaLojaDTO("Loja", "", "", "",
+                "", new BigDecimal("101"), BigDecimal.ONE, 1)));
+        assertEquals("Informe a margem mínima.", recusa(new DadosDaLojaDTO("Loja", "", "", "", "",
+                BigDecimal.ONE, null, 1)));
+        assertEquals("A capacidade da cozinha deve ficar entre 0 (sem limite) e 999 encomendas por dia.",
+                recusa(new DadosDaLojaDTO("Loja", "", "", "", "", BigDecimal.ONE, BigDecimal.ONE, -1)));
+        assertEquals(ParametroService.LOJA_PADRAO, service.dadosDaLoja());
+    }
+
+    private String recusa(DadosDaLojaDTO dados) {
+        return assertThrows(RegraDeNegocioException.class,
+                () -> service.alterarDadosDaLoja(gerente.getIdFuncionario(), dados)).getMessage();
     }
 }

@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,5 +54,20 @@ class ParametrosEmArquivoDAOTest {
                 () -> new ParametrosEmArquivoDAO(arquivo).buscarPercentualSinal());
 
         assertTrue(erro.getMessage().contains("metade"));
+    }
+
+    @Test
+    void osTextosDaLojaComAcentoContinuamDepoisDeReiniciarJuntoComOsNumeros() {
+        Path arquivo = pasta.resolve("parametros.properties");
+        ParametrosEmArquivoDAO dao = new ParametrosEmArquivoDAO(arquivo);
+        dao.salvarPercentualSinal(new BigDecimal("40"));
+        dao.salvarTextos(Map.of("loja.nome", "Sabor & Magia Confeitaria", "loja.endereco", "Rua São João, 120"));
+
+        ParametrosEmArquivoDAO depoisDeReiniciar = new ParametrosEmArquivoDAO(arquivo);
+
+        assertEquals("Sabor & Magia Confeitaria", depoisDeReiniciar.buscarTexto("loja.nome"));
+        assertEquals("Rua São João, 120", depoisDeReiniciar.buscarTexto("loja.endereco"));
+        assertNull(depoisDeReiniciar.buscarTexto("loja.cnpj"));
+        assertEquals(new BigDecimal("40"), depoisDeReiniciar.buscarPercentualSinal());
     }
 }

@@ -10,6 +10,7 @@ import java.util.Map;
 public class ParametrosEmMemoriaDAO implements ParametrosDAO {
 
     private final Map<String, BigDecimal> valores = new HashMap<>();
+    private final Map<String, String> textos = new HashMap<>();
 
     /** Cria o DAO sem nenhum parâmetro gravado: tudo vale o padrão. */
     public ParametrosEmMemoriaDAO() {
@@ -23,5 +24,15 @@ public class ParametrosEmMemoriaDAO implements ParametrosDAO {
     @Override
     public void salvarNumero(String nome, BigDecimal valor) {
         valores.put(nome, valor);
+    }
+
+    @Override
+    public String buscarTexto(String nome) {
+        return textos.get(nome);
+    }
+
+    @Override
+    public void salvarTextos(Map<String, String> novos) {
+        textos.putAll(novos);
     }
 }
