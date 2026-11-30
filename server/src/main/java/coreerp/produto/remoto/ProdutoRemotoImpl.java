@@ -2,6 +2,7 @@ package coreerp.produto.remoto;
 
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.insumo.model.Insumo;
+import coreerp.pedido.model.Pedido;
 import coreerp.produto.ItemDaFichaDTO;
 import coreerp.produto.ItemDaReceitaDTO;
 import coreerp.produto.NovoProdutoDTO;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.IntFunction;
+import java.util.function.Supplier;
 
 /**
  * Os produtos que as estações leem pela rede (implementa o {@link ProdutoRemoto} do
@@ -30,7 +32,8 @@ import java.util.function.IntFunction;
  * <p>Lê os produtos pelo {@link ProdutoService} e devolve cada um como {@link ProdutoDTO}, com o
  * custo calculado pela ficha técnica. O cadastro e a alteração conferem no servidor se quem faz é
  * Administrativo ou Super Admin, montam a ficha com os insumos do banco, passam pelas regras do
- * {@link ProdutoService} e vão para o log de auditoria (RF18).</p>
+ * {@link ProdutoService} e vão para o log de auditoria (RF18). A exclusão também é só da gestão, e
+ * só sai o produto que nenhum pedido tem, cancelado ou não.</p>
  */
 public class ProdutoRemotoImpl implements ProdutoRemoto {
 
@@ -42,21 +45,24 @@ public class ProdutoRemotoImpl implements ProdutoRemoto {
     private final IntFunction<Insumo> insumos;
     private final ConferenciaDePapel papeis;
     private final BiConsumer<Integer, String> auditoria;
+    private final Supplier<List<Pedido>> pedidos;
 
     /**
      * Cria a implementação com o service do M03.
      *
      * @param produtos  as regras dos produtos
      * @param insumos   busca o insumo pelo identificador, ou {@code null} se não existir
-     * @param papeis    confere o papel de quem cadastra ou altera
+     * @param papeis    confere o papel de quem cadastra, altera ou exclui
      * @param auditoria grava no log quem fez (identificador do funcionário) e o que fez
+     * @param pedidos   os pedidos gravados, para saber se o produto já foi vendido
      */
     public ProdutoRemotoImpl(ProdutoService produtos, IntFunction<Insumo> insumos, ConferenciaDePapel papeis,
-                             BiConsumer<Integer, String> auditoria) {
+                             BiConsumer<Integer, String> auditoria, Supplier<List<Pedido>> pedidos) {
         this.produtos = produtos;
         this.insumos = insumos;
         this.papeis = papeis;
         this.auditoria = auditoria;
+        this.pedidos = pedidos;
     }
 
     @Override
@@ -107,6 +113,26 @@ public class ProdutoRemotoImpl implements ProdutoRemoto {
                 + (antes.getNome().equals(produto.getNome()) ? "" : " (agora " + produto.getNome() + ")")
                 + ": preço " + preco + ", " + textoDaFicha(produto));
         return paraDTO(produtos.buscarPorId(idProduto));
+    }
+
+    @Override
+    public void excluirProduto(long idQuemFaz, int idProduto) {
+        Funcionario quem = papeis.gestao(idQuemFaz, "excluir produtos");
+        Produto produto = produtos.buscarPorId(idProduto);
+        if (produto == null) {
+            throw new RegraDeNegocioException("O produto #" + idProduto + " não foi encontrado.");
+        }
+        long vendidos = pedidos.get().stream()
+                .filter(p -> p.getItens().stream().anyMatch(i -> i.getIdProduto() == idProduto))
+                .count();
+        if (vendidos > 0) {
+            throw new RegraDeNegocioException(produto.getNome() + " aparece em " + vendidos
+                    + (vendidos == 1 ? " pedido" : " pedidos") + " e não pode ser excluído: o pedido guarda o "
+                    + "produto vendido e o preço da época (RN14).");
+        }
+        produtos.deletar(idProduto);
+        auditoria.accept(quem.getIdFuncionario(), "Excluiu o produto " + produto.getNome() + " (sem pedidos), com "
+                + textoDaFicha(produto));
     }
 
     /**

@@ -3,6 +3,8 @@ package coreerp.produto.remoto;
 import coreerp.comum.Rede;
 import coreerp.insumo.model.Insumo;
 import coreerp.comum.RegraDeNegocioException;
+import coreerp.pedido.model.ItemPedido;
+import coreerp.pedido.model.Pedido;
 import coreerp.produto.ItemDaFichaDTO;
 import coreerp.produto.ItemDaReceitaDTO;
 import coreerp.produto.NovoProdutoDTO;
@@ -45,6 +47,7 @@ class ProdutoPelaRedeTest {
     private ProdutoEmMemoriaDAO dao;
     private final Map<Integer, Insumo> insumos = new HashMap<>();
     private final List<String> log = new ArrayList<>();
+    private final List<Pedido> pedidos = new ArrayList<>();
     private Funcionario gerente;
     private Funcionario atendente;
     private Insumo farinha;
@@ -61,7 +64,7 @@ class ProdutoPelaRedeTest {
         int porta = portaLivre();
         servidor = ServidorRmi.iniciar(porta);
         servidor.publicar(ProdutoRemoto.class, new ProdutoRemotoImpl(new ProdutoService(dao), insumos::get,
-                new ConferenciaDePapel(usuarios.dao), (id, acao) -> log.add(id + ": " + acao)));
+                new ConferenciaDePapel(usuarios.dao), (id, acao) -> log.add(id + ": " + acao), () -> pedidos));
         remoto = (ProdutoRemoto) LocateRegistry.getRegistry("localhost", porta)
                 .lookup(Rede.nomeNoRegistro(ProdutoRemoto.class));
     }
@@ -178,6 +181,41 @@ class ProdutoPelaRedeTest {
         assertEquals("O produto #99 não foi encontrado.", assertThrows(RegraDeNegocioException.class,
                 () -> remoto.atualizarProduto(gerente.getIdFuncionario(), 99, new NovoProdutoDTO("X", BigDecimal.ONE,
                         List.of()))).getMessage());
+    }
+
+    @Test
+    void gerenteExcluiOProdutoQueNuncaFoiVendidoEOLogRegistra() throws Exception {
+        Produto bolo = new Produto(0, "Bolo de pote", new BigDecimal("14.00"));
+        bolo.adicionarItemReceita(new ItemReceita(farinha, new BigDecimal("300")));
+        dao.salvar(bolo);
+
+        remoto.excluirProduto(gerente.getIdFuncionario(), bolo.getIdProduto());
+
+        assertEquals(List.of(), remoto.listarProdutos());
+        assertEquals(List.of(gerente.getIdFuncionario() + ": Excluiu o produto Bolo de pote (sem pedidos), com "
+                + "1 insumo na ficha"), log);
+    }
+
+    @Test
+    void produtoVendidoNaoSaiEAtendenteNaoExclui() throws Exception {
+        Produto bolo = new Produto(0, "Bolo de pote", new BigDecimal("14.00"));
+        dao.salvar(bolo);
+        for (int id = 1; id <= 2; id++) {
+            Pedido pedido = new Pedido();
+            pedido.setIdPedido(id);
+            pedido.adicionarItem(new ItemPedido(bolo.getIdProduto(), 1, new BigDecimal("14.00")));
+            pedidos.add(pedido);
+        }
+
+        assertEquals("Bolo de pote aparece em 2 pedidos e não pode ser excluído: o pedido guarda o produto vendido "
+                + "e o preço da época (RN14).", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.excluirProduto(gerente.getIdFuncionario(), bolo.getIdProduto())).getMessage());
+        assertEquals("Só um usuário Administrativo pode excluir produtos.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.excluirProduto(atendente.getIdFuncionario(), bolo.getIdProduto())).getMessage());
+        assertEquals("O produto #99 não foi encontrado.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.excluirProduto(gerente.getIdFuncionario(), 99)).getMessage());
+        assertEquals(1, remoto.listarProdutos().size());
+        assertTrue(log.isEmpty());
     }
 
     private String recusa(NovoProdutoDTO novo) {

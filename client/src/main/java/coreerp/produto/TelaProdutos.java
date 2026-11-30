@@ -10,6 +10,7 @@ import coreerp.pedido.TelaPedidos;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Sessao;
 import coreerp.principal.Tela;
+import coreerp.usuario.Papel;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
 import coreerp.visual.Campos;
@@ -48,8 +49,9 @@ import java.util.stream.Collectors;
  * <p>A margem é calculada assim: (preço − custo da ficha) ÷ preço. Produto com margem abaixo da
  * margem mínima da loja (Configurações › Loja, 55% se ninguém mudou) aparece em vermelho e no alerta
  * do topo. "Ver ficha" abre os insumos do produto, do que mais pesa no custo para o que menos pesa,
- * e dali o produto pode ser alterado. "Novo produto" cadastra o produto com a ficha técnica; o
- * servidor confere o papel (só a gestão) e grava no log de auditoria.</p>
+ * e dali o produto pode ser alterado ou, pela gestão, excluído se nunca foi vendido. "Novo produto"
+ * cadastra o produto com a ficha técnica; o servidor confere o papel (só a gestão) e grava no log de
+ * auditoria.</p>
  */
 public class TelaProdutos extends JPanel implements Tela {
 
@@ -292,11 +294,34 @@ public class TelaProdutos extends JPanel implements Tela {
         conteudo.add(rolagem, BorderLayout.CENTER);
         conteudo.add(new JLabel("Preço " + Formatos.moeda(p.precoUnitario()) + "  ·  custo pela ficha "
                 + Formatos.moeda(p.custoFicha()) + "  ·  margem " + Formatos.percentual(margem(p))), BorderLayout.SOUTH);
-        String[] opcoes = {"Alterar produto", "Fechar"};
+        String[] opcoes = Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN)
+                ? new String[]{"Alterar produto", "Excluir produto", "Fechar"}
+                : new String[]{"Alterar produto", "Fechar"};
         int escolha = JOptionPane.showOptionDialog(this, conteudo, "Ficha técnica · " + p.nome(),
-                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, opcoes, opcoes[1]);
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, opcoes, opcoes[opcoes.length - 1]);
         if (escolha == 0) {
             editar(p, ficha);
+        } else if (escolha == 1 && opcoes.length == 3) {
+            excluir(p);
+        }
+    }
+
+    private void excluir(ProdutoDTO p) {
+        int confirmacao = JOptionPane.showConfirmDialog(this, "Excluir " + p.nome() + "?\n\nO produto e a ficha "
+                        + "técnica são apagados. Só sai o produto que nunca foi vendido. Não dá para desfazer, e a "
+                        + "ação fica no log de auditoria.", "Excluir produto", JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (confirmacao != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            remoto.excluirProduto(Sessao.idDoUsuario(), p.id());
+            JOptionPane.showMessageDialog(this, p.nome() + " excluído.", "Excluir produto",
+                    JOptionPane.INFORMATION_MESSAGE);
+            recarregar();
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Excluir produto",
+                    JOptionPane.WARNING_MESSAGE);
         }
     }
 

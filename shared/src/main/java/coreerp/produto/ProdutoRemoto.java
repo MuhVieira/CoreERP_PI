@@ -8,8 +8,8 @@ import java.util.List;
  * Contrato dos produtos (M03) para as estações, implementado no servidor.
  *
  * <p>A tela de novo pedido escolhe os itens por aqui e a tela de produtos mostra o catálogo com o
- * custo pela ficha técnica, cadastra e altera produtos com a ficha (só Administrativo e Super
- * Admin). O preço que vale no pedido é o que o servidor lê no registro, não o que a estação
+ * custo pela ficha técnica, cadastra e altera produtos com a ficha e exclui o produto que nunca foi
+ * vendido (só Administrativo e Super Admin). O preço que vale no pedido é o que o servidor lê no registro, não o que a estação
  * mostrou; mudar o preço depois não muda os pedidos já registrados (RN14).</p>
  */
 public interface ProdutoRemoto extends Remote {
@@ -57,4 +57,15 @@ public interface ProdutoRemoto extends Remote {
      *                         nos mesmos casos do cadastro ou se o produto não existir
      */
     ProdutoDTO atualizarProduto(long idQuemFaz, int idProduto, NovoProdutoDTO dados) throws RemoteException;
+
+    /**
+     * Exclui o produto que ainda não aparece em nenhum pedido (cadastro feito por engano), junto com a
+     * ficha técnica. O produto que já foi vendido fica, porque os pedidos guardam o item vendido.
+     *
+     * @param idQuemFaz o usuário logado, que precisa ser Administrativo ou Super Admin
+     * @param idProduto o produto
+     * @throws RemoteException se a rede falhar; uma {@link coreerp.comum.RegraDeNegocioException} avisa se
+     *                         quem faz não puder, se o produto não existir ou se ele aparecer em pedidos
+     */
+    void excluirProduto(long idQuemFaz, int idProduto) throws RemoteException;
 }

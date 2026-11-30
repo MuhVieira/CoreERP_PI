@@ -463,7 +463,8 @@ public class AppServidor {
 
     /**
      * Monta os produtos (M03) sobre o banco, para as telas de produtos e de novo pedido: a leitura, e o
-     * cadastro e a alteração com a ficha técnica, só para a gestão e com o log de auditoria.
+     * cadastro, a alteração com a ficha técnica e a exclusão do produto sem pedidos, só para a gestão e
+     * com o log de auditoria.
      *
      * @param banco   a persistência do servidor
      * @param relogio de onde vem a hora gravada na auditoria
@@ -473,7 +474,8 @@ public class AppServidor {
         EntityManagerFactory fabrica = banco.fabrica();
         return new ProdutoRemotoImpl(new ProdutoService(new ProdutoHibernateDAO(fabrica)),
                 new EstoqueInsumoServiceImpl(fabrica)::buscarInsumo,
-                new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), auditoria(banco, "produto", relogio));
+                new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), auditoria(banco, "produto", relogio),
+                new PedidoHibernateDAO(fabrica)::listarPedidos);
     }
 
     /**
