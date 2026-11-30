@@ -5,6 +5,7 @@ import coreerp.compras.ComprasRemoto;
 import coreerp.dashboard.DashboardRemoto;
 import coreerp.entrega.EntregaRemoto;
 import coreerp.comum.Rede;
+import coreerp.fiscal.FiscalRemoto;
 import coreerp.fornecedor.FornecedorRemoto;
 import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.importacao.ImportacaoRemoto;
@@ -13,6 +14,7 @@ import coreerp.pagamento.PagamentoRemoto;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.pedido.PedidoRemoto;
 import coreerp.produto.ProdutoRemoto;
+import coreerp.relatorio.RelatorioRemoto;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
 
@@ -171,6 +173,24 @@ public final class ConexaoHost {
      */
     public static ImportacaoRemoto importacao() {
         return remoto(ImportacaoRemoto.class);
+    }
+
+    /**
+     * Os relatórios por período (RF15): margem por pedido e exportação em CSV.
+     *
+     * @return o contrato dos relatórios no servidor
+     */
+    public static RelatorioRemoto relatorios() {
+        return remoto(RelatorioRemoto.class);
+    }
+
+    /**
+     * O resumo fiscal com o imposto estimado (RF09).
+     *
+     * @return o contrato fiscal no servidor
+     */
+    public static FiscalRemoto fiscal() {
+        return remoto(FiscalRemoto.class);
     }
 
     /**

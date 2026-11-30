@@ -28,6 +28,10 @@ import coreerp.fornecedor.service.FornecedorService;
 import coreerp.compras.ComprasRemoto;
 import coreerp.compras.remoto.ComprasRemotoImpl;
 import coreerp.compras.service.ListaDeComprasService;
+import coreerp.fiscal.FiscalRemoto;
+import coreerp.fiscal.remoto.FiscalRemotoImpl;
+import coreerp.fiscal.service.EmissorFiscal;
+import coreerp.fiscal.service.FiscalService;
 import coreerp.importacao.ImportacaoRemoto;
 import coreerp.importacao.remoto.ImportacaoRemotoImpl;
 import coreerp.importacao.service.LeitorDeCsvDeInsumos;
@@ -52,6 +56,9 @@ import coreerp.producao.service.BaixaEstoqueService;
 import coreerp.produto.ProdutoRemoto;
 import coreerp.produto.dao.ProdutoHibernateDAO;
 import coreerp.produto.remoto.ProdutoRemotoImpl;
+import coreerp.relatorio.RelatorioRemoto;
+import coreerp.relatorio.remoto.RelatorioRemotoImpl;
+import coreerp.relatorio.service.RelatorioService;
 import coreerp.produto.service.ProdutoService;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
@@ -195,12 +202,14 @@ public class AppServidor {
             servidor.publicar(InsumoRemoto.class, criarEstoque(banco.get(), relogio));
             servidor.publicar(ComprasRemoto.class, criarCompras(banco.get(), relogio));
             servidor.publicar(ImportacaoRemoto.class, criarImportacao(banco.get(), relogio));
+            servidor.publicar(RelatorioRemoto.class, criarRelatorios(banco.get(), relogio));
+            servidor.publicar(FiscalRemoto.class, criarFiscal(banco.get(), relogio));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas, o painel, os fornecedores, o estoque, as compras e a importação não foram publicados: "
+            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas, o painel, os fornecedores, o estoque, as compras, a importação, os relatórios e o fiscal não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
     }
@@ -301,13 +310,51 @@ public class AppServidor {
      * @return a implementação pronta para publicar
      */
     static DashboardRemotoImpl criarDashboard(Persistencia banco, Clock relogio) {
+        return new DashboardRemotoImpl(criarResultados(banco, relogio), relogio);
+    }
+
+    /**
+     * Monta as contas de resultado (RN05) usadas pelo painel, pelos relatórios e pelo resumo fiscal.
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a data de hoje
+     * @return o serviço de resultado sobre o banco
+     */
+    static ResultadoService criarResultados(Persistencia banco, Clock relogio) {
         EntityManagerFactory fabrica = banco.fabrica();
-        ContaPagarService despesas = new ContaPagarService(new ContaPagarHibernateDAO(fabrica),
-                new FuncionarioHibernateDAO(fabrica), relogio);
-        ResultadoService resultados = new ResultadoService(new PedidoHibernateDAO(fabrica)::listarPedidos,
+        return new ResultadoService(new PedidoHibernateDAO(fabrica)::listarPedidos,
                 new PagamentoHibernateDAO(fabrica)::listarPorPedido, new EntregaHibernateDAO(fabrica)::listarTodas,
-                new ProdutoHibernateDAO(fabrica)::listarTodos, despesas::pagoNoPeriodo);
-        return new DashboardRemotoImpl(resultados, relogio);
+                new ProdutoHibernateDAO(fabrica)::listarTodos, criarDespesas(banco, relogio)::pagoNoPeriodo);
+    }
+
+    private static ContaPagarService criarDespesas(Persistencia banco, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        return new ContaPagarService(new ContaPagarHibernateDAO(fabrica), new FuncionarioHibernateDAO(fabrica), relogio);
+    }
+
+    /**
+     * Monta os relatórios por período (RF15) sobre o banco, com as mesmas contas do painel.
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a data de hoje
+     * @return a implementação pronta para publicar
+     */
+    static RelatorioRemotoImpl criarRelatorios(Persistencia banco, Clock relogio) {
+        return new RelatorioRemotoImpl(new RelatorioService(criarResultados(banco, relogio)));
+    }
+
+    /**
+     * Monta a parte fiscal (RF09, RF21) sobre o banco: o resumo com o imposto estimado. A emissão de
+     * nota fica sem emissor, porque depende do certificado digital e do credenciamento na SEFAZ.
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a data de hoje
+     * @return a implementação pronta para publicar
+     */
+    static FiscalRemotoImpl criarFiscal(Persistencia banco, Clock relogio) {
+        return new FiscalRemotoImpl(new FiscalService(criarResultados(banco, relogio),
+                criarDespesas(banco, relogio)::pagoNoPeriodo, new PedidoHibernateDAO(banco.fabrica())::buscarPorId,
+                EmissorFiscal.NENHUM));
     }
 
     /**

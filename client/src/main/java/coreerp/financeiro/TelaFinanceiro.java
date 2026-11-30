@@ -1,12 +1,19 @@
 package coreerp.financeiro;
 
 import coreerp.comum.RegraDeNegocioException;
+import coreerp.fiscal.FiscalRemoto;
+import coreerp.fiscal.ResumoFiscalDTO;
+import coreerp.pedido.TelaPedidos;
+import coreerp.relatorio.MargemDoPedidoDTO;
+import coreerp.relatorio.RelatorioRemoto;
+import coreerp.relatorio.TipoDeRelatorio;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Tela;
 import coreerp.pagamento.FormaPagamento;
 import coreerp.principal.Sessao;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
+import coreerp.visual.Botao;
 import coreerp.visual.Campos;
 import coreerp.visual.Cartao;
 import coreerp.visual.CartaoIndicador;
@@ -23,6 +30,7 @@ import coreerp.visual.Tema;
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -35,8 +43,13 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.io.File;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.rmi.RemoteException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -57,14 +70,16 @@ import java.util.concurrent.ExecutionException;
  *   <li><b>Contas a pagar e a receber:</b> pendências no topo, indicadores, filtros e a lista
  *       com "Marcar pago" / "Marcar recebido";</li>
  *   <li><b>Fluxo de caixa:</b> entradas e saídas por semana, realizado × previsto, com a reserva mínima;</li>
- *   <li><b>Lucro por pedido:</b> receita − taxas − insumos − entrega − imposto estimado.</li>
+ *   <li><b>Lucro por pedido:</b> receita − taxas − insumos − entrega de cada pedido (RN05), o resumo
+ *       fiscal com o imposto estimado (RF09) e a exportação dos relatórios em CSV (RF15).</li>
  * </ol>
  *
  * <p>As abas 1 e 2 vêm do servidor pelo {@link FinanceiroRemoto}: a lista é recarregada toda vez
  * que a tela abre e depois de cada ação (lançar, pagar, receber, cancelar). As chamadas rodam num
  * {@link SwingWorker}, para a tela não travar esperando a rede. As despesas ficam no banco, e as contas
  * a receber são os pedidos gravados: o valor recebido aqui vira um pagamento do pedido, por isso só
- * aceita as formas dos pedidos. A aba 3 ainda usa dados de exemplo.</p>
+ * aceita as formas dos pedidos. A aba 3 vem do {@link RelatorioRemoto} e do {@link FiscalRemoto}, com as
+ * mesmas contas do Dashboard.</p>
  */
 public class TelaFinanceiro extends JPanel implements Tela {
 
@@ -88,6 +103,26 @@ public class TelaFinanceiro extends JPanel implements Tela {
     }
 
     private final FinanceiroRemoto financeiro = ConexaoHost.financeiro();
+    private final RelatorioRemoto relatorios = ConexaoHost.relatorios();
+    private final FiscalRemoto fiscal = ConexaoHost.fiscal();
+
+    /** A alíquota do imposto estimado, em porcentagem: a 1ª faixa do Simples Nacional para comércio. */
+    static final BigDecimal ALIQUOTA_ESTIMADA = new BigDecimal("6");
+    /** A margem abaixo da qual o pedido aparece em vermelho, em porcentagem. */
+    static final BigDecimal MARGEM_MINIMA = new BigDecimal("40");
+    private static final String ESTE_MES = "Este mês";
+    private static final String MES_PASSADO = "Mês passado";
+    private static final String ULTIMOS_90_DIAS = "Últimos 90 dias";
+    private static final String BOM = "\uFEFF";
+    private final Tabela tabelaLucro = new Tabela("Pedido", "Receita", "Taxas", "Insumos (ficha)", "Entrega", "Lucro", "Margem");
+    private final JLabel rodapeLucro = Blocos.texto("", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2);
+    private final JPanel areaAlertaLucro = new JPanel(new BorderLayout());
+    private final CartaoIndicador receitasDoPeriodo = new CartaoIndicador(Icone.ARROW_DOWN_LEFT, "Receitas", "—", "");
+    private final CartaoIndicador despesasDoPeriodo = new CartaoIndicador(Icone.ARROW_UP_RIGHT, "Despesas pagas", "—", "");
+    private final CartaoIndicador impostoDoPeriodo = new CartaoIndicador(Icone.RECEIPT,
+            "Imposto estimado (" + ALIQUOTA_ESTIMADA + "%)", "—", "");
+    private final CartaoIndicador resultadoDoPeriodo = new CartaoIndicador(Icone.TRENDING_UP, "Resultado", "—", "");
+    private String periodoDoLucro = ESTE_MES;
     private final LocalDate fimDoMes = LocalDate.now().with(TemporalAdjusters.lastDayOfMonth());
 
     private final List<Linha> linhas = new ArrayList<>();
@@ -123,6 +158,7 @@ public class TelaFinanceiro extends JPanel implements Tela {
     @Override
     public void aoAbrir() {
         recarregar();
+        recarregarLucro();
     }
 
     @Override
@@ -680,53 +716,200 @@ public class TelaFinanceiro extends JPanel implements Tela {
     }
 
     // ------------------------------------------------------------------
-    // Aba 3: lucro por pedido (ainda com dados de exemplo)
+    // Aba 3: lucro por pedido, resumo fiscal e relatórios em CSV
     // ------------------------------------------------------------------
 
+    /**
+     * Um período de dias.
+     *
+     * @param inicio o primeiro dia, inclusive
+     * @param fim    o último dia, inclusive
+     */
+    record Periodo(LocalDate inicio, LocalDate fim) {
+    }
+
+    /** O que vem do servidor para a aba de lucro. */
+    private record DadosDoLucro(List<MargemDoPedidoDTO> pedidos, ResumoFiscalDTO resumo) {
+    }
+
     private JComponent criarLucroPorPedido() {
-        Tabela t = new Tabela("Pedido", "Receita", "Taxas", "Insumos (ficha)", "Entrega", "Imposto (6%)", "Lucro", "Margem");
-        t.colunaDireita(1, 2, 3, 4, 5, 6, 7);
-        t.largura(0, 260, false);
-        BigDecimal minimo = new BigDecimal("40"); // alerta abaixo de 40% (configurável)
-        Object[][] pedidos = {
-                {"#1052 · Mariana Souza", "Bolo de festa 2 kg + brigadeiro", "480.00", "4.75", "151.20", "12.00"},
-                {"#1043 · Patrícia Oliveira", "Bolo de casamento 3 andares", "1800.00", "17.82", "612.00", "12.00"},
-                {"#1051 · Beatriz Santos", "6× Bolo de pote", "84.00", "1.15", "47.52", "0.00"},
-                {"#1042 · Carlos Henrique Lima", "2× Brigadeiro gourmet · cento", "380.00", "11.97", "146.80", "0.00"},
-                {"#1047 · Café da Praça ME", "20× Bolo de pote · boleto", "292.00", "3.20", "158.40", "12.00"},
-                {"#1050 · João Pedro Alves", "Torta de limão", "107.00", "1.06", "34.91", "12.00"}};
-        BigDecimal somaReceita = BigDecimal.ZERO, somaLucro = BigDecimal.ZERO;
-        for (Object[] p : pedidos) {
-            BigDecimal receita = new BigDecimal((String) p[2]);
-            BigDecimal taxas = new BigDecimal((String) p[3]);
-            BigDecimal insumos = new BigDecimal((String) p[4]);
-            BigDecimal entrega = new BigDecimal((String) p[5]);
-            BigDecimal imposto = receita.multiply(new BigDecimal("0.06")).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal lucro = receita.subtract(taxas).subtract(insumos).subtract(entrega).subtract(imposto);
-            BigDecimal margem = lucro.multiply(new BigDecimal("100")).divide(receita, 1, RoundingMode.HALF_UP);
-            somaReceita = somaReceita.add(receita);
-            somaLucro = somaLucro.add(lucro);
-            boolean baixa = margem.compareTo(minimo) < 0;
-            t.linha(new Tabela.Duas((String) p[0], (String) p[1]),
-                    Tabela.Texto.valor(Formatos.moeda(receita)),
-                    Tabela.Texto.suave("− " + Formatos.moeda(taxas)),
-                    Tabela.Texto.suave("− " + Formatos.moeda(insumos)),
-                    Tabela.Texto.suave(entrega.signum() == 0 ? "retirada" : "− " + Formatos.moeda(entrega)),
-                    Tabela.Texto.suave("− " + Formatos.moeda(imposto)),
-                    new Tabela.Texto(Formatos.moeda(lucro), baixa ? Tema.ACAO_PERIGO : VERDE, Tema.Peso.SEMINEGRITO),
-                    baixa ? new Tabela.Selo(Formatos.percentual(margem), SeloStatus.Tom.VERMELHO, Icone.TRIANGLE_ALERT)
-                            : new Tabela.Selo(Formatos.percentual(margem), SeloStatus.Tom.VERDE));
-        }
-        BigDecimal margemTotal = somaLucro.multiply(new BigDecimal("100")).divide(somaReceita, 1, RoundingMode.HALF_UP);
-        JLabel totais = Blocos.texto("Total: receita " + Formatos.moeda(somaReceita) + " · lucro " + Formatos.moeda(somaLucro)
-                + " · margem " + Formatos.percentual(margemTotal) + "  ·  alerta abaixo de " + minimo + "%", Tema.Peso.MEDIO, Tema.FS_PEQUENO, Tema.TEXTO_1);
+        tabelaLucro.setRowHeight(60);
+        tabelaLucro.colunaDireita(1, 2, 3, 4, 5, 6);
+        tabelaLucro.largura(0, 280, false).largura(1, 120, false).largura(2, 110, false).largura(3, 130, false)
+                .largura(4, 110, false).largura(5, 120, false).largura(6, 110, true);
+        areaAlertaLucro.setOpaque(false);
+        Segmentado periodo = new Segmentado(t -> {
+            periodoDoLucro = t;
+            recarregarLucro();
+        }, ESTE_MES, MES_PASSADO, ULTIMOS_90_DIAS);
+        Botao exportar = new Botao("Exportar CSV", Icone.DOWNLOAD, Botao.Estilo.SECUNDARIO);
+        exportar.addActionListener(e -> exportarCsv());
         JPanel p = new JPanel(new BorderLayout(0, Tema.SP_5));
         p.setOpaque(false);
         p.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
-        p.add(new Alerta(Alerta.Tipo.INFORMACAO, "Dados de exemplo: o lucro real de cada pedido entra quando os Pedidos e as fichas técnicas estiverem no servidor",
-                "Lucro real = receita − taxa da forma de pagamento − insumos e embalagem pela ficha − entrega − imposto estimado (6% Simples)",
-                null), BorderLayout.NORTH);
-        p.add(t.emCartao(null, totais), BorderLayout.CENTER);
+        p.add(Blocos.coluna(Tema.SP_5, Blocos.esquerdaDireita(periodo, exportar), areaAlertaLucro,
+                Blocos.grade(4, Tema.SP_4, receitasDoPeriodo, despesasDoPeriodo, impostoDoPeriodo, resultadoDoPeriodo)),
+                BorderLayout.NORTH);
+        p.add(tabelaLucro.emCartao(null, rodapeLucro), BorderLayout.CENTER);
         return p;
+    }
+
+    private void recarregarLucro() {
+        Periodo periodo = periodo(periodoDoLucro, LocalDate.now());
+        rodapeLucro.setText("Calculando o lucro dos pedidos no servidor…");
+        new SwingWorker<DadosDoLucro, Void>() {
+            @Override
+            protected DadosDoLucro doInBackground() throws Exception {
+                return new DadosDoLucro(relatorios.margemPorPedido(periodo.inicio(), periodo.fim()),
+                        fiscal.resumo(periodo.inicio(), periodo.fim(), ALIQUOTA_ESTIMADA));
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    mostrarLucro(get(), periodo);
+                } catch (ExecutionException e) {
+                    tabelaLucro.limpar();
+                    Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, "Não foi possível calcular o lucro dos pedidos",
+                            TelaPedidos.mensagemDeFalha(e.getCause()), "Tentar de novo");
+                    alerta.getBotao().addActionListener(ev -> recarregarLucro());
+                    trocarAlertaDoLucro(alerta);
+                    rodapeLucro.setText("Sem conexão com o servidor");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
+    private void trocarAlertaDoLucro(JComponent alerta) {
+        areaAlertaLucro.removeAll();
+        if (alerta != null) {
+            areaAlertaLucro.add(alerta, BorderLayout.CENTER);
+        }
+        areaAlertaLucro.revalidate();
+        areaAlertaLucro.repaint();
+    }
+
+    private void mostrarLucro(DadosDoLucro dados, Periodo periodo) {
+        ResumoFiscalDTO r = dados.resumo();
+        receitasDoPeriodo.mostrar(Formatos.moeda(r.receitas()), "itens e taxas de entrega");
+        despesasDoPeriodo.mostrar(Formatos.moeda(r.despesas()), "contas pagas no período");
+        impostoDoPeriodo.mostrar(Formatos.moeda(r.impostoEstimado()), "estimativa, não é a apuração oficial");
+        resultadoDoPeriodo.mostrar(Formatos.moeda(r.resultado()), "receitas − despesas − imposto");
+        List<MargemDoPedidoDTO> baixas = dados.pedidos().stream()
+                .filter(m -> m.receita().signum() > 0 && m.margem().compareTo(MARGEM_MINIMA) < 0).toList();
+        trocarAlertaDoLucro(baixas.isEmpty() ? null : new Alerta(Alerta.Tipo.ATENCAO, baixas.size()
+                + (baixas.size() == 1 ? " pedido ficou" : " pedidos ficaram") + " com margem abaixo de "
+                + MARGEM_MINIMA + "%", "Confira o preço, a taxa da forma de pagamento e o custo da entrega desses pedidos.",
+                null));
+        tabelaLucro.limpar();
+        BigDecimal somaReceita = BigDecimal.ZERO;
+        BigDecimal somaLucro = BigDecimal.ZERO;
+        for (MargemDoPedidoDTO m : dados.pedidos().reversed()) {
+            somaReceita = somaReceita.add(m.receita());
+            somaLucro = somaLucro.add(m.lucro());
+            boolean baixa = m.receita().signum() > 0 && m.margem().compareTo(MARGEM_MINIMA) < 0;
+            tabelaLucro.linha(new Tabela.Duas("#" + m.idPedido() + " · " + m.cliente(),
+                            Formatos.dataHora(m.dataHoraPedido())),
+                    Tabela.Texto.valor(Formatos.moeda(m.receita())),
+                    Tabela.Texto.suave("− " + Formatos.moeda(m.taxas())),
+                    Tabela.Texto.suave("− " + Formatos.moeda(m.custoInsumos())),
+                    Tabela.Texto.suave(m.custoEntrega().signum() == 0 ? "—" : "− " + Formatos.moeda(m.custoEntrega())),
+                    new Tabela.Texto(Formatos.moeda(m.lucro()), baixa ? Tema.ACAO_PERIGO : VERDE, Tema.Peso.SEMINEGRITO),
+                    baixa ? new Tabela.Selo(Formatos.percentual(m.margem()), SeloStatus.Tom.VERMELHO, Icone.TRIANGLE_ALERT)
+                            : new Tabela.Selo(Formatos.percentual(m.margem()), SeloStatus.Tom.VERDE));
+        }
+        String margemTotal = somaReceita.signum() == 0 ? "—" : Formatos.percentual(
+                somaLucro.multiply(new BigDecimal("100")).divide(somaReceita, 1, RoundingMode.HALF_UP));
+        rodapeLucro.setText(dados.pedidos().size() + (dados.pedidos().size() == 1 ? " pedido" : " pedidos") + " de "
+                + Formatos.data(periodo.inicio()) + " a " + Formatos.data(periodo.fim()) + "  ·  receita "
+                + Formatos.moeda(somaReceita) + "  ·  lucro " + Formatos.moeda(somaLucro) + "  ·  margem " + margemTotal
+                + "  ·  imposto estimado com " + ALIQUOTA_ESTIMADA + "% (Simples Nacional, 1ª faixa)");
+        tabelaLucro.repaint();
+    }
+
+    private void exportarCsv() {
+        TipoDeRelatorio[] tipos = TipoDeRelatorio.values();
+        String[] nomes = Arrays.stream(tipos).map(TelaFinanceiro::nomeDoRelatorio).toArray(String[]::new);
+        Object escolhido = JOptionPane.showInputDialog(this, "Qual relatório exportar (" + periodoDoLucro.toLowerCase(PT_BR)
+                + ")?", "Exportar CSV", JOptionPane.QUESTION_MESSAGE, null, nomes, nomes[0]);
+        if (escolhido == null) {
+            return;
+        }
+        TipoDeRelatorio tipo = tipos[Arrays.asList(nomes).indexOf(escolhido)];
+        Periodo periodo = periodo(periodoDoLucro, LocalDate.now());
+        JFileChooser destino = new JFileChooser();
+        destino.setDialogTitle("Salvar o relatório");
+        destino.setSelectedFile(new File(nomeDoArquivo(tipo, periodo)));
+        if (destino.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        Path arquivo = comExtensaoCsv(destino.getSelectedFile().toPath());
+        try {
+            String csv = relatorios.exportarCsv(tipo, periodo.inicio(), periodo.fim());
+            Files.writeString(arquivo, BOM + csv, StandardCharsets.UTF_8);
+            JOptionPane.showMessageDialog(this, "Relatório salvo em " + arquivo + ".", "Exportar CSV",
+                    JOptionPane.INFORMATION_MESSAGE);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "Não deu para salvar o arquivo: " + e.getMessage(), "Exportar CSV",
+                    JOptionPane.WARNING_MESSAGE);
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Exportar CSV", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    /**
+     * Os dias de cada opção de período da aba de lucro.
+     *
+     * @param opcao "Este mês", "Mês passado" ou "Últimos 90 dias"
+     * @param hoje  a data de hoje
+     * @return o início e o fim do período
+     */
+    static Periodo periodo(String opcao, LocalDate hoje) {
+        return switch (opcao) {
+            case MES_PASSADO -> {
+                LocalDate inicio = hoje.minusMonths(1).withDayOfMonth(1);
+                yield new Periodo(inicio, inicio.with(TemporalAdjusters.lastDayOfMonth()));
+            }
+            case ULTIMOS_90_DIAS -> new Periodo(hoje.minusDays(89), hoje);
+            default -> new Periodo(hoje.withDayOfMonth(1), hoje);
+        };
+    }
+
+    /**
+     * O nome do relatório na tela.
+     *
+     * @param tipo o relatório
+     * @return ex.: "Lucro por pedido"
+     */
+    static String nomeDoRelatorio(TipoDeRelatorio tipo) {
+        return switch (tipo) {
+            case VENDAS_POR_PRODUTO -> "Vendas, CMV e margem por produto";
+            case MARGEM_POR_PEDIDO -> "Lucro e margem por pedido";
+            case VENDAS_POR_DIA -> "Faturamento e lucro bruto por dia";
+        };
+    }
+
+    /**
+     * O nome sugerido para o arquivo exportado.
+     *
+     * @param tipo    o relatório
+     * @param periodo o período
+     * @return ex.: {@code "margem-por-pedido_2026-11-01_a_2026-11-30.csv"}
+     */
+    static String nomeDoArquivo(TipoDeRelatorio tipo, Periodo periodo) {
+        return tipo.getNomeDoArquivo() + "_" + periodo.inicio() + "_a_" + periodo.fim() + ".csv";
+    }
+
+    /**
+     * Garante a extensão {@code .csv} no arquivo escolhido.
+     *
+     * @param arquivo o caminho escolhido
+     * @return o mesmo caminho, com {@code .csv} no fim se faltava
+     */
+    static Path comExtensaoCsv(Path arquivo) {
+        String nome = arquivo.getFileName().toString();
+        return nome.toLowerCase(Locale.ROOT).endsWith(".csv") ? arquivo : arquivo.resolveSibling(nome + ".csv");
     }
 }
