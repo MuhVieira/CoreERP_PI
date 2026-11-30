@@ -91,6 +91,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BiConsumer;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -225,7 +226,7 @@ public class AppServidor {
             servidor.publicar(PedidoRemoto.class, criarPedidos(banco.get(), pedidos, pagamentos));
             servidor.publicar(PagamentoRemoto.class, new PagamentoRemotoImpl(pagamentos));
             servidor.publicar(ParametroRemoto.class, new ParametroRemotoImpl(parametros));
-            servidor.publicar(ProdutoRemoto.class, criarProdutos(banco.get()));
+            servidor.publicar(ProdutoRemoto.class, criarProdutos(banco.get(), relogio));
             servidor.publicar(ClienteRemoto.class, criarClientes(banco.get(), relogio));
             servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(banco.get(), pagamentos, relogio));
             servidor.publicar(EntregaRemoto.class, criarEntregas(banco.get(), pedidos, relogio));
@@ -459,13 +460,31 @@ public class AppServidor {
     }
 
     /**
-     * Monta a leitura dos produtos (M03) sobre o banco, para as telas de produtos e de novo pedido.
+     * Monta os produtos (M03) sobre o banco, para as telas de produtos e de novo pedido: a leitura, e o
+     * cadastro e a alteração com a ficha técnica, só para a gestão e com o log de auditoria.
      *
-     * @param banco a persistência do servidor
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a hora gravada na auditoria
      * @return a implementação pronta para publicar
      */
-    static ProdutoRemotoImpl criarProdutos(Persistencia banco) {
-        return new ProdutoRemotoImpl(new ProdutoService(new ProdutoHibernateDAO(banco.fabrica())));
+    static ProdutoRemotoImpl criarProdutos(Persistencia banco, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        return new ProdutoRemotoImpl(new ProdutoService(new ProdutoHibernateDAO(fabrica)),
+                new EstoqueInsumoServiceImpl(fabrica)::buscarInsumo,
+                new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), auditoria(banco, "produto", relogio));
+    }
+
+    /**
+     * Grava uma linha no log de auditoria numa transação própria (RF18).
+     *
+     * @param banco   a persistência do servidor
+     * @param tabela  a tabela afetada
+     * @param relogio de onde vem a hora gravada
+     * @return recebe o identificador de quem fez e o que fez
+     */
+    static BiConsumer<Integer, String> auditoria(Persistencia banco, String tabela, Clock relogio) {
+        return (idFuncionario, acao) -> banco.executarEmTransacao(em -> em.persist(new LogAuditoria(
+                em.find(Funcionario.class, idFuncionario), acao, tabela, LocalDateTime.now(relogio))));
     }
 
     /**
@@ -520,8 +539,7 @@ public class AppServidor {
      */
     static BackupRemotoImpl criarBackup(Persistencia banco, BackupService backup, Clock relogio) {
         return new BackupRemotoImpl(backup, new ConferenciaDePapel(new FuncionarioHibernateDAO(banco.fabrica())),
-                (idFuncionario, acao) -> banco.executarEmTransacao(em -> em.persist(new LogAuditoria(
-                        em.find(Funcionario.class, idFuncionario), acao, "banco", LocalDateTime.now(relogio)))));
+                auditoria(banco, "banco", relogio));
     }
 
     /**

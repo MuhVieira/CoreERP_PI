@@ -7,9 +7,10 @@ import java.util.List;
 /**
  * Contrato dos produtos (M03) para as estações, implementado no servidor.
  *
- * <p>Por enquanto só leitura: a tela de novo pedido escolhe os itens por aqui e a tela de
- * produtos mostra o catálogo com o custo pela ficha técnica. O preço que vale no pedido é o que
- * o servidor lê no registro, não o que a estação mostrou.</p>
+ * <p>A tela de novo pedido escolhe os itens por aqui e a tela de produtos mostra o catálogo com o
+ * custo pela ficha técnica, cadastra e altera produtos com a ficha (só Administrativo e Super
+ * Admin). O preço que vale no pedido é o que o servidor lê no registro, não o que a estação
+ * mostrou; mudar o preço depois não muda os pedidos já registrados (RN14).</p>
  */
 public interface ProdutoRemoto extends Remote {
 
@@ -30,4 +31,30 @@ public interface ProdutoRemoto extends Remote {
      *                         avisa se o produto não existir
      */
     List<ItemDaFichaDTO> fichaTecnica(int idProduto) throws RemoteException;
+
+    /**
+     * Cadastra um produto com a ficha técnica (M03, RF02).
+     *
+     * @param idQuemFaz o usuário logado, que precisa ser Administrativo ou Super Admin
+     * @param novo      o nome, o preço e os insumos da ficha
+     * @return o produto gravado, com o custo pela ficha
+     * @throws RemoteException se a rede falhar; uma {@link coreerp.comum.RegraDeNegocioException} avisa se
+     *                         quem faz não puder, se o nome faltar ou já existir, se o preço não for
+     *                         maior que zero, ou se um insumo da ficha não existir, se repetir ou
+     *                         tiver quantidade zero
+     */
+    ProdutoDTO cadastrarProduto(long idQuemFaz, NovoProdutoDTO novo) throws RemoteException;
+
+    /**
+     * Altera o nome, o preço e a ficha técnica de um produto. A ficha nova substitui a anterior; os
+     * pedidos já registrados mantêm o preço da época (RN14).
+     *
+     * @param idQuemFaz o usuário logado, que precisa ser Administrativo ou Super Admin
+     * @param idProduto o produto
+     * @param dados     o nome, o preço e os insumos da ficha
+     * @return o produto como ficou gravado
+     * @throws RemoteException se a rede falhar; uma {@link coreerp.comum.RegraDeNegocioException} avisa
+     *                         nos mesmos casos do cadastro ou se o produto não existir
+     */
+    ProdutoDTO atualizarProduto(long idQuemFaz, int idProduto, NovoProdutoDTO dados) throws RemoteException;
 }

@@ -3,9 +3,12 @@ package coreerp.produto;
 import coreerp.dashboard.DashboardRemoto;
 import coreerp.dashboard.ProdutoVendidoDTO;
 import coreerp.estoque.TelaEstoque;
+import coreerp.insumo.InsumoDTO;
+import coreerp.insumo.InsumoRemoto;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.pedido.TelaPedidos;
 import coreerp.principal.ConexaoHost;
+import coreerp.principal.Sessao;
 import coreerp.principal.Tela;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
@@ -44,7 +47,9 @@ import java.util.stream.Collectors;
  *
  * <p>A margem é calculada assim: (preço − custo da ficha) ÷ preço. Produto com margem abaixo da
  * margem mínima da loja (Configurações › Loja, 55% se ninguém mudou) aparece em vermelho e no alerta
- * do topo. "Ver ficha" abre os insumos do produto, do que mais pesa no custo para o que menos pesa.</p>
+ * do topo. "Ver ficha" abre os insumos do produto, do que mais pesa no custo para o que menos pesa,
+ * e dali o produto pode ser alterado. "Novo produto" cadastra o produto com a ficha técnica; o
+ * servidor confere o papel (só a gestão) e grava no log de auditoria.</p>
  */
 public class TelaProdutos extends JPanel implements Tela {
 
@@ -54,6 +59,7 @@ public class TelaProdutos extends JPanel implements Tela {
     private final ProdutoRemoto remoto;
     private final DashboardRemoto painel;
     private final ParametroRemoto parametros;
+    private final InsumoRemoto insumos;
     private BigDecimal margemMinima = new BigDecimal("55");
     private final List<ProdutoDTO> todos = new ArrayList<>();
     private final List<ProdutoDTO> mostrados = new ArrayList<>();
@@ -67,7 +73,7 @@ public class TelaProdutos extends JPanel implements Tela {
 
     /** Monta a tela. O catálogo só é buscado em {@link #aoAbrir()}. */
     public TelaProdutos() {
-        this(ConexaoHost.produtos(), ConexaoHost.dashboard(), ConexaoHost.parametros());
+        this(ConexaoHost.produtos(), ConexaoHost.dashboard(), ConexaoHost.parametros(), ConexaoHost.estoque());
     }
 
     /**
@@ -76,12 +82,14 @@ public class TelaProdutos extends JPanel implements Tela {
      * @param remoto     de onde vêm os produtos e as fichas
      * @param painel     de onde vem o que foi vendido no mês
      * @param parametros de onde vem a margem mínima da loja
+     * @param insumos    de onde vêm os insumos para montar a ficha técnica
      */
-    TelaProdutos(ProdutoRemoto remoto, DashboardRemoto painel, ParametroRemoto parametros) {
+    TelaProdutos(ProdutoRemoto remoto, DashboardRemoto painel, ParametroRemoto parametros, InsumoRemoto insumos) {
         super(new BorderLayout(0, Tema.SP_5));
         this.remoto = remoto;
         this.painel = painel;
         this.parametros = parametros;
+        this.insumos = insumos;
         setOpaque(false);
         areaAlerta.setOpaque(false);
         areaChips.setOpaque(false);
@@ -106,10 +114,10 @@ public class TelaProdutos extends JPanel implements Tela {
         rodape.setText("Buscando os produtos no servidor...");
     }
 
-    /** O cadastro de produtos e fichas fica fora desta versão: o cabeçalho não mostra o botão. */
+    /** Botão "Novo produto" do cabeçalho: cadastra o produto com a ficha técnica. */
     @Override
-    public boolean mostrarAcaoPrincipal() {
-        return false;
+    public void acaoPrincipal() {
+        editar(null, List.of());
     }
 
     /** Toda vez que a tela abre, o catálogo e as vendas do mês são buscados de novo. */
@@ -284,6 +292,55 @@ public class TelaProdutos extends JPanel implements Tela {
         conteudo.add(rolagem, BorderLayout.CENTER);
         conteudo.add(new JLabel("Preço " + Formatos.moeda(p.precoUnitario()) + "  ·  custo pela ficha "
                 + Formatos.moeda(p.custoFicha()) + "  ·  margem " + Formatos.percentual(margem(p))), BorderLayout.SOUTH);
-        JOptionPane.showMessageDialog(this, conteudo, "Ficha técnica · " + p.nome(), JOptionPane.PLAIN_MESSAGE);
+        String[] opcoes = {"Alterar produto", "Fechar"};
+        int escolha = JOptionPane.showOptionDialog(this, conteudo, "Ficha técnica · " + p.nome(),
+                JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, opcoes, opcoes[1]);
+        if (escolha == 0) {
+            editar(p, ficha);
+        }
+    }
+
+    /**
+     * Abre o formulário do produto e manda ao servidor até gravar ou desistir.
+     *
+     * @param produto o produto a alterar, ou {@code null} para cadastrar um novo
+     * @param ficha   a ficha atual do produto, ou uma lista vazia
+     */
+    private void editar(ProdutoDTO produto, List<ItemDaFichaDTO> ficha) {
+        String titulo = produto == null ? "Novo produto" : "Alterar " + produto.nome();
+        List<InsumoDTO> cadastrados;
+        try {
+            cadastrados = insumos.listarInsumos();
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), titulo, JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        FormularioDeProduto formulario = new FormularioDeProduto(cadastrados, produto, ficha);
+        while (true) {
+            int resposta = JOptionPane.showConfirmDialog(this, formulario, titulo, JOptionPane.OK_CANCEL_OPTION,
+                    JOptionPane.PLAIN_MESSAGE);
+            if (resposta != JOptionPane.OK_OPTION) {
+                return;
+            }
+            FormularioDeProduto.Leitura leitura = formulario.ler();
+            if (leitura.erro() != null) {
+                JOptionPane.showMessageDialog(this, leitura.erro(), "Confira o produto", JOptionPane.WARNING_MESSAGE);
+                continue;
+            }
+            try {
+                ProdutoDTO gravado = produto == null
+                        ? remoto.cadastrarProduto(Sessao.idDoUsuario(), leitura.produto())
+                        : remoto.atualizarProduto(Sessao.idDoUsuario(), produto.id(), leitura.produto());
+                JOptionPane.showMessageDialog(this, gravado.nome() + (produto == null ? " cadastrado" : " alterado")
+                        + ": preço " + Formatos.moeda(gravado.precoUnitario()) + ", custo pela ficha "
+                        + Formatos.moeda(gravado.custoFicha()) + ", margem " + Formatos.percentual(margem(gravado))
+                        + (produto == null ? "." : ".\nOs pedidos já registrados mantêm o preço da época."),
+                        titulo, JOptionPane.INFORMATION_MESSAGE);
+                recarregar();
+                return;
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), titulo, JOptionPane.WARNING_MESSAGE);
+            }
+        }
     }
 }

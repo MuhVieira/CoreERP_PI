@@ -528,7 +528,7 @@ public class TelaEstoque extends JPanel implements Tela {
      * @param texto o que foi digitado, ex.: "1.500" ou "2,5"
      * @return o número, ou {@code null} se estiver vazio ou não for um número maior que zero
      */
-    static BigDecimal lerNumero(String texto) {
+    public static BigDecimal lerNumero(String texto) {
         if (texto == null || texto.isBlank()) {
             return null;
         }
