@@ -3,6 +3,14 @@ package coreerp.financeiro.model;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.financeiro.CategoriaDespesa;
 import coreerp.financeiro.SituacaoConta;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -14,21 +22,63 @@ import java.time.LocalDate;
  * se a mudança é permitida. Uma conta nunca é apagada: lançamento errado é cancelado
  * com motivo, e continua na lista.</p>
  *
- * <p>As anotações do Hibernate entram quando o banco estiver ligado no servidor.</p>
+ * <p>Gravada na tabela {@code despesa}: a descrição fica em {@code tipo_despesa}, e o setor e o
+ * funcionário que lançou, obrigatórios no banco, são definidos pelo {@code ContaPagarService}.
+ * A situação {@link SituacaoConta#ATRASADA} nunca é gravada: ela é calculada pela data.</p>
  */
+@Entity
+@Table(name = "despesa")
 public class ContaPagar {
 
-    private long id;
+    /** Tamanho da coluna {@code tipo_despesa}, onde fica a descrição. */
+    public static final int TAMANHO_DA_DESCRICAO = 50;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id_despesa")
+    private Integer id;
+
+    @Column(name = "id_setor", nullable = false)
+    private int idSetor;
+
+    @Column(name = "id_funcionario", nullable = false)
+    private int idFuncionario;
+
+    @Column(name = "tipo_despesa", nullable = false, length = TAMANHO_DA_DESCRICAO)
     private String descricao;
+
+    @Column(name = "favorecido", length = 120)
     private String favorecido;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "categoria", length = 30)
     private CategoriaDespesa categoria;
+
+    @Column(name = "valor_despesa", nullable = false, precision = 12, scale = 2)
     private BigDecimal valor;
+
+    @Column(name = "data_vencimento", nullable = false)
     private LocalDate vencimento;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status_despesa", nullable = false, length = 20)
     private SituacaoConta situacao = SituacaoConta.PENDENTE;
+
+    @Column(name = "data_pagamento")
     private LocalDate pagaEm;
+
+    @Column(name = "forma_pagamento", length = 30)
     private String formaPagamento;
+
+    @Column(name = "comprovante", length = 200)
     private String comprovante;
+
+    @Column(name = "motivo_cancelamento", length = 200)
     private String motivoCancelamento;
+
+    /** Construtor exigido pelo Hibernate. */
+    protected ContaPagar() {
+    }
 
     /**
      * Cria uma conta pendente. Os dados são conferidos pelo {@code ContaPagarService}.
@@ -105,12 +155,41 @@ public class ContaPagar {
 
     /** @return o identificador da conta */
     public long getId() {
-        return id;
+        return id == null ? 0 : id;
     }
 
     /** @param id o identificador, definido pelo DAO ao salvar */
     public void setId(long id) {
-        this.id = id;
+        this.id = (int) id;
+    }
+
+    /**
+     * Devolve o setor da despesa ({@code despesa.id_setor}).
+     *
+     * @return o identificador do setor
+     */
+    public int getIdSetor() {
+        return idSetor;
+    }
+
+    /**
+     * Devolve quem lançou a despesa ({@code despesa.id_funcionario}).
+     *
+     * @return o identificador do funcionário
+     */
+    public int getIdFuncionario() {
+        return idFuncionario;
+    }
+
+    /**
+     * Define o setor e quem lançou a despesa, obrigatórios no banco.
+     *
+     * @param idSetor       o setor da despesa
+     * @param idFuncionario quem lançou
+     */
+    public void definirResponsaveis(int idSetor, int idFuncionario) {
+        this.idSetor = idSetor;
+        this.idFuncionario = idFuncionario;
     }
 
     /** @return o que é a conta */
@@ -125,7 +204,7 @@ public class ContaPagar {
 
     /** @return a categoria da despesa */
     public CategoriaDespesa getCategoria() {
-        return categoria;
+        return categoria == null ? CategoriaDespesa.SEM_CATEGORIA : categoria;
     }
 
     /** @return o valor da conta */

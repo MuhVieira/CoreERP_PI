@@ -212,6 +212,11 @@ CREATE TABLE despesa (
     status_despesa   VARCHAR(20)   NOT NULL DEFAULT 'PENDENTE',
     data_vencimento  DATE          NOT NULL,
     data_pagamento   DATE,                  -- vazia até ser paga
+    categoria        VARCHAR(30),           -- categoria da tela do Financeiro (RF03)
+    favorecido       VARCHAR(120),          -- quem recebe o pagamento
+    forma_pagamento  VARCHAR(30),           -- como foi paga
+    comprovante      VARCHAR(200),          -- nome do arquivo do comprovante
+    motivo_cancelamento VARCHAR(200),       -- por que foi cancelada
     CONSTRAINT pk_despesa PRIMARY KEY (id_despesa),
     CONSTRAINT fk_despesa_setor FOREIGN KEY (id_setor)
         REFERENCES setor (id_setor),

@@ -224,15 +224,15 @@ INSERT INTO producao_pedido (id_pedido, id_funcionario, funcao, data_hora) VALUE
     (8, 2, 'Auxiliar de produção', '2026-11-13 07:30');
 
 -- Despesas
-INSERT INTO despesa (id_setor, id_funcionario, valor_despesa, tipo_despesa, status_despesa, data_vencimento, data_pagamento) VALUES
-    (4, 3, 2400.00, 'Aluguel', 'PAGA', '2026-11-05', '2026-11-04'),
-    (4, 3, 487.30, 'Energia elétrica', 'PAGA', '2026-11-10', '2026-11-09'),
-    (4, 3, 142.80, 'Água e esgoto', 'PAGA', '2026-11-12', '2026-11-12'),
-    (4, 3, 119.90, 'Internet', 'PENDENTE', '2026-11-20', NULL),
-    (1, 1, 185.00, 'Gás de cozinha', 'PAGA', '2026-11-03', '2026-11-03'),
-    (1, 1, 350.00, 'Manutenção do forno', 'PENDENTE', '2026-11-25', NULL),
-    (3, 3, 210.00, 'Combustível das entregas', 'PAGA', '2026-11-08', '2026-11-08'),
-    (2, 2, 90.00, 'Material de divulgação', 'CANCELADA', '2026-11-15', NULL);
+INSERT INTO despesa (id_setor, id_funcionario, valor_despesa, tipo_despesa, status_despesa, data_vencimento, data_pagamento, categoria, favorecido, forma_pagamento, motivo_cancelamento) VALUES
+    (4, 3, 2400.00, 'Aluguel', 'PAGA', '2026-11-05', '2026-11-04', 'ALUGUEL', 'Imobiliária Central', 'Boleto', NULL),
+    (4, 3, 487.30, 'Energia elétrica', 'PAGA', '2026-11-10', '2026-11-09', 'ENERGIA', 'CPFL', 'Boleto', NULL),
+    (4, 3, 142.80, 'Água e esgoto', 'PAGA', '2026-11-12', '2026-11-12', 'AGUA', 'SAAE Indaiatuba', 'Pix', NULL),
+    (4, 3, 119.90, 'Internet', 'PENDENTE', '2026-11-20', NULL, 'INTERNET', 'Vivo', NULL, NULL),
+    (1, 1, 185.00, 'Gás de cozinha', 'PAGA', '2026-11-03', '2026-11-03', 'GAS', 'Distribuidora de gás', 'Dinheiro', NULL),
+    (1, 1, 350.00, 'Manutenção do forno', 'PENDENTE', '2026-11-25', NULL, 'OUTRAS', 'Assistência técnica', NULL, NULL),
+    (3, 3, 210.00, 'Combustível das entregas', 'PAGA', '2026-11-08', '2026-11-08', 'ENTREGAS', 'Posto Indaiatuba', 'Pix', NULL),
+    (2, 2, 90.00, 'Material de divulgação', 'CANCELADA', '2026-11-15', NULL, 'OUTRAS', 'Gráfica', NULL, 'Campanha adiada');
 
 -- Logs de auditoria
 INSERT INTO log_auditoria (id_funcionario, acao_realizada, tabela_afetada, data_hora) VALUES

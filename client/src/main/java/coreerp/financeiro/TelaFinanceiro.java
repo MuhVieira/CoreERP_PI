@@ -3,6 +3,8 @@ package coreerp.financeiro;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Tela;
+import coreerp.pagamento.FormaPagamento;
+import coreerp.principal.Sessao;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
 import coreerp.visual.Campos;
@@ -42,6 +44,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.TemporalAdjusters;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -59,8 +62,9 @@ import java.util.concurrent.ExecutionException;
  *
  * <p>As abas 1 e 2 vêm do servidor pelo {@link FinanceiroRemoto}: a lista é recarregada toda vez
  * que a tela abre e depois de cada ação (lançar, pagar, receber, cancelar). As chamadas rodam num
- * {@link SwingWorker}, para a tela não travar esperando a rede. A aba 3 ainda usa dados de
- * exemplo, porque depende dos Pedidos e das fichas técnicas no servidor.</p>
+ * {@link SwingWorker}, para a tela não travar esperando a rede. As despesas ficam no banco, e as contas
+ * a receber são os pedidos gravados: o valor recebido aqui vira um pagamento do pedido, por isso só
+ * aceita as formas dos pedidos. A aba 3 ainda usa dados de exemplo.</p>
  */
 public class TelaFinanceiro extends JPanel implements Tela {
 
@@ -68,6 +72,8 @@ public class TelaFinanceiro extends JPanel implements Tela {
     private static final DateTimeFormatter DATA_DIGITADA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter DIA_CURTO = DateTimeFormatter.ofPattern("EEE", PT_BR);
     private static final String[] FORMAS = {"Pix", "Boleto", "Dinheiro", "Cartão de débito", "Cartão de crédito", "Transferência"};
+    private static final String[] FORMAS_DOS_PEDIDOS = Arrays.stream(FormaPagamento.values())
+            .map(FormaPagamento::getNomeExibicao).toArray(String[]::new);
     private static final Color VERDE = new Color(0x166534);
     private static final Color MARROM = new Color(0x8A3B0A);
 
@@ -465,14 +471,18 @@ public class TelaFinanceiro extends JPanel implements Tela {
                 "Pagar " + Formatos.moeda(l.valor()) + " de \"" + l.descricao() + "\".\nForma de pagamento:",
                 "Marcar pago", JOptionPane.QUESTION_MESSAGE, null, FORMAS, FORMAS[0]);
         if (forma != null) {
-            executar("Marcar pago", () -> financeiro.pagarConta(l.id(), (String) forma));
+            executar("Marcar pago", () -> financeiro.pagarConta(idDoUsuario(), l.id(), (String) forma));
         }
+    }
+
+    private static long idDoUsuario() {
+        return Sessao.usuario() == null ? 0 : Sessao.usuario().id();
     }
 
     private void receber(Linha l) {
         JTextField valor = Digitacao.valor(Campos.estilizar(
                 new JTextField(Formatos.moeda(l.saldo()).replace("R$", "").trim()), "0,00"));
-        JComboBox<String> forma = new JComboBox<>(FORMAS);
+        JComboBox<String> forma = new JComboBox<>(FORMAS_DOS_PEDIDOS);
         JPanel campos = new JPanel(new GridLayout(0, 1, 0, 4));
         campos.add(new JLabel("Receber de \"" + l.descricao() + "\". Saldo: " + Formatos.moeda(l.saldo())));
         campos.add(Campos.rotulo("Valor recebido (pode ser só uma parte)"));
@@ -504,14 +514,14 @@ public class TelaFinanceiro extends JPanel implements Tela {
         campos.add(campoMotivo);
         if (confirmar(campos, "Cancelar lançamento", "Cancelar lançamento")) {
             String motivo = campoMotivo.getText().trim();
-            executar("Cancelar lançamento", () -> financeiro.cancelarConta(l.id(), motivo));
+            executar("Cancelar lançamento", () -> financeiro.cancelarConta(idDoUsuario(), l.id(), motivo));
         }
     }
 
     /** Botão "Lançar despesa" do cabeçalho: abre o formulário e manda para o servidor. */
     @Override
     public void acaoPrincipal() {
-        JTextField descricao = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: Energia · novembro"), 80);
+        JTextField descricao = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: Energia · novembro"), 50);
         JTextField favorecido = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: Enel (opcional)"), 80);
         JComboBox<CategoriaDespesa> categoria = new JComboBox<>(CategoriaDespesa.values());
         categoria.setSelectedItem(CategoriaDespesa.SEM_CATEGORIA);
@@ -555,7 +565,7 @@ public class TelaFinanceiro extends JPanel implements Tela {
             if (erro == null) {
                 NovaDespesaDTO nova = new NovaDespesaDTO(descricao.getText(), favorecido.getText(),
                         (CategoriaDespesa) categoria.getSelectedItem(), v, venc, comprovante.getText());
-                executar("Lançar despesa", () -> financeiro.lancarDespesa(nova));
+                executar("Lançar despesa", () -> financeiro.lancarDespesa(idDoUsuario(), nova));
                 return;
             }
             JOptionPane.showMessageDialog(this, erro, "Lançar despesa", JOptionPane.WARNING_MESSAGE);

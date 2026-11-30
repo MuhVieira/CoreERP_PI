@@ -47,7 +47,7 @@ class FluxoDeCaixaServiceTest {
     /** Lança uma conta a pagar e, se {@code pagaEm} não for nulo, paga nesse dia. */
     private void contaPagar(String valor, LocalDate vencimento, LocalDate pagaEm) {
         ContaPagar conta = new ContaPagar("Conta", null, CategoriaDespesa.OUTRAS, new BigDecimal(valor), vencimento);
-        pagarDAO.salvar(conta);
+        pagarDAO.salvar(conta, null);
         if (pagaEm != null) {
             conta.pagar(pagaEm, "Pix");
         }
@@ -134,7 +134,7 @@ class FluxoDeCaixaServiceTest {
     @Test
     void contaCanceladaNaoEntra() {
         ContaPagar conta = new ContaPagar("Conta", null, CategoriaDespesa.OUTRAS, new BigDecimal("999.00"), HOJE);
-        pagarDAO.salvar(conta);
+        pagarDAO.salvar(conta, null);
         conta.cancelar("Lançada errado");
 
         FluxoDeCaixaDTO r = fluxo.calcular(INICIO, FIM);

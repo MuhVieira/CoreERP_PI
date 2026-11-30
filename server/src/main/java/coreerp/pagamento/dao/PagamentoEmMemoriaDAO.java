@@ -41,4 +41,11 @@ public class PagamentoEmMemoriaDAO implements PagamentoDAO {
                 .thenComparingInt(Pagamento::getIdPagamento));
         return doPedido;
     }
+
+    @Override
+    public List<Pagamento> listarTodos() {
+        List<Pagamento> todos = new ArrayList<>(pagamentos);
+        todos.sort(Comparator.comparing(Pagamento::getDataHoraPagamento).thenComparingInt(Pagamento::getIdPagamento));
+        return todos;
+    }
 }

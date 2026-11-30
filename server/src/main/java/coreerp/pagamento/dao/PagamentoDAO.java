@@ -26,4 +26,11 @@ public interface PagamentoDAO {
      * @return os pagamentos do pedido, ou uma lista vazia se não houver nenhum
      */
     List<Pagamento> listarPorPedido(int idPedido);
+
+    /**
+     * Lista todos os pagamentos registrados, para o Financeiro (contas a receber e fluxo de caixa).
+     *
+     * @return os pagamentos, do mais antigo para o mais novo
+     */
+    List<Pagamento> listarTodos();
 }

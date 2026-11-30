@@ -83,10 +83,10 @@ class ServidorRmiTest {
     }
 
     @Test
-    void semBancoNaoPublicaOLogin() throws Exception {
+    void semBancoNaoPublicaNenhumModulo() throws Exception {
         AppServidor.publicarModulos(servidor, Optional.empty());
 
-        assertEquals(List.of("FinanceiroRemoto"), servidor.nomesPublicados());
+        assertEquals(List.of(), servidor.nomesPublicados());
     }
 
     @Test

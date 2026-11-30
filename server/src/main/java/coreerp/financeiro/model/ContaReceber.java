@@ -48,6 +48,36 @@ public class ContaReceber {
     }
 
     /**
+     * Monta a conta a receber de um pedido gravado, com os pagamentos que ele já tem (RF04).
+     *
+     * <p>Os pagamentos entram sem passar pelas regras de {@link #receber}, porque já foram aceitos
+     * quando foram registrados. Se eles somarem mais que o total (a taxa de entrega é paga junto e
+     * não entra no total dos itens), o saldo fica zero.</p>
+     *
+     * @param idPedido    o número do pedido, que também é o número da conta
+     * @param cliente     o nome do cliente
+     * @param descricao   o que é a conta
+     * @param valorTotal  o total do pedido
+     * @param vencimento  quando o saldo deve ser recebido: a data combinada da entrega ou da retirada
+     * @param recebidos   os pagamentos do pedido, do mais antigo para o mais novo
+     * @param cancelado   se o pedido foi cancelado
+     * @return a conta, paga quando não sobra saldo e cancelada quando o pedido foi cancelado
+     */
+    public static ContaReceber doPedido(int idPedido, String cliente, String descricao, BigDecimal valorTotal,
+                                        LocalDate vencimento, List<Recebimento> recebidos, boolean cancelado) {
+        ContaReceber conta = new ContaReceber(idPedido, cliente, descricao, valorTotal, vencimento);
+        conta.setId(idPedido);
+        conta.recebimentos.addAll(recebidos);
+        if (cancelado) {
+            conta.situacao = SituacaoConta.CANCELADA;
+            conta.motivoCancelamento = "Pedido cancelado";
+        } else if (conta.getSaldo().signum() == 0) {
+            conta.situacao = SituacaoConta.PAGA;
+        }
+        return conta;
+    }
+
+    /**
      * Registra um valor recebido.
      *
      * @param valor          quanto foi recebido, maior que zero e no máximo o saldo
@@ -116,7 +146,7 @@ public class ContaReceber {
         if (situacao == SituacaoConta.CANCELADA) {
             return BigDecimal.ZERO;
         }
-        return valorTotal.subtract(getValorRecebido());
+        return valorTotal.subtract(getValorRecebido()).max(BigDecimal.ZERO);
     }
 
     /**

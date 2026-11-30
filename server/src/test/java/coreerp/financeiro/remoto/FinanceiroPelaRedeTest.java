@@ -11,6 +11,7 @@ import coreerp.financeiro.NovaDespesaDTO;
 import coreerp.financeiro.SituacaoConta;
 import coreerp.financeiro.dao.ContaPagarEmMemoriaDAO;
 import coreerp.financeiro.dao.ContaReceberEmMemoriaDAO;
+import coreerp.usuario.service.CenarioDeUsuarios;
 import coreerp.financeiro.service.ContaPagarService;
 import coreerp.financeiro.service.ContaReceberService;
 import coreerp.financeiro.service.FluxoDeCaixaService;
@@ -41,6 +42,7 @@ class FinanceiroPelaRedeTest {
     private ServidorRmi servidor;
     private ContaReceberService contasReceber;
     private FinanceiroRemoto remoto;
+    private long lucas;
 
     @BeforeEach
     void subirServidor() throws Exception {
@@ -48,7 +50,10 @@ class FinanceiroPelaRedeTest {
         ContaPagarEmMemoriaDAO pagarDAO = new ContaPagarEmMemoriaDAO();
         ContaReceberEmMemoriaDAO receberDAO = new ContaReceberEmMemoriaDAO();
         contasReceber = new ContaReceberService(receberDAO, relogio);
-        FinanceiroRemotoImpl impl = new FinanceiroRemotoImpl(new ContaPagarService(pagarDAO, relogio), contasReceber,
+        CenarioDeUsuarios usuarios = new CenarioDeUsuarios();
+        usuarios.dao.adicionarSetor("Produção");
+        lucas = usuarios.lucas.getIdFuncionario();
+        FinanceiroRemotoImpl impl = new FinanceiroRemotoImpl(new ContaPagarService(pagarDAO, usuarios.dao, relogio), contasReceber,
                 new FluxoDeCaixaService(pagarDAO, receberDAO, relogio, new BigDecimal("5000.00"), new BigDecimal("3000.00")));
 
         int porta = portaLivre();
@@ -65,9 +70,9 @@ class FinanceiroPelaRedeTest {
 
     @Test
     void lancarEPagarDespesaPelaRede() throws Exception {
-        ContaPagarDTO nova = remoto.lancarDespesa(new NovaDespesaDTO("Energia · Enel", "Enel",
+        ContaPagarDTO nova = remoto.lancarDespesa(lucas, new NovaDespesaDTO("Energia · Enel", "Enel",
                 CategoriaDespesa.ENERGIA, new BigDecimal("650.00"), HOJE.plusDays(3), null));
-        ContaPagarDTO paga = remoto.pagarConta(nova.id(), "Pix");
+        ContaPagarDTO paga = remoto.pagarConta(lucas, nova.id(), "Pix");
 
         assertEquals(SituacaoConta.PENDENTE, nova.situacao());
         assertEquals(SituacaoConta.PAGA, paga.situacao());
@@ -78,7 +83,7 @@ class FinanceiroPelaRedeTest {
     @Test
     void erroDeRegraChegaNaEstacaoComAMensagem() {
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
-                () -> remoto.lancarDespesa(new NovaDespesaDTO("Gás", null, CategoriaDespesa.GAS,
+                () -> remoto.lancarDespesa(lucas, new NovaDespesaDTO("Gás", null, CategoriaDespesa.GAS,
                         BigDecimal.ZERO, HOJE, null)));
 
         assertEquals("O valor da despesa deve ser maior que zero.", erro.getMessage());

@@ -64,23 +64,23 @@ public class FinanceiroRemotoImpl implements FinanceiroRemoto {
     }
 
     @Override
-    public synchronized ContaPagarDTO lancarDespesa(NovaDespesaDTO despesa) {
+    public synchronized ContaPagarDTO lancarDespesa(long idQuemFaz, NovaDespesaDTO despesa) {
         if (despesa == null) {
             throw new RegraDeNegocioException("Preencha os dados da despesa.");
         }
-        ContaPagar conta = contasPagar.lancar(despesa.descricao(), despesa.favorecido(), despesa.categoria(),
+        ContaPagar conta = contasPagar.lancar(idQuemFaz, despesa.descricao(), despesa.favorecido(), despesa.categoria(),
                 despesa.valor(), despesa.vencimento(), despesa.comprovante());
         return paraDTO(conta, contasPagar.hoje());
     }
 
     @Override
-    public synchronized ContaPagarDTO pagarConta(long idConta, String formaPagamento) {
-        return paraDTO(contasPagar.pagar(idConta, formaPagamento), contasPagar.hoje());
+    public synchronized ContaPagarDTO pagarConta(long idQuemFaz, long idConta, String formaPagamento) {
+        return paraDTO(contasPagar.pagar(idQuemFaz, idConta, formaPagamento), contasPagar.hoje());
     }
 
     @Override
-    public synchronized ContaPagarDTO cancelarConta(long idConta, String motivo) {
-        return paraDTO(contasPagar.cancelar(idConta, motivo), contasPagar.hoje());
+    public synchronized ContaPagarDTO cancelarConta(long idQuemFaz, long idConta, String motivo) {
+        return paraDTO(contasPagar.cancelar(idQuemFaz, idConta, motivo), contasPagar.hoje());
     }
 
     @Override

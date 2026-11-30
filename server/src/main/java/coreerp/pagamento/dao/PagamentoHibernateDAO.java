@@ -71,6 +71,17 @@ public class PagamentoHibernateDAO implements PagamentoDAO {
         }
     }
 
+    @Override
+    public List<Pagamento> listarTodos() {
+        EntityManager em = entityManagerFactory.createEntityManager();
+        try {
+            return em.createQuery("SELECT p FROM Pagamento p ORDER BY p.dataHoraPagamento, p.idPagamento",
+                    Pagamento.class).getResultList();
+        } finally {
+            em.close();
+        }
+    }
+
     private static boolean foiRecusadoPeloBanco(RuntimeException erro) {
         if (!(erro instanceof PersistenceException)) {
             return false;

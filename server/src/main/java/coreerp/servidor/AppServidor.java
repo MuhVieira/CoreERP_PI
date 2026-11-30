@@ -7,9 +7,9 @@ import coreerp.cliente.service.ClienteService;
 import coreerp.comum.Rede;
 import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.financeiro.dao.ContaPagarDAO;
-import coreerp.financeiro.dao.ContaPagarEmMemoriaDAO;
+import coreerp.financeiro.dao.ContaPagarHibernateDAO;
 import coreerp.financeiro.dao.ContaReceberDAO;
-import coreerp.financeiro.dao.ContaReceberEmMemoriaDAO;
+import coreerp.financeiro.dao.ContaReceberPelosPedidosDAO;
 import coreerp.financeiro.remoto.FinanceiroRemotoImpl;
 import coreerp.financeiro.service.ContaPagarService;
 import coreerp.financeiro.service.ContaReceberService;
@@ -34,7 +34,6 @@ import coreerp.produto.ProdutoRemoto;
 import coreerp.produto.dao.ProdutoHibernateDAO;
 import coreerp.produto.remoto.ProdutoRemotoImpl;
 import coreerp.produto.service.ProdutoService;
-import coreerp.provisorio.FinanceiroDeExemplo;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
 import coreerp.usuario.dao.FuncionarioHibernateDAO;
@@ -82,6 +81,12 @@ public class AppServidor {
 
     /** Saldo mínimo que a loja quer manter no caixa. Depois vem dos parâmetros (M12). */
     private static final BigDecimal RESERVA_MINIMA = new BigDecimal("3000.00");
+
+    /**
+     * Dinheiro no caixa antes do primeiro lançamento do banco (01/10/2026), para o fluxo de caixa
+     * partir de um saldo real; a loja informa o valor na implantação.
+     */
+    private static final BigDecimal SALDO_INICIAL_DO_CAIXA = new BigDecimal("8000.00");
 
     /** Opção de linha de comando com o caminho do arquivo de parâmetros (M12). */
     static final String PROPRIEDADE_PARAMETROS = "coreerp.parametros";
@@ -162,15 +167,15 @@ public class AppServidor {
             servidor.publicar(ParametroRemoto.class, new ParametroRemotoImpl(parametros));
             servidor.publicar(ProdutoRemoto.class, criarProdutos(banco.get()));
             servidor.publicar(ClienteRemoto.class, criarClientes(banco.get(), relogio));
+            servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(banco.get(), pagamentos, relogio));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos e os clientes não foram publicados: "
+            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes e o financeiro não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
-        servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(relogio));
     }
 
     /**
@@ -272,23 +277,23 @@ public class AppServidor {
     }
 
     /**
-     * Monta o Financeiro (M08): DAOs, services e a implementação remota.
+     * Monta o Financeiro (M08) sobre o banco: as despesas na tabela {@code despesa} (RF03), as contas a
+     * receber pelos pedidos e pagamentos gravados (RF04) e o fluxo de caixa com os dois (RF05).
      *
-     * <p>Por enquanto as contas ficam na memória do servidor e começam com as contas de
-     * exemplo ({@link FinanceiroDeExemplo}). Quando o banco estiver ligado, trocar os DAOs
-     * em memória pelos do Hibernate e apagar a linha do {@code FinanceiroDeExemplo}.</p>
-     *
-     * @param relogio de onde vem a data de hoje
-     * @return a implementação pronta para publicar
+     * @param banco      a persistência do servidor
+     * @param pagamentos as regras dos pagamentos, para o valor recebido pelo Financeiro virar pagamento do pedido
+     * @param relogio    de onde vem a data de hoje
+     * @return a implementação remota do Financeiro
      */
-    static FinanceiroRemotoImpl criarFinanceiro(Clock relogio) {
-        ContaPagarDAO contasPagar = new ContaPagarEmMemoriaDAO();
-        ContaReceberDAO contasReceber = new ContaReceberEmMemoriaDAO();
-        FinanceiroDeExemplo.carregar(contasPagar, contasReceber, LocalDate.now(relogio));
+    static FinanceiroRemotoImpl criarFinanceiro(Persistencia banco, PagamentoService pagamentos, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        ContaPagarDAO contasPagar = new ContaPagarHibernateDAO(fabrica);
+        ContaReceberDAO contasReceber = new ContaReceberPelosPedidosDAO(new PedidoHibernateDAO(fabrica)::listarPedidos,
+                new PagamentoHibernateDAO(fabrica)::listarTodos,
+                (idPedido, valor, forma, tipo) -> pagamentos.registrar(idPedido, valor, forma, tipo, null));
         return new FinanceiroRemotoImpl(
-                new ContaPagarService(contasPagar, relogio),
+                new ContaPagarService(contasPagar, new FuncionarioHibernateDAO(fabrica), relogio),
                 new ContaReceberService(contasReceber, relogio),
-                new FluxoDeCaixaService(contasPagar, contasReceber, relogio,
-                        FinanceiroDeExemplo.SALDO_INICIAL, RESERVA_MINIMA));
+                new FluxoDeCaixaService(contasPagar, contasReceber, relogio, SALDO_INICIAL_DO_CAIXA, RESERVA_MINIMA));
     }
 }
