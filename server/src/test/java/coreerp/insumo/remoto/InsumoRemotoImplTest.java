@@ -261,4 +261,37 @@ class InsumoRemotoImplTest {
                 () -> remoto.atualizarInsumo(lucas.getIdFuncionario(), 99, new NovoInsumoDTO("X", "g", BigDecimal.ZERO,
                         BigDecimal.ONE, null))).getMessage());
     }
+
+    @Test
+    void gestaoExcluiOInsumoSemFichaESemMovimentacaoEOLogRegistra() {
+        InsumoDTO corante = remoto.cadastrarInsumo(lucas.getIdFuncionario(), new NovoInsumoDTO("Corante azul", "ml",
+                BigDecimal.ZERO, new BigDecimal("0.05"), null));
+
+        remoto.excluirInsumo(lucas.getIdFuncionario(), corante.idInsumo());
+
+        assertEquals(List.of("Ovos"), remoto.listarInsumos().stream().map(InsumoDTO::nome).toList());
+        assertEquals("Excluiu o insumo Corante azul (sem movimentações)", log().getLast());
+    }
+
+    @Test
+    void insumoNaFichaOuComMovimentacaoNaoSaiEOperacionalNaoExclui() {
+        InsumoDTO corante = remoto.cadastrarInsumo(lucas.getIdFuncionario(), new NovoInsumoDTO("Corante azul", "ml",
+                BigDecimal.ZERO, new BigDecimal("0.05"), null));
+        remoto.registrarEntrada(lucas.getIdFuncionario(), corante.idInsumo(), granja.getIdFornecedor(),
+                new BigDecimal("500"), new BigDecimal("0.05"));
+        int antes = log().size();
+
+        assertEquals("Ovos está na ficha técnica de Bolo e não pode ser excluído: tire-o dessa ficha antes "
+                + "(Produtos › Ver ficha › Alterar produto).", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.excluirInsumo(lucas.getIdFuncionario(), ovos.getIdInsumo())).getMessage());
+        assertEquals("Corante azul tem 1 movimentação no estoque e não pode ser excluído: o histórico do estoque "
+                + "aponta para ele.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.excluirInsumo(lucas.getIdFuncionario(), corante.idInsumo())).getMessage());
+        assertEquals("Só um usuário Administrativo pode excluir insumos.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.excluirInsumo(jose.getIdFuncionario(), corante.idInsumo())).getMessage());
+        assertEquals("O insumo #99 não foi encontrado.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.excluirInsumo(lucas.getIdFuncionario(), 99)).getMessage());
+        assertEquals(2, remoto.listarInsumos().size());
+        assertEquals(antes, log().size());
+    }
 }
