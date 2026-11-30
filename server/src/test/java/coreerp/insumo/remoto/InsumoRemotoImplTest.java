@@ -1,0 +1,190 @@
+package coreerp.insumo.remoto;
+
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.fornecedor.model.Fornecedor;
+import coreerp.fornecedor.model.TelefoneFornecedor;
+import coreerp.insumo.InsumoDTO;
+import coreerp.insumo.MovimentacaoDTO;
+import coreerp.insumo.TipoDeAjuste;
+import coreerp.insumo.model.Insumo;
+import coreerp.insumo.model.MovimentacaoEstoque;
+import coreerp.insumo.service.EstoqueInsumoServiceImpl;
+import coreerp.pedido.model.ItemPedido;
+import coreerp.pedido.model.Pedido;
+import coreerp.produto.model.ItemReceita;
+import coreerp.produto.model.Produto;
+import coreerp.usuario.Papel;
+import coreerp.usuario.dao.FuncionarioDAO;
+import coreerp.usuario.dao.FuncionarioHibernateDAO;
+import coreerp.usuario.model.Cargo;
+import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.model.LogAuditoria;
+import coreerp.usuario.model.Setor;
+import coreerp.usuario.model.TelefoneFuncionario;
+import coreerp.usuario.service.ConferenciaDePapel;
+import jakarta.persistence.EntityManager;
+import org.hibernate.SessionFactory;
+import org.hibernate.cfg.Configuration;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * O estoque pela rede sobre um H2 com as tabelas do estoque, dos fornecedores e dos funcionários,
+ * para conferir também o log de auditoria das movimentações manuais (RF18).
+ */
+class InsumoRemotoImplTest {
+
+    private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
+    private static final LocalDateTime AGORA = LocalDateTime.of(2026, 11, 30, 15, 0);
+    private static final Clock RELOGIO = Clock.fixed(AGORA.atZone(FUSO).toInstant(), FUSO);
+
+    private SessionFactory banco;
+    private InsumoRemotoImpl remoto;
+    private final List<Pedido> pedidos = new ArrayList<>();
+    private final List<Produto> produtos = new ArrayList<>();
+    private Funcionario jose;
+    private Fornecedor granja;
+    private Insumo ovos;
+
+    @BeforeEach
+    void preparar() {
+        Configuration c = new Configuration();
+        for (Class<?> classe : List.of(Setor.class, Cargo.class, Funcionario.class, TelefoneFuncionario.class,
+                LogAuditoria.class, Insumo.class, MovimentacaoEstoque.class, Fornecedor.class, TelefoneFornecedor.class)) {
+            c.addAnnotatedClass(classe);
+        }
+        c.setProperty("hibernate.connection.driver_class", "org.h2.Driver");
+        c.setProperty("hibernate.connection.url", "jdbc:h2:mem:insumo_remoto_" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
+        c.setProperty("hibernate.connection.username", "sa");
+        c.setProperty("hibernate.connection.password", "");
+        c.setProperty("hibernate.hbm2ddl.auto", "create-drop");
+        banco = c.buildSessionFactory();
+
+        EntityManager em = banco.createEntityManager();
+        em.getTransaction().begin();
+        Setor setor = new Setor("Produção");
+        Cargo cargo = new Cargo("Confeiteiro", new BigDecimal("2500.00"));
+        em.persist(setor);
+        em.persist(cargo);
+        jose = new Funcionario("José", "52998224725", "jose@saboremagia.com.br", LocalDate.of(1990, 1, 1),
+                LocalDate.of(2022, 1, 1), "jose", Papel.OPERACIONAL);
+        jose.setSetor(setor);
+        jose.setCargo(cargo);
+        jose.setSenhaHash("x");
+        em.persist(jose);
+        granja = new Fornecedor("Granja Ovos do Sol", "66777888000181", null);
+        em.persist(granja);
+        ovos = new Insumo("Ovos", "un", new BigDecimal("30"), new BigDecimal("0.90"));
+        ovos.setQuantidadeEstoque(new BigDecimal("40"));
+        em.persist(ovos);
+        em.getTransaction().commit();
+        em.close();
+
+        Produto bolo = new Produto(1, "Bolo", BigDecimal.TEN);
+        bolo.adicionarItemReceita(new ItemReceita(ovos, new BigDecimal("6")));
+        produtos.add(bolo);
+
+        FuncionarioDAO funcionarios = new FuncionarioHibernateDAO(banco);
+        remoto = new InsumoRemotoImpl(new EstoqueInsumoServiceImpl(banco, RELOGIO), () -> pedidos, () -> produtos,
+                () -> List.of(granja), funcionarios::listarTodos, new ConferenciaDePapel(funcionarios), RELOGIO);
+    }
+
+    @AfterEach
+    void fechar() {
+        banco.close();
+    }
+
+    private void pedido(int id, int bolos, LocalDateTime entrega) {
+        Pedido pedido = new Pedido();
+        pedido.setIdPedido(id);
+        pedido.setDataHoraEntrega(entrega);
+        pedido.adicionarItem(new ItemPedido(1, bolos, BigDecimal.TEN));
+        pedidos.add(pedido);
+    }
+
+    private List<String> log() {
+        EntityManager em = banco.createEntityManager();
+        try {
+            return em.createQuery("SELECT l.acaoRealizada FROM LogAuditoria l ORDER BY l.idLog", String.class)
+                    .getResultList();
+        } finally {
+            em.close();
+        }
+    }
+
+    @Test
+    void consumoPrevistoPelosPedidosDosProximos7Dias() {
+        pedido(1, 2, AGORA.plusDays(2));
+        pedido(2, 3, AGORA.plusDays(5));
+        pedido(3, 10, AGORA.plusDays(20));
+
+        InsumoDTO dto = remoto.listarInsumos().getFirst();
+
+        assertEquals(0, new BigDecimal("30").compareTo(dto.consumoPrevisto()));
+        assertEquals(2, dto.pedidos());
+        assertEquals(0, new BigDecimal("10").compareTo(dto.saldoPrevisto()));
+        assertNull(dto.ultimoFornecedor());
+    }
+
+    @Test
+    void entradaDeCompraSomaGuardaOFornecedorEVaiParaOLog() {
+        InsumoDTO depois = remoto.registrarEntrada(jose.getIdFuncionario(), ovos.getIdInsumo(), granja.getIdFornecedor(),
+                new BigDecimal("60"), new BigDecimal("0.85"));
+
+        assertEquals(0, new BigDecimal("100").compareTo(depois.saldo()));
+        assertEquals("Granja Ovos do Sol", depois.ultimoFornecedor());
+        assertEquals(List.of("Entrada de compra de 60 un de Ovos (Granja Ovos do Sol, R$ 0,85 por un)"), log());
+        MovimentacaoDTO m = remoto.listarMovimentacoes(7).getFirst();
+        assertEquals("ENTRADA_COMPRA", m.tipo());
+        assertEquals("Granja Ovos do Sol", m.fornecedor());
+        assertEquals("José", m.quemRegistrou());
+    }
+
+    @Test
+    void perdaEAjusteTiramDoEstoqueComOMotivoNoLog() {
+        remoto.registrarAjuste(jose.getIdFuncionario(), ovos.getIdInsumo(), TipoDeAjuste.PERDA, new BigDecimal("4"),
+                "caíram da bancada");
+        InsumoDTO depois = remoto.registrarAjuste(jose.getIdFuncionario(), ovos.getIdInsumo(), TipoDeAjuste.PARA_MAIS,
+                new BigDecimal("2"), "contagem física");
+
+        assertEquals(0, new BigDecimal("38").compareTo(depois.saldo()));
+        assertEquals(List.of("Perda de 4 un de Ovos (caíram da bancada)",
+                "Ajuste de estoque de Ovos: +2 un (contagem física)"), log());
+        assertEquals(List.of("AJUSTE_ENTRADA", "PERDA"),
+                remoto.listarMovimentacoes(1).stream().map(MovimentacaoDTO::tipo).toList());
+    }
+
+    @Test
+    void ajusteSemMotivoOuDeUsuarioDesconhecidoERecusadoSemMexerNoEstoque() {
+        assertEquals("Informe o motivo: todo ajuste de estoque fica registrado com ele.",
+                assertThrows(RegraDeNegocioException.class, () -> remoto.registrarAjuste(jose.getIdFuncionario(),
+                        ovos.getIdInsumo(), TipoDeAjuste.PERDA, BigDecimal.ONE, " ")).getMessage());
+        assertEquals("O seu usuário não foi encontrado no servidor. Entre de novo no sistema.",
+                assertThrows(RegraDeNegocioException.class, () -> remoto.registrarAjuste(999,
+                        ovos.getIdInsumo(), TipoDeAjuste.PERDA, BigDecimal.ONE, "estragou")).getMessage());
+        assertEquals("Insumo com ID 77 não foi encontrado.",
+                assertThrows(RegraDeNegocioException.class, () -> remoto.registrarAjuste(jose.getIdFuncionario(),
+                        77, TipoDeAjuste.PERDA, BigDecimal.ONE, "estragou")).getMessage());
+        assertEquals(0, new BigDecimal("40").compareTo(remoto.listarInsumos().getFirst().saldo()));
+        assertEquals(List.of(), log());
+    }
+
+    @Test
+    void historicoAceitaDe1A365Dias() {
+        assertThrows(RegraDeNegocioException.class, () -> remoto.listarMovimentacoes(0));
+        assertThrows(RegraDeNegocioException.class, () -> remoto.listarMovimentacoes(366));
+    }
+}

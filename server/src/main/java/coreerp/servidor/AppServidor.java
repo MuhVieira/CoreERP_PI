@@ -25,6 +25,8 @@ import coreerp.fornecedor.FornecedorRemoto;
 import coreerp.fornecedor.dao.FornecedorHibernateDAO;
 import coreerp.fornecedor.remoto.FornecedorRemotoImpl;
 import coreerp.fornecedor.service.FornecedorService;
+import coreerp.insumo.InsumoRemoto;
+import coreerp.insumo.remoto.InsumoRemotoImpl;
 import coreerp.insumo.service.EstoqueInsumoServiceImpl;
 import coreerp.pagamento.PagamentoRemoto;
 import coreerp.pagamento.dao.PagamentoHibernateDAO;
@@ -183,12 +185,13 @@ public class AppServidor {
             servidor.publicar(EntregaRemoto.class, criarEntregas(banco.get(), pedidos, relogio));
             servidor.publicar(DashboardRemoto.class, criarDashboard(banco.get(), relogio));
             servidor.publicar(FornecedorRemoto.class, criarFornecedores(banco.get(), relogio));
+            servidor.publicar(InsumoRemoto.class, criarEstoque(banco.get(), relogio));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas, o painel e os fornecedores não foram publicados: "
+            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas, o painel, os fornecedores e o estoque não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
     }
@@ -310,6 +313,23 @@ public class AppServidor {
         return new FornecedorRemotoImpl(new FornecedorService(new FornecedorHibernateDAO(fabrica)),
                 new EstoqueInsumoServiceImpl(fabrica)::listarMovimentacoesDesde,
                 new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), relogio);
+    }
+
+    /**
+     * Monta o estoque de insumos (M03) sobre o banco: os saldos, o consumo previsto pelos pedidos e as
+     * movimentações manuais com o log de auditoria (RF18).
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a data de hoje e a hora gravada no log
+     * @return a implementação pronta para publicar
+     */
+    static InsumoRemotoImpl criarEstoque(Persistencia banco, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        FuncionarioHibernateDAO funcionarios = new FuncionarioHibernateDAO(fabrica);
+        return new InsumoRemotoImpl(new EstoqueInsumoServiceImpl(fabrica, relogio),
+                new PedidoHibernateDAO(fabrica)::listarPedidos, new ProdutoHibernateDAO(fabrica)::listarTodos,
+                new FornecedorHibernateDAO(fabrica)::listarTodos, funcionarios::listarTodos,
+                new ConferenciaDePapel(funcionarios), relogio);
     }
 
     /**

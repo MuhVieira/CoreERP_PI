@@ -1,5 +1,9 @@
 package coreerp.insumo.service;
 
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.fornecedor.model.Fornecedor;
+import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.model.LogAuditoria;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import coreerp.insumo.dao.InsumoDAO;
@@ -13,6 +17,7 @@ import coreerp.insumo.enums.TipoMovimentacao;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.Consumer;
@@ -23,6 +28,9 @@ import java.util.function.Function;
  *
  * Cada operação abre o seu próprio {@link EntityManager} e a sua própria transação:
  * a alteração do estoque e o registro da movimentação acontecem juntos, ou nenhum dos dois.
+ *
+ * <p>Criado com um relógio (como o servidor faz), as entradas de compra, os ajustes e as perdas
+ * também gravam no {@code log_auditoria} quem fez e o que fez, na mesma transação (RF18).</p>
  */
 public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
 
@@ -30,15 +38,29 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
     private static final int CASAS_CUSTO = 4;
     private static final int TAMANHO_MAXIMO_MOTIVO = 200;
 
+    private static final String TABELA = "movimentacao_estoque";
+
     private final EntityManagerFactory entityManagerFactory;
+    private final Clock relogio;
 
     /**
-     * Cria o serviço.
+     * Cria o serviço sem o log de auditoria.
      *
      * @param entityManagerFactory a fábrica de {@link EntityManager} do sistema
      */
     public EstoqueInsumoServiceImpl(EntityManagerFactory entityManagerFactory) {
+        this(entityManagerFactory, null);
+    }
+
+    /**
+     * Cria o serviço com o log de auditoria das movimentações manuais (RF18).
+     *
+     * @param entityManagerFactory a fábrica de {@link EntityManager} do sistema
+     * @param relogio              de onde vem a hora gravada no log, ou {@code null} para não gravar
+     */
+    public EstoqueInsumoServiceImpl(EntityManagerFactory entityManagerFactory, Clock relogio) {
         this.entityManagerFactory = entityManagerFactory;
+        this.relogio = relogio;
     }
 
     // ------------------------------------------------------------------
@@ -147,6 +169,16 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
             movimentacao.setCustoUnitario(custo);
             movimentacao.setIdFuncionario(idFuncionario);
             new MovimentacaoEstoqueHibernateDAO(em).salvar(movimentacao);
+            if (relogio != null) {
+                Fornecedor fornecedor = em.find(Fornecedor.class, idFornecedor);
+                if (fornecedor == null) {
+                    throw new RegraDeNegocioException("O fornecedor #" + idFornecedor + " não foi encontrado.");
+                }
+                auditar(em, idFuncionario, "Entrada de compra de " + texto(qtd) + " " + insumo.getUnidadeMedida()
+                        + " de " + insumo.getNome() + " (" + fornecedor.getNome() + ", R$ "
+                        + custo.stripTrailingZeros().toPlainString().replace('.', ',') + " por "
+                        + insumo.getUnidadeMedida() + ")");
+            }
         });
     }
 
@@ -170,6 +202,9 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
             movimentacao.setIdFuncionario(idFuncionario);
             movimentacao.setMotivo(motivoLimpo);
             new MovimentacaoEstoqueHibernateDAO(em).salvar(movimentacao);
+            auditar(em, idFuncionario, "Ajuste de estoque de " + insumo.getNome() + ": "
+                    + (tipo == TipoMovimentacao.AJUSTE_ENTRADA ? "+" : "−") + texto(qtd) + " "
+                    + insumo.getUnidadeMedida() + " (" + motivoLimpo + ")");
         });
     }
 
@@ -183,6 +218,8 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
             movimentacao.setIdFuncionario(idFuncionario);
             movimentacao.setMotivo(motivoLimpo);
             new MovimentacaoEstoqueHibernateDAO(em).salvar(movimentacao);
+            auditar(em, idFuncionario, "Perda de " + texto(qtd) + " " + insumo.getUnidadeMedida() + " de "
+                    + insumo.getNome() + (motivoLimpo == null ? "" : " (" + motivoLimpo + ")"));
         });
     }
 
@@ -209,6 +246,30 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
         movimentacao.setTipo(tipo);
         movimentacao.setQuantidade(quantidade);
         return movimentacao;
+    }
+
+    /**
+     * Grava no log de auditoria quem fez a movimentação, na mesma transação. Sem relógio, não grava.
+     *
+     * @param em            o {@link EntityManager} da transação
+     * @param idFuncionario quem fez
+     * @param acao          o que foi feito, para o log
+     * @throws RegraDeNegocioException se o funcionário não estiver cadastrado
+     */
+    private void auditar(EntityManager em, Integer idFuncionario, String acao) {
+        if (relogio == null) {
+            return;
+        }
+        Funcionario quem = idFuncionario == null ? null : em.find(Funcionario.class, idFuncionario);
+        if (quem == null) {
+            throw new RegraDeNegocioException("O usuário que registrou a movimentação não está cadastrado. "
+                    + "Entre de novo no sistema.");
+        }
+        em.persist(new LogAuditoria(quem, acao, TABELA, LocalDateTime.now(relogio)));
+    }
+
+    private static String texto(BigDecimal quantidade) {
+        return quantidade.stripTrailingZeros().toPlainString().replace('.', ',');
     }
 
     /** Busca o insumo travando a linha; falha se não existir. */

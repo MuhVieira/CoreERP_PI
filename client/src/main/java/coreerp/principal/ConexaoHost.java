@@ -6,6 +6,7 @@ import coreerp.entrega.EntregaRemoto;
 import coreerp.comum.Rede;
 import coreerp.fornecedor.FornecedorRemoto;
 import coreerp.financeiro.FinanceiroRemoto;
+import coreerp.insumo.InsumoRemoto;
 import coreerp.pagamento.PagamentoRemoto;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.pedido.PedidoRemoto;
@@ -141,6 +142,15 @@ public final class ConexaoHost {
      */
     public static FornecedorRemoto fornecedores() {
         return remoto(FornecedorRemoto.class);
+    }
+
+    /**
+     * O estoque de insumos (M03): os saldos com o consumo previsto, o histórico, as entradas e os ajustes.
+     *
+     * @return o contrato do estoque no servidor
+     */
+    public static InsumoRemoto estoque() {
+        return remoto(InsumoRemoto.class);
     }
 
     /**
