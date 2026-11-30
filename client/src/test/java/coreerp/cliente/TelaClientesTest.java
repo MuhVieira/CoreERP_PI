@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class TelaClientesTest {
 
@@ -58,5 +59,23 @@ class TelaClientesTest {
 
         assertEquals("Dados pessoais anonimizados (LGPD)", TelaClientes.detalhe(anonimo));
         assertEquals(false, anonimo.empresa());
+    }
+
+    @Test
+    void alteracaoCertaViraODtoComOsDocumentosSoComDigitos() {
+        TelaClientes.LeituraDaAlteracao leitura = TelaClientes.lerAlteracao(" Beatriz Lima ", "456.123.789-55",
+                "(19) 98111-0003, (19) 3875-1234", List.of(7));
+
+        assertNull(leitura.erro());
+        assertEquals(new AlteracaoDoClienteDTO("Beatriz Lima", "45612378955",
+                List.of("19981110003", "1938751234"), List.of(7)), leitura.alteracao());
+    }
+
+    @Test
+    void alteracaoSemNomeOuTelefoneDizOQueCorrigir() {
+        assertEquals("Preencha o nome do cliente.",
+                TelaClientes.lerAlteracao(" ", "45612378955", "19981110003", List.of()).erro());
+        assertEquals("Informe pelo menos um telefone: é por ele que o cliente é "
+                + "identificado (RN09).", TelaClientes.lerAlteracao("Bia", "45612378955", " ", List.of()).erro());
     }
 }

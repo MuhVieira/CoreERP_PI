@@ -489,16 +489,17 @@ public class AppServidor {
 
     /**
      * Monta os clientes (M04) sobre o banco, para a tela de clientes e o novo pedido. O resumo de
-     * cada cliente vem dos pedidos gravados (M05).
+     * cada cliente vem dos pedidos gravados (M05); a alteração e a exclusão vão para o log de auditoria.
      *
      * @param banco   a persistência do servidor
-     * @param relogio de onde vem a data de hoje, para contar os pedidos dos últimos 12 meses
+     * @param relogio de onde vem a data de hoje e a hora gravada na auditoria
      * @return a implementação pronta para publicar
      */
     static ClienteRemotoImpl criarClientes(Persistencia banco, Clock relogio) {
         EntityManagerFactory fabrica = banco.fabrica();
         return new ClienteRemotoImpl(new ClienteService(new ClienteHibernateDAO(fabrica)),
-                new PedidoHibernateDAO(fabrica)::listarPedidos, relogio);
+                new PedidoHibernateDAO(fabrica)::listarPedidos, relogio,
+                new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), auditoria(banco, "cliente", relogio));
     }
 
     /**

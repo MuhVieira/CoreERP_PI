@@ -15,6 +15,8 @@ import coreerp.comum.RegraDeNegocioException;
 import coreerp.pedido.model.ItemPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.servidor.ServidorRmi;
+import coreerp.usuario.service.CenarioDeUsuarios;
+import coreerp.usuario.service.ConferenciaDePapel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,7 +68,9 @@ class ClientePelaRedeTest {
         Clock relogio = Clock.fixed(AGORA.atZone(FUSO).toInstant(), FUSO);
         int porta = portaLivre();
         servidor = ServidorRmi.iniciar(porta);
-        servidor.publicar(ClienteRemoto.class, new ClienteRemotoImpl(new ClienteService(dao), () -> pedidos, relogio));
+        CenarioDeUsuarios usuarios = new CenarioDeUsuarios();
+        servidor.publicar(ClienteRemoto.class, new ClienteRemotoImpl(new ClienteService(dao), () -> pedidos, relogio,
+                new ConferenciaDePapel(usuarios.dao), (id, acao) -> { }));
         remoto = (ClienteRemoto) LocateRegistry.getRegistry("localhost", porta)
                 .lookup(Rede.nomeNoRegistro(ClienteRemoto.class));
     }

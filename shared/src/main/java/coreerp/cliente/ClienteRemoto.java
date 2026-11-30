@@ -48,4 +48,30 @@ public interface ClienteRemoto extends Remote {
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
     EnderecoDTO adicionarEndereco(int idCliente, NovoEnderecoDTO endereco) throws RemoteException;
+
+    /**
+     * Altera o nome, o documento, os telefones e tira endereços do cadastro do cliente (RF11). Fica no
+     * log de auditoria com quem fez.
+     *
+     * @param idQuemFaz o usuário logado (qualquer papel)
+     * @param idCliente o cliente
+     * @param dados     o cadastro novo
+     * @return o cliente como ficou
+     * @throws RemoteException se a rede falhar; uma {@link coreerp.comum.RegraDeNegocioException} avisa se o
+     *                         cliente não existir ou foi anonimizado, se faltar o nome ou os telefones, se
+     *                         o documento ou um telefone não forem válidos ou já forem de outro cliente,
+     *                         ou se um endereço removido já foi usado em pedido
+     */
+    ClienteDTO alterarCliente(long idQuemFaz, int idCliente, AlteracaoDoClienteDTO dados) throws RemoteException;
+
+    /**
+     * Exclui o cliente que ainda não tem pedido (cadastro feito por engano). Cliente com pedidos não
+     * sai: para apagar os dados pessoais, existe a anonimização (LGPD).
+     *
+     * @param idQuemFaz o usuário logado, que precisa ser Administrativo ou Super Admin
+     * @param idCliente o cliente
+     * @throws RemoteException se a rede falhar; uma {@link coreerp.comum.RegraDeNegocioException} avisa se
+     *                         quem faz não puder, se o cliente não existir ou se ele tiver pedidos
+     */
+    void excluirCliente(long idQuemFaz, int idCliente) throws RemoteException;
 }

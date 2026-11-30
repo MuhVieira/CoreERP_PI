@@ -1,5 +1,6 @@
 package coreerp.cliente.remoto;
 
+import coreerp.cliente.AlteracaoDoClienteDTO;
 import coreerp.cliente.ClienteDTO;
 import coreerp.cliente.ClienteRemoto;
 import coreerp.cliente.EnderecoDTO;
@@ -11,19 +12,25 @@ import coreerp.cliente.model.TelefoneCliente;
 import coreerp.cliente.service.ClienteService;
 import coreerp.comum.Documentos;
 import coreerp.comum.RegraDeNegocioException;
+import coreerp.lgpd.LgpdRemoto;
 import coreerp.pedido.StatusPedido;
 import coreerp.pedido.model.Pedido;
+import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.service.ConferenciaDePapel;
 
 import java.math.BigDecimal;
 import java.text.Collator;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -33,7 +40,8 @@ import java.util.stream.Collectors;
  *
  * <p>As regras do cadastro são as do {@link ClienteService} do M04: aqui só se monta a entidade a
  * partir do DTO e se devolve o DTO com o resumo dos pedidos, calculado pelos pedidos gravados
- * (M05), sem contar os cancelados.</p>
+ * (M05), sem contar os cancelados. A alteração do cadastro e a exclusão vão para o log de
+ * auditoria; só a gestão exclui, e só o cliente que ainda não tem pedido.</p>
  */
 public class ClienteRemotoImpl implements ClienteRemoto {
 
@@ -42,18 +50,25 @@ public class ClienteRemotoImpl implements ClienteRemoto {
     private final ClienteService clientes;
     private final Supplier<List<Pedido>> pedidos;
     private final Clock relogio;
+    private final ConferenciaDePapel papeis;
+    private final BiConsumer<Integer, String> auditoria;
 
     /**
      * Cria a implementação com o service do M04 e os pedidos para o resumo de cada cliente.
      *
-     * @param clientes as regras do cadastro de clientes
-     * @param pedidos  de onde vêm os pedidos gravados, lidos a cada listagem
-     * @param relogio  de onde vem a data de hoje, para contar os pedidos dos últimos 12 meses
+     * @param clientes  as regras do cadastro de clientes
+     * @param pedidos   de onde vêm os pedidos gravados, lidos a cada listagem
+     * @param relogio   de onde vem a data de hoje, para contar os pedidos dos últimos 12 meses
+     * @param papeis    confere quem altera e quem exclui
+     * @param auditoria grava no log quem fez (identificador do funcionário) e o que fez
      */
-    public ClienteRemotoImpl(ClienteService clientes, Supplier<List<Pedido>> pedidos, Clock relogio) {
+    public ClienteRemotoImpl(ClienteService clientes, Supplier<List<Pedido>> pedidos, Clock relogio,
+                             ConferenciaDePapel papeis, BiConsumer<Integer, String> auditoria) {
         this.clientes = clientes;
         this.pedidos = pedidos;
         this.relogio = relogio;
+        this.papeis = papeis;
+        this.auditoria = auditoria;
     }
 
     @Override
@@ -107,6 +122,88 @@ public class ClienteRemotoImpl implements ClienteRemoto {
                 .max(Comparator.comparingInt(Endereco::getIdEndereco))
                 .map(ClienteRemotoImpl::paraDTO)
                 .orElseThrow(() -> new IllegalStateException("O endereço novo não foi gravado."));
+    }
+
+    @Override
+    public ClienteDTO alterarCliente(long idQuemFaz, int idCliente, AlteracaoDoClienteDTO dados) {
+        Funcionario quem = papeis.usuario(idQuemFaz);
+        if (dados == null) {
+            throw new RegraDeNegocioException("Os dados do cliente não foram informados.");
+        }
+        Cliente cliente = buscar(idCliente);
+        if (cliente.getNome() != null && cliente.getNome().startsWith(LgpdRemoto.NOME_ANONIMO)) {
+            throw new RegraDeNegocioException("O cliente foi anonimizado (LGPD) e não pode ser alterado.");
+        }
+        if (dados.telefones().stream().allMatch(t -> t == null || t.isBlank())) {
+            throw new RegraDeNegocioException("Informe pelo menos um telefone: é por ele que o cliente é "
+                    + "identificado (RN09).");
+        }
+        List<Pedido> todos = pedidos.get();
+        String antes = cliente.getNome();
+        cliente.setNome(dados.nome());
+        cliente.setCpfCnpj(dados.cpfCnpj());
+        Set<String> ficam = new LinkedHashSet<>();
+        for (String telefone : dados.telefones()) {
+            if (telefone != null && !telefone.isBlank()) {
+                ficam.add(Documentos.digitos(telefone));
+            }
+        }
+        for (TelefoneCliente t : new ArrayList<>(cliente.getTelefones())) {
+            if (!ficam.contains(Documentos.digitos(t.getTelefone()))) {
+                cliente.removerTelefone(t);
+            }
+        }
+        Set<String> jaTem = new HashSet<>();
+        for (TelefoneCliente t : cliente.getTelefones()) {
+            jaTem.add(Documentos.digitos(t.getTelefone()));
+        }
+        for (String telefone : dados.telefones()) {
+            if (telefone != null && !telefone.isBlank() && !jaTem.contains(Documentos.digitos(telefone))) {
+                cliente.adicionarTelefone(new TelefoneCliente(telefone.trim()));
+            }
+        }
+        for (Integer idEndereco : dados.enderecosRemovidos()) {
+            Endereco endereco = cliente.getEnderecos().stream().filter(e -> e.getIdEndereco() == idEndereco)
+                    .findFirst().orElseThrow(() -> new RegraDeNegocioException("O endereço #" + idEndereco
+                            + " não é deste cliente."));
+            boolean usado = todos.stream().anyMatch(p -> p.getEndereco() != null
+                    && p.getEndereco().getIdEndereco() == idEndereco);
+            if (usado) {
+                throw new RegraDeNegocioException("O endereço " + paraDTO(endereco).porExtenso()
+                        + " já foi usado em um pedido e não pode sair do cadastro.");
+            }
+            cliente.removerEndereco(endereco);
+        }
+        clientes.atualizar(cliente);
+        auditoria.accept(quem.getIdFuncionario(), "Alterou o cadastro do cliente " + antes
+                + (antes.equals(cliente.getNome()) ? "" : " (agora " + cliente.getNome() + ")") + ": "
+                + cliente.getTelefones().size() + (cliente.getTelefones().size() == 1 ? " telefone, " : " telefones, ")
+                + dados.enderecosRemovidos().size() + (dados.enderecosRemovidos().size() == 1
+                ? " endereço removido" : " endereços removidos"));
+        return resumo(buscar(idCliente), todos);
+    }
+
+    @Override
+    public void excluirCliente(long idQuemFaz, int idCliente) {
+        Funcionario quem = papeis.gestao(idQuemFaz, "excluir clientes");
+        Cliente cliente = buscar(idCliente);
+        long comPedidos = pedidos.get().stream()
+                .filter(p -> p.getCliente() != null && p.getCliente().getIdCliente() == idCliente).count();
+        if (comPedidos > 0) {
+            throw new RegraDeNegocioException(cliente.getNome() + " tem " + comPedidos
+                    + (comPedidos == 1 ? " pedido registrado" : " pedidos registrados") + " e não pode ser excluído. "
+                    + "Para apagar os dados pessoais, use Anonimizar (LGPD).");
+        }
+        clientes.deletar(idCliente);
+        auditoria.accept(quem.getIdFuncionario(), "Excluiu o cliente " + cliente.getNome() + " (sem pedidos)");
+    }
+
+    private ClienteDTO resumo(Cliente cliente, List<Pedido> todos) {
+        List<Pedido> doCliente = todos.stream()
+                .filter(p -> p.getStatusPedido() != StatusPedido.CANCELADO && p.getCliente() != null
+                        && p.getCliente().getIdCliente() == cliente.getIdCliente())
+                .toList();
+        return paraDTO(cliente, doCliente, LocalDateTime.now(relogio).minusMonths(12));
     }
 
     private Cliente buscar(int idCliente) {

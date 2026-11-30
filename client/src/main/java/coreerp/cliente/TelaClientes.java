@@ -1,6 +1,7 @@
 package coreerp.cliente;
 
 import coreerp.comum.Documentos;
+import coreerp.visual.Digitacao;
 import coreerp.lgpd.ClienteAnonimizadoDTO;
 import coreerp.lgpd.LgpdRemoto;
 import coreerp.pedido.TelaPedidos;
@@ -17,6 +18,7 @@ import coreerp.visual.Icone;
 import coreerp.visual.SeloStatus;
 import coreerp.visual.Tabela;
 import coreerp.visual.Tema;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -27,6 +29,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.GridLayout;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -42,14 +45,18 @@ import java.util.concurrent.ExecutionException;
  * <p>Cliente recorrente = 3 ou mais pedidos nos últimos 12 meses, identificado pelo telefone
  * (RN09). Cada cliente é <b>pessoa física</b> ou <b>empresa</b>, conforme o documento: CPF tem 11
  * dígitos (aparece mascarado) e CNPJ tem 14. Os pedidos, o último pedido e o total gasto vêm do
- * servidor, sem contar os pedidos cancelados. Na ficha, o Administrativo e o Super Admin podem
- * anonimizar o cliente pela LGPD (RNF03): os pedidos continuam e a ação vai para a auditoria.</p>
+ * servidor, sem contar os pedidos cancelados. "Cadastrar cliente" faz o mesmo cadastro rápido do novo
+ * pedido (nome, CPF ou CNPJ e telefone). Na ficha, qualquer papel altera o nome, o documento e os
+ * telefones e tira endereços que nenhum pedido usou; o Administrativo e o Super Admin também excluem o
+ * cliente sem pedidos e anonimizam o cliente pela LGPD (RNF03), com os pedidos mantidos. Tudo vai para
+ * a auditoria.</p>
  */
 public class TelaClientes extends JPanel implements Tela {
 
     private static final String TODOS = "Todos";
     private static final String RECORRENTES = "Recorrentes";
     private static final String EMPRESAS = "Empresas";
+    private static final int TAMANHO_DO_NOME = 120;
 
     private final ClienteRemoto remoto;
     private final LgpdRemoto lgpd;
@@ -298,15 +305,141 @@ public class TelaClientes extends JPanel implements Tela {
         }
         texto.append("\n\n").append(c.pedidos()).append(c.pedidos() == 1 ? " pedido · " : " pedidos · ")
                 .append(Formatos.moeda(c.totalGasto()));
-        if (c.anonimizado() || !Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN)) {
+        if (c.anonimizado()) {
             JOptionPane.showMessageDialog(this, texto.toString(), "Ficha do cliente", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        String[] opcoes = {"Fechar", "Anonimizar (LGPD)"};
+        boolean gestao = Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN);
+        String[] opcoes = gestao ? new String[]{"Fechar", "Alterar", "Excluir", "Anonimizar (LGPD)"}
+                : new String[]{"Fechar", "Alterar"};
         int escolha = JOptionPane.showOptionDialog(this, texto.toString(), "Ficha do cliente", JOptionPane.DEFAULT_OPTION,
                 JOptionPane.INFORMATION_MESSAGE, null, opcoes, opcoes[0]);
-        if (escolha == 1) {
-            anonimizar(c);
+        switch (escolha) {
+            case 1 -> alterar(c);
+            case 2 -> excluir(c);
+            case 3 -> anonimizar(c);
+            default -> { }
+        }
+    }
+
+    private void alterar(ClienteDTO c) {
+        JTextField nome = Digitacao.limitar(Campos.estilizar(new JTextField(c.nome()), "Nome completo"), TAMANHO_DO_NOME);
+        JTextField documento = Digitacao.cpfOuCnpj(Campos.estilizar(new JTextField(), "CPF ou CNPJ"));
+        documento.setText(c.cpfCnpj());
+        JTextField telefones = Digitacao.telefones(Campos.estilizar(new JTextField(String.join(", ",
+                c.telefones().stream().map(Documentos::telefoneFormatado).toList())), "(19) 98111-0003"));
+        JPanel formulario = new JPanel(new GridLayout(0, 1, 0, Tema.SP_2));
+        formulario.add(new JLabel("Nome:"));
+        formulario.add(nome);
+        formulario.add(new JLabel("CPF ou CNPJ:"));
+        formulario.add(documento);
+        formulario.add(new JLabel("Telefones (separados por vírgula, pelo menos um):"));
+        formulario.add(telefones);
+        List<JCheckBox> remover = new ArrayList<>();
+        if (!c.enderecos().isEmpty()) {
+            formulario.add(new JLabel("Marque o endereço que sai do cadastro (o novo entra pelo pedido de entrega):"));
+        }
+        for (EnderecoDTO e : c.enderecos()) {
+            JCheckBox caixa = new JCheckBox("Remover " + e.porExtenso());
+            remover.add(caixa);
+            formulario.add(caixa);
+        }
+        while (true) {
+            int resposta = JOptionPane.showConfirmDialog(this, formulario, "Alterar · " + c.nome(),
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (resposta != JOptionPane.OK_OPTION) {
+                return;
+            }
+            List<Integer> removidos = new ArrayList<>();
+            for (int i = 0; i < remover.size(); i++) {
+                if (remover.get(i).isSelected()) {
+                    removidos.add(c.enderecos().get(i).id());
+                }
+            }
+            LeituraDaAlteracao leitura = lerAlteracao(nome.getText(), documento.getText(), telefones.getText(), removidos);
+            if (leitura.erro() != null) {
+                JOptionPane.showMessageDialog(this, leitura.erro(), "Confira o cliente", JOptionPane.WARNING_MESSAGE);
+                continue;
+            }
+            try {
+                ClienteDTO alterado = remoto.alterarCliente(Sessao.idDoUsuario(), c.id(), leitura.alteracao());
+                JOptionPane.showMessageDialog(this, alterado.nome() + " alterado.", "Alterar cliente",
+                        JOptionPane.INFORMATION_MESSAGE);
+                recarregar();
+                return;
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Alterar cliente",
+                        JOptionPane.WARNING_MESSAGE);
+            }
+        }
+    }
+
+    /**
+     * Confere a alteração antes de mandar ao servidor, que confere de novo.
+     *
+     * @param nome      o nome
+     * @param documento o CPF ou o CNPJ
+     * @param telefones os telefones separados por vírgula
+     * @param removidos os endereços marcados para sair
+     * @return a alteração para mandar ou o aviso do que corrigir
+     */
+    static LeituraDaAlteracao lerAlteracao(String nome, String documento, String telefones, List<Integer> removidos) {
+        if (nome == null || nome.isBlank()) {
+            return new LeituraDaAlteracao(null, "Preencha o nome do cliente.");
+        }
+        String problema = Documentos.problemaNoCpfOuCnpj(documento);
+        if (problema != null) {
+            return new LeituraDaAlteracao(null, problema);
+        }
+        List<String> lista = new ArrayList<>();
+        for (String parte : (telefones == null ? "" : telefones).split("[,;]")) {
+            if (parte.isBlank()) {
+                continue;
+            }
+            String problemaNoTelefone = Documentos.problemaNoTelefone(parte);
+            if (problemaNoTelefone != null) {
+                return new LeituraDaAlteracao(null, problemaNoTelefone);
+            }
+            lista.add(Documentos.digitos(parte));
+        }
+        if (lista.isEmpty()) {
+            return new LeituraDaAlteracao(null, "Informe pelo menos um telefone: é por ele que o cliente é "
+                    + "identificado (RN09).");
+        }
+        return new LeituraDaAlteracao(new AlteracaoDoClienteDTO(nome.trim(), Documentos.digitos(documento), lista,
+                removidos), null);
+    }
+
+    /**
+     * O resultado da conferência da alteração.
+     *
+     * @param alteracao a alteração para mandar ao servidor, ou {@code null}
+     * @param erro      o aviso do que corrigir, ou {@code null}
+     */
+    record LeituraDaAlteracao(AlteracaoDoClienteDTO alteracao, String erro) {
+    }
+
+    private void excluir(ClienteDTO c) {
+        if (c.pedidos() > 0) {
+            JOptionPane.showMessageDialog(this, c.nome() + " tem pedidos registrados e não pode ser excluído.\n"
+                    + "Para apagar os dados pessoais, use Anonimizar (LGPD).", "Excluir cliente",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int confirmacao = JOptionPane.showConfirmDialog(this, "Excluir " + c.nome() + "?\n\nO cadastro, os telefones "
+                        + "e os endereços são apagados. Não dá para desfazer, e a ação fica no log de auditoria.",
+                "Excluir cliente", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirmacao != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            remoto.excluirCliente(Sessao.idDoUsuario(), c.id());
+            JOptionPane.showMessageDialog(this, c.nome() + " excluído.", "Excluir cliente",
+                    JOptionPane.INFORMATION_MESSAGE);
+            recarregar();
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Excluir cliente",
+                    JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -332,11 +465,47 @@ public class TelaClientes extends JPanel implements Tela {
         }
     }
 
-    /** Botão "Cadastrar cliente" do cabeçalho. */
+    /**
+     * Botão "Cadastrar cliente" do cabeçalho: o mesmo cadastro rápido do novo pedido (nome, CPF ou
+     * CNPJ e telefone). O endereço entra quando o pedido for de entrega.
+     */
     @Override
     public void acaoPrincipal() {
-        JOptionPane.showMessageDialog(this, "O cadastro rápido fica no novo pedido (Pedidos › Novo pedido):\n"
-                + "nome, CPF ou CNPJ e telefone. O endereço entra quando o pedido for de entrega.",
-                "Cadastrar cliente", JOptionPane.INFORMATION_MESSAGE);
+        JTextField nome = Digitacao.limitar(Campos.estilizar(new JTextField(), "Nome completo"), TAMANHO_DO_NOME);
+        JTextField documento = Digitacao.cpfOuCnpj(Campos.estilizar(new JTextField(), "CPF ou CNPJ"));
+        JTextField telefone = Digitacao.telefone(Campos.estilizar(new JTextField(), "(19) 98111-0003"));
+        JPanel formulario = new JPanel(new GridLayout(0, 1, 0, Tema.SP_2));
+        formulario.add(new JLabel("Nome:"));
+        formulario.add(nome);
+        formulario.add(new JLabel("CPF ou CNPJ:"));
+        formulario.add(documento);
+        formulario.add(new JLabel("Telefone:"));
+        formulario.add(telefone);
+        while (true) {
+            int resposta = JOptionPane.showConfirmDialog(this, formulario, "Cadastrar cliente",
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (resposta != JOptionPane.OK_OPTION) {
+                return;
+            }
+            String aviso = nome.getText().isBlank() ? "Preencha o nome do cliente."
+                    : Documentos.problemaNoCpfOuCnpj(documento.getText()) != null
+                    ? Documentos.problemaNoCpfOuCnpj(documento.getText())
+                    : Documentos.problemaNoTelefone(telefone.getText());
+            if (aviso != null) {
+                JOptionPane.showMessageDialog(this, aviso, "Confira o cliente", JOptionPane.WARNING_MESSAGE);
+                continue;
+            }
+            try {
+                ClienteDTO novo = remoto.cadastrar(new NovoClienteDTO(nome.getText().trim(),
+                        documento.getText().trim(), telefone.getText().trim()));
+                JOptionPane.showMessageDialog(this, novo.nome() + " cadastrado. O endereço entra no primeiro pedido "
+                        + "de entrega.", "Cadastrar cliente", JOptionPane.INFORMATION_MESSAGE);
+                recarregar();
+                return;
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Cadastrar cliente",
+                        JOptionPane.WARNING_MESSAGE);
+            }
+        }
     }
 }
