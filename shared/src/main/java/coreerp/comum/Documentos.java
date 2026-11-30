@@ -176,6 +176,22 @@ public final class Documentos {
         return null;
     }
 
+    /**
+     * Mostra o telefone com o DDD entre parênteses e o traço, ex.: {@code "19981110003"} vira
+     * {@code "(19) 98111-0003"} e {@code "1938870001"} vira {@code "(19) 3887-0001"}.
+     *
+     * @param telefone o telefone, com ou sem pontuação
+     * @return o telefone formatado, ou o texto como veio se não tiver 10 nem 11 dígitos
+     */
+    public static String telefoneFormatado(String telefone) {
+        String d = digitos(telefone);
+        if (d.length() != DIGITOS_DO_CELULAR && d.length() != DIGITOS_DO_FIXO) {
+            return telefone == null ? "" : telefone.trim();
+        }
+        int traco = d.length() - 4;
+        return "(" + d.substring(0, 2) + ") " + d.substring(2, traco) + "-" + d.substring(traco);
+    }
+
     private static boolean pareceSemDdd(String d) {
         char primeiro = d.charAt(0);
         return (d.length() == DIGITOS_DO_CELULAR - 2 && primeiro == '9')

@@ -46,6 +46,14 @@ class DocumentosTest {
     }
 
     @Test
+    void telefoneFormatadoComDddETraco() {
+        assertEquals("(19) 98111-0003", Documentos.telefoneFormatado("19981110003"));
+        assertEquals("(19) 3887-0001", Documentos.telefoneFormatado("(19)38870001"));
+        assertEquals("123", Documentos.telefoneFormatado(" 123 "));
+        assertEquals("", Documentos.telefoneFormatado(null));
+    }
+
+    @Test
     void celularTemOnzeDigitosEFixoDez() {
         assertEquals(11, Documentos.maximoDoTelefone("199"));
         assertEquals(10, Documentos.maximoDoTelefone("193"));

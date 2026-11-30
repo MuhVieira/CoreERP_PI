@@ -170,6 +170,45 @@ class ClienteServiceTest {
     }
 
     @Test
+    void telefoneSegueARegraDoDddEDoTipo() {
+        Cliente celularCurto = new Cliente("Ana", "32165498791", null);
+        celularCurto.adicionarTelefone(new TelefoneCliente("(19) 9912-3456"));
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.salvar(celularCurto));
+        assertEquals("O celular (19) 9912-3456 precisa ter 11 dígitos com o DDD, por exemplo (19) 98111-0003.",
+                erro.getMessage());
+
+        Cliente dddComZero = new Cliente("Ana", "32165498791", null);
+        dddComZero.adicionarTelefone(new TelefoneCliente("(09) 99123-4567"));
+        assertThrows(RegraDeNegocioException.class, () -> service.salvar(dddComZero));
+
+        Cliente fixo = new Cliente("Ana", "32165498791", null);
+        fixo.adicionarTelefone(new TelefoneCliente("(19) 3875-1234"));
+        service.salvar(fixo);
+        assertEquals("1938751234", fixo.getTelefones().get(0).getTelefone());
+    }
+
+    @Test
+    void telefoneDeOutroClienteNaoEntraNumCadastroNovoNemNaEdicao() {
+        Cliente ana = ana();
+        service.salvar(ana);
+        Cliente carlos = new Cliente("Carlos Eduardo Menezes", "45612378955", null);
+        carlos.adicionarTelefone(new TelefoneCliente("(19) 99876-5432"));
+        service.salvar(carlos);
+
+        Cliente outraAna = new Cliente("Ana Ribeiro", "78945612319", null);
+        outraAna.adicionarTelefone(new TelefoneCliente("19991234567"));
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.salvar(outraAna));
+        assertEquals("O telefone (19) 99123-4567 já é do cliente Ana Paula Ribeiro.", erro.getMessage());
+        assertEquals(2, service.listarTodos().size());
+
+        ana.setNome("Ana Paula Ribeiro Souza");
+        service.atualizar(ana);
+
+        carlos.adicionarTelefone(new TelefoneCliente("(19) 99123-4567"));
+        assertThrows(RegraDeNegocioException.class, () -> service.atualizar(carlos));
+    }
+
+    @Test
     void atualizarMantemOMesmoDocumentoENaoAceitaODeOutro() {
         Cliente ana = ana();
         service.salvar(ana);

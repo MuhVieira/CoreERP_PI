@@ -45,13 +45,15 @@ public class ClienteService {
      * Cadastra um cliente novo, depois de validar os dados, os endereços e os telefones.
      *
      * @param cliente o cliente a cadastrar
-     * @throws RegraDeNegocioException se os dados forem inválidos ou se o CPF/CNPJ já estiver cadastrado
+     * @throws RegraDeNegocioException se os dados forem inválidos, se o CPF/CNPJ já estiver cadastrado
+     *                                 ou se algum telefone já for de outro cliente
      */
     public void salvar(Cliente cliente) {
         validar(cliente);
         if (clienteDAO.buscarPorDocumento(cliente.getCpfCnpj()) != null) {
             throw new RegraDeNegocioException("Já existe um cliente cadastrado com este CPF/CNPJ.");
         }
+        conferirTelefonesDeOutrosClientes(cliente);
         clienteDAO.salvar(cliente);
     }
 
@@ -60,7 +62,7 @@ public class ClienteService {
      *
      * @param cliente o cliente com os dados novos
      * @throws RegraDeNegocioException se o cliente não existir, se os dados forem inválidos
-     *                                 ou se o novo CPF/CNPJ já for de outro cliente
+     *                                 ou se o novo CPF/CNPJ ou algum telefone já for de outro cliente
      */
     public void atualizar(Cliente cliente) {
         validar(cliente);
@@ -71,6 +73,7 @@ public class ClienteService {
         if (mesmoDocumento != null && mesmoDocumento.getIdCliente() != cliente.getIdCliente()) {
             throw new RegraDeNegocioException("Já existe outro cliente cadastrado com este CPF/CNPJ.");
         }
+        conferirTelefonesDeOutrosClientes(cliente);
         clienteDAO.atualizar(cliente);
     }
 
@@ -182,7 +185,8 @@ public class ClienteService {
     }
 
     /**
-     * Confere cada telefone: 10 ou 11 dígitos com o DDD e nenhum repetido.
+     * Confere cada telefone pelas regras do {@link Documentos} (DDD sem zero, celular com 11
+     * dígitos começando com 9, fixo com 10 começando com 2 a 5) e que nenhum se repete.
      *
      * @param cliente o cliente cujos telefones serão conferidos
      * @throws RegraDeNegocioException no primeiro telefone inválido
@@ -190,15 +194,44 @@ public class ClienteService {
     private void validarTelefones(Cliente cliente) {
         Set<String> jaUsados = new HashSet<>();
         for (TelefoneCliente telefone : cliente.getTelefones()) {
-            String numero = somenteDigitos(telefone.getTelefone());
-            if (numero.length() != 10 && numero.length() != 11) {
-                throw new RegraDeNegocioException("O telefone \"" + telefone.getTelefone()
-                        + "\" deve ter o DDD e 8 ou 9 dígitos.");
+            String problema = Documentos.problemaNoTelefone(telefone.getTelefone());
+            if (problema != null) {
+                throw new RegraDeNegocioException(problema);
             }
+            String numero = somenteDigitos(telefone.getTelefone());
             if (!jaUsados.add(numero)) {
                 throw new RegraDeNegocioException("O telefone \"" + telefone.getTelefone() + "\" aparece mais de uma vez.");
             }
             telefone.setTelefone(numero);
+        }
+    }
+
+    /**
+     * Confere que nenhum telefone do cliente já é de outro cliente: o telefone identifica o
+     * cliente recorrente (RN09), então quem liga de um número já cadastrado é aquele cliente, e
+     * não um cadastro novo (CT01).
+     *
+     * @param cliente o cliente, com os telefones já só com os dígitos
+     * @throws RegraDeNegocioException no primeiro telefone que já é de outro cliente
+     */
+    private void conferirTelefonesDeOutrosClientes(Cliente cliente) {
+        Set<String> meus = new HashSet<>();
+        for (TelefoneCliente telefone : cliente.getTelefones()) {
+            meus.add(telefone.getTelefone());
+        }
+        if (meus.isEmpty()) {
+            return;
+        }
+        for (Cliente outro : clienteDAO.listarTodos()) {
+            if (outro.getIdCliente() == cliente.getIdCliente()) {
+                continue;
+            }
+            for (TelefoneCliente telefone : outro.getTelefones()) {
+                if (meus.contains(telefone.getTelefone())) {
+                    throw new RegraDeNegocioException("O telefone " + Documentos.telefoneFormatado(telefone.getTelefone())
+                            + " já é do cliente " + outro.getNome() + ".");
+                }
+            }
         }
     }
 
