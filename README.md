@@ -112,7 +112,7 @@ Andamento da base técnica:
 | 1 | Login pela rede (ainda sem banco) | ✅ |
 | 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | ✅ |
 | 3 | Avisos do servidor para as estações (callback) | a fazer; enquanto isso, a Cozinha busca os pedidos de novo a cada 10 segundos |
-| 4 | Contratos dos módulos do MVP | em andamento: pedidos, pagamentos, parâmetros, produtos (leitura), funcionários (RH) e clientes ✅; falta insumos |
+| 4 | Contratos dos módulos do MVP | em andamento: pedidos, pagamentos, parâmetros, produtos (leitura), funcionários (RH), clientes, financeiro, entregas e painel ✅; falta insumos |
 | 5 | `.jar` e scripts para rodar sem o IntelliJ | ✅ ([Rodar sem o IntelliJ](#rodar-sem-o-intellij)) |
 
 ### Ligar o seu módulo na rede
@@ -147,7 +147,7 @@ O banco de referência é o `server/src/main/resources/banco/01_schema.sql`, que
    ```
    O `PersistenciaPostgresTest` falha com `Schema-validation: missing column [...] in table [...]` se o mapeamento não bater com o banco. Sem o `-Dcoreerp.banco.testar=true`, esses testes são pulados (`Skipped`), para quem não tem o PostgreSQL instalado.
 
-Entidades no `persistence.xml` hoje: `Insumo`, `MovimentacaoEstoque`, `Produto`, `ItemReceita`, `Fornecedor`, `TelefoneFornecedor`, `Cliente`, `Endereco`, `TelefoneCliente`, `Pedido`, `ItemPedido`, `Pagamento`, `Setor`, `Cargo`, `Funcionario` e `LogAuditoria`. A `Personalizacao` não é entidade: o `01_schema.sql` não tem tabela para ela, e ela entra no `item_pedido` como preço (`preco_venda`) e texto (`observacao_restricao`).
+Entidades no `persistence.xml` hoje: `Insumo`, `MovimentacaoEstoque`, `Produto`, `ItemReceita`, `Fornecedor`, `TelefoneFornecedor`, `Cliente`, `Endereco`, `TelefoneCliente`, `Pedido`, `ItemPedido`, `Pagamento`, `Setor`, `Cargo`, `Funcionario`, `LogAuditoria`, `ContaPagar` (tabela `despesa`) e `Entrega`. A `Personalizacao` não é entidade: o `01_schema.sql` não tem tabela para ela, e ela entra no `item_pedido` como preço (`preco_venda`) e texto (`observacao_restricao`).
 
 ---
 
@@ -231,11 +231,11 @@ Servidor do CoreERP no ar.
   Porta:  1099
   Banco:  PostgreSQL 18.6 em jdbc:postgresql://localhost:5432/sabor_magia (usuário erpcore_user, senha do arquivo de senhas)
   Parâmetros: /home/loja/.coreerp/parametros.properties
-  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, PedidoRemoto, PagamentoRemoto, ParametroRemoto, ProdutoRemoto, ClienteRemoto, FinanceiroRemoto
+  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, PedidoRemoto, PagamentoRemoto, ParametroRemoto, ProdutoRemoto, ClienteRemoto, FinanceiroRemoto, EntregaRemoto, DashboardRemoto
 Nas estações: -Dcoreerp.servidor=192.168.0.10
 ```
 
-Sem o PostgreSQL, o servidor abre assim mesmo: aparece um `AVISO:` com o motivo e a linha `Banco:  NÃO conectado`, e só os módulos que não usam o banco ficam disponíveis. O login, os pedidos, os pagamentos, os parâmetros e os produtos usam o banco: **sem ele, ninguém entra nas estações**.
+Sem o PostgreSQL, o servidor abre assim mesmo: aparece um `AVISO:` com o motivo e a linha `Banco:  NÃO conectado`, e só os módulos que não usam o banco ficam disponíveis. Todos os módulos publicados usam o banco: **sem ele, ninguém entra nas estações**.
 
 O login confere os funcionários da tabela `funcionario`. O `03_dados.sql` traz as 3 pessoas da loja (José, Leonor e Lucas). Na primeira vez, defina a senha do Lucas, que é o Super Admin ([Primeiro Super Admin](#primeiro-super-admin)); ele redefine a senha dos outros e cadastra funcionários novos no menu **RH**, que só o Super Admin vê.
 
@@ -259,7 +259,9 @@ As opções aceitas:
 | `-Dcoreerp.banco.url=jdbc:postgresql://localhost:5432/sabor_magia` | servidor | Endereço do banco (esse é o padrão) |
 | `-Dcoreerp.banco.usuario=erpcore_user` | servidor | Usuário do banco (esse é o padrão) |
 | `-Dcoreerp.banco.senha=...` | servidor | Senha do banco. Prefira o arquivo de senhas (abaixo), para a senha não ficar na configuração do IntelliJ |
-| `-Dcoreerp.parametros=C:\CoreERP\parametros.properties` | servidor | Arquivo dos parâmetros do M12, como o percentual do sinal (padrão: `.coreerp/parametros.properties` na pasta do usuário). Só é criado quando o gerente muda um parâmetro; sem ele, vale o padrão de 50% |
+| `-Dcoreerp.parametros=C:\CoreERP\parametros.properties` | servidor | Arquivo dos parâmetros do M12: o percentual do sinal, o valor da grande encomenda e as taxas de cada forma de pagamento (padrão: `.coreerp/parametros.properties` na pasta do usuário). Só é criado quando o gerente muda um parâmetro; sem ele, valem os padrões (sinal de 50% em toda encomenda e as taxas padrão) |
+| `-Dcoreerp.impressora="ELGIN i9"` | estação | Nome da impressora térmica da Cozinha, como o sistema mostra. A comanda vai em ESC/POS e sai sozinha ao iniciar a produção. Sem ela, a comanda é salva em arquivo |
+| `-Dcoreerp.comandas=C:\CoreERP\comandas` | estação | Pasta das comandas salvas quando não há impressora (padrão: `CoreERP/comandas` na pasta do usuário): o `.bin` com os bytes ESC/POS e o `.txt` para ler |
 
 Cada opção do banco também pode vir de uma variável de ambiente: `COREERP_BANCO_URL`, `COREERP_BANCO_USUARIO` e `COREERP_BANCO_SENHA`. A opção `-D` vale mais que a variável.
 
@@ -348,6 +350,8 @@ O `psql` precisa responder `UPDATE 1`. Depois:
 Funcionários novos entram pelo menu **RH › Cadastrar funcionário** (ou por **Cadastrar usuário**, na aba de usuários, que abre o mesmo formulário). O formulário pede os dados do RF20 (nome, CPF, e-mail, nascimento, admissão, setor, cargo, dependentes e telefones) e o acesso ao sistema: login, papel e senha inicial. Na lista do RH, **Editar** muda os dados pessoais e trabalhistas; o papel e a senha continuam mudando em **Configurações › Usuários e papéis**. O item **RH** só aparece para o Super Admin, e o servidor recusa a lista, o cadastro e a edição de qualquer outro papel (RN01).
 
 Num banco antigo, carregado antes da v13.4.1, os funcionários vêm com papéis antigos (`PRODUCAO`, `GERENTE`...) e aparecem como **Sem papel válido**. Recarregue o banco do zero (`00_reset.sql`, `01_schema.sql` e `03_dados.sql`, como acima) e defina a senha do Lucas de novo.
+
+**Na v15.0.0 o schema mudou** (`pedido.data_hora_entrega` e as colunas novas da `despesa`): um banco carregado antes dela não abre o servidor (`Schema-validation: missing column`). Recarregue do zero, como acima, e defina as senhas de novo.
 
 ---
 
