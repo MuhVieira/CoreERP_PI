@@ -4,6 +4,7 @@ import coreerp.cliente.dao.ClienteDAO;
 import coreerp.cliente.model.Cliente;
 import coreerp.cliente.model.Endereco;
 import coreerp.cliente.model.TelefoneCliente;
+import coreerp.comum.Documentos;
 import coreerp.comum.RegraDeNegocioException;
 
 import java.time.LocalDate;
@@ -118,7 +119,8 @@ public class ClienteService {
 
     /**
      * Confere os dados do cliente e deixa o CPF/CNPJ, os endereços e os telefones
-     * no formato do banco.
+     * no formato do banco. O CPF e o CNPJ são conferidos pelos dígitos verificadores
+     * ({@link Documentos#problemaNoCpfOuCnpj}).
      *
      * @param cliente o cliente a conferir
      * @throws RegraDeNegocioException na primeira regra que não for cumprida
@@ -129,11 +131,11 @@ public class ClienteService {
         }
         cliente.setNome(obrigatorio(cliente.getNome(), "Nome", TAMANHO_MAXIMO_NOME));
 
-        String documento = somenteDigitos(cliente.getCpfCnpj());
-        if (documento.length() != 11 && documento.length() != 14) {
-            throw new RegraDeNegocioException("Informe um CPF (11 dígitos) ou um CNPJ (14 dígitos).");
+        String problemaNoDocumento = Documentos.problemaNoCpfOuCnpj(cliente.getCpfCnpj());
+        if (problemaNoDocumento != null) {
+            throw new RegraDeNegocioException(problemaNoDocumento);
         }
-        cliente.setCpfCnpj(documento);
+        cliente.setCpfCnpj(somenteDigitos(cliente.getCpfCnpj()));
 
         LocalDate nascimento = cliente.getDataNascimento();
         if (nascimento != null && nascimento.isAfter(LocalDate.now())) {

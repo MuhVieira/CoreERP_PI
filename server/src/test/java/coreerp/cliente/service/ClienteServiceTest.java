@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -92,6 +93,22 @@ class ClienteServiceTest {
                 () -> service.salvar(new Cliente("Ana", "321.654.987", null)));
         assertThrows(RegraDeNegocioException.class,
                 () -> service.salvar(new Cliente("Ana", null, null)));
+    }
+
+    @Test
+    void documentoPrecisaTerOsDigitosVerificadoresCertos() {
+        RegraDeNegocioException cpf = assertThrows(RegraDeNegocioException.class,
+                () -> service.salvar(new Cliente("Ana", "321.654.987-90", null)));
+        assertEquals("O CPF 321.654.987-90 não é válido: confira os dígitos.", cpf.getMessage());
+
+        RegraDeNegocioException cnpj = assertThrows(RegraDeNegocioException.class,
+                () -> service.salvar(new Cliente("Buffet", "11.222.333/0001-80", null)));
+        assertEquals("O CNPJ 11.222.333/0001-80 não é válido: confira os dígitos.", cnpj.getMessage());
+
+        RegraDeNegocioException repetidos = assertThrows(RegraDeNegocioException.class,
+                () -> service.salvar(new Cliente("Ana", "111.111.111-11", null)));
+        assertTrue(repetidos.getMessage().contains("não é válido"));
+        assertEquals(List.of(), service.listarTodos());
     }
 
     @Test

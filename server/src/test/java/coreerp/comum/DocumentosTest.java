@@ -23,6 +23,29 @@ class DocumentosTest {
     }
 
     @Test
+    void cnpjValidoPeloDigitoVerificador() {
+        assertTrue(Documentos.cnpjValido("11.222.333/0001-81"));
+        assertTrue(Documentos.cnpjValido("11444777000161"));
+        assertFalse(Documentos.cnpjValido("11.222.333/0001-80"));
+        assertFalse(Documentos.cnpjValido("11.222.333/0001-91"));
+        assertFalse(Documentos.cnpjValido("00.000.000/0000-00"));
+        assertFalse(Documentos.cnpjValido("1122233300018"));
+        assertFalse(Documentos.cnpjValido(null));
+    }
+
+    @Test
+    void documentoDoClienteEhCpfOuCnpjComOsVerificadoresCertos() {
+        assertNull(Documentos.problemaNoCpfOuCnpj("321.654.987-91"));
+        assertNull(Documentos.problemaNoCpfOuCnpj("11.222.333/0001-81"));
+        assertEquals("O CPF 321.654.987-90 não é válido: confira os dígitos.",
+                Documentos.problemaNoCpfOuCnpj("321.654.987-90"));
+        assertEquals("O CNPJ 11222333000180 não é válido: confira os dígitos.",
+                Documentos.problemaNoCpfOuCnpj(" 11222333000180 "));
+        assertEquals("Informe um CPF (11 dígitos) ou um CNPJ (14 dígitos).", Documentos.problemaNoCpfOuCnpj("321.654.987"));
+        assertEquals("Informe um CPF (11 dígitos) ou um CNPJ (14 dígitos).", Documentos.problemaNoCpfOuCnpj(null));
+    }
+
+    @Test
     void celularTemOnzeDigitosEFixoDez() {
         assertEquals(11, Documentos.maximoDoTelefone("199"));
         assertEquals(10, Documentos.maximoDoTelefone("193"));

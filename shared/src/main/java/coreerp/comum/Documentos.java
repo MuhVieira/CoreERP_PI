@@ -1,11 +1,12 @@
 package coreerp.comum;
 
 /**
- * Regras do CPF e do telefone brasileiro, as mesmas na estação (enquanto a pessoa digita e antes
- * de enviar) e no servidor (antes de gravar).
+ * Regras do CPF, do CNPJ e do telefone brasileiro, as mesmas na estação (enquanto a pessoa digita
+ * e antes de enviar) e no servidor (antes de gravar).
  *
  * <ul>
  *   <li><b>CPF</b>: 11 dígitos, sem todos iguais, com os 2 dígitos verificadores certos.</li>
+ *   <li><b>CNPJ</b>: 14 dígitos, sem todos iguais, com os 2 dígitos verificadores certos.</li>
  *   <li><b>Telefone</b>: DDD de 2 dígitos sem zero (11 a 99). Depois dele, o celular começa com 9
  *       e tem 11 dígitos ao todo, ex.: {@code (19) 98111-0003}; o fixo começa com 2, 3, 4 ou 5 e
  *       tem 10, ex.: {@code (19) 3887-0001}.</li>
@@ -15,6 +16,8 @@ public final class Documentos {
 
     /** Dígitos do CPF. */
     public static final int DIGITOS_DO_CPF = 11;
+    /** Dígitos do CNPJ. */
+    public static final int DIGITOS_DO_CNPJ = 14;
     /** Dígitos do celular com o DDD. */
     public static final int DIGITOS_DO_CELULAR = 11;
     /** Dígitos do telefone fixo com o DDD. */
@@ -53,6 +56,50 @@ public final class Documentos {
             soma += (d.charAt(i) - '0') * (quantos + 1 - i);
         }
         return soma * 10 % 11 % 10;
+    }
+
+    /**
+     * Confere o CNPJ pelos dígitos verificadores.
+     *
+     * @param cnpj o CNPJ, com ou sem pontos, barra e traço
+     * @return {@code true} se tem 14 dígitos, não são todos iguais e os verificadores batem
+     */
+    public static boolean cnpjValido(String cnpj) {
+        String d = digitos(cnpj);
+        if (d.length() != DIGITOS_DO_CNPJ || d.chars().distinct().count() == 1) {
+            return false;
+        }
+        return verificadorDoCnpj(d, 12) == d.charAt(12) - '0' && verificadorDoCnpj(d, 13) == d.charAt(13) - '0';
+    }
+
+    private static int verificadorDoCnpj(String d, int quantos) {
+        int soma = 0;
+        int peso = quantos - 7;
+        for (int i = 0; i < quantos; i++) {
+            soma += (d.charAt(i) - '0') * peso;
+            peso = peso == 2 ? 9 : peso - 1;
+        }
+        int resto = soma % 11;
+        return resto < 2 ? 0 : 11 - resto;
+    }
+
+    /**
+     * Confere o documento de um cliente, que pode ser pessoa física (CPF) ou empresa (CNPJ), e diz
+     * o que está errado.
+     *
+     * @param documento o CPF ou o CNPJ como foi digitado
+     * @return a mensagem para mostrar, ou {@code null} se o documento está certo
+     */
+    public static String problemaNoCpfOuCnpj(String documento) {
+        String texto = documento == null ? "" : documento.trim();
+        String d = digitos(texto);
+        if (d.length() == DIGITOS_DO_CPF) {
+            return cpfValido(d) ? null : "O CPF " + texto + " não é válido: confira os dígitos.";
+        }
+        if (d.length() == DIGITOS_DO_CNPJ) {
+            return cnpjValido(d) ? null : "O CNPJ " + texto + " não é válido: confira os dígitos.";
+        }
+        return "Informe um CPF (11 dígitos) ou um CNPJ (14 dígitos).";
     }
 
     /**
