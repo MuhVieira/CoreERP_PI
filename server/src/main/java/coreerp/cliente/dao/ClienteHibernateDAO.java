@@ -12,15 +12,27 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * Implementação de {@link ClienteDAO} que grava os clientes, os endereços e os
- * telefones no banco pelo Hibernate (tabelas {@code cliente}, {@code endereco} e
- * {@code telefone_cliente}).
+ * Implementação de {@link ClienteDAO} que grava os clientes no banco pelo
+ * Hibernate (tabelas {@code cliente}, {@code endereco} e {@code telefone_cliente}).
  *
- * Cada operação abre o próprio {@link EntityManager} e o fecha no fim, porque o
- * servidor atende várias estações ao mesmo tempo; as que gravam rodam numa
- * transação, desfeita se der erro.
+ * <p>Cada operação abre o próprio {@link EntityManager} e o fecha no fim, porque
+ * as 2 estações chamam o servidor ao mesmo tempo e um {@code EntityManager} não
+ * pode ser usado por duas threads. As operações que gravam rodam numa transação,
+ * desfeita se der erro. Os endereços e os telefones são gravados e apagados junto
+ * com o cliente, pela cascata, e já vêm carregados ao ler o cliente.</p>
+ *
+ * <p>Se o banco recusar a gravação por uma restrição (CPF/CNPJ repetido, endereço
+ * já usado em pedido, cliente com pedidos), o erro vira uma
+ * {@link RegraDeNegocioException} com a mensagem para o usuário.</p>
  */
 public class ClienteHibernateDAO implements ClienteDAO {
+
+    private static final String DADO_JA_CADASTRADO =
+            "Não foi possível gravar o cliente: algum dado já está cadastrado.";
+    private static final String ENDERECO_USADO_EM_PEDIDO =
+            "Não foi possível gravar o cliente: um endereço removido já foi usado em um pedido.";
+    private static final String CLIENTE_COM_PEDIDOS =
+            "O cliente tem pedidos registrados e não pode ser excluído.";
 
     private final EntityManagerFactory entityManagerFactory;
 
@@ -33,31 +45,38 @@ public class ClienteHibernateDAO implements ClienteDAO {
         this.entityManagerFactory = entityManagerFactory;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * @throws RegraDeNegocioException se o CPF/CNPJ ou um telefone repetido for
+     *                                 recusado pelo banco
+     */
     @Override
     public void salvar(Cliente cliente) {
-        executarEmTransacao(em -> em.persist(cliente),
-                "Não foi possível gravar o cliente: algum dado já está cadastrado.");
+        executarEmTransacao(em -> em.persist(cliente), DADO_JA_CADASTRADO);
     }
 
     /**
      * {@inheritDoc}
      *
-     * @throws RegraDeNegocioException se um endereço removido já foi usado em um pedido
+     * @throws RegraDeNegocioException se um endereço removido já foi usado em um
+     *                                 pedido
      */
     @Override
     public void atualizar(Cliente cliente) {
         executarEmTransacao(em -> {
             if (em.find(Cliente.class, cliente.getIdCliente()) == null) {
-                throw new IllegalArgumentException("Cliente com ID " + cliente.getIdCliente() + " não foi encontrado.");
+                throw new IllegalArgumentException(
+                        "Cliente com ID " + cliente.getIdCliente() + " não foi encontrado.");
             }
             em.merge(cliente);
-        }, "Não foi possível gravar o cliente: um endereço removido já foi usado em um pedido.");
+        }, ENDERECO_USADO_EM_PEDIDO);
     }
 
     /**
      * {@inheritDoc}
      *
-     * @throws RegraDeNegocioException se o cliente já tiver pedidos registrados
+     * @throws RegraDeNegocioException se o cliente tiver pedidos registrados
      */
     @Override
     public void deletar(int idCliente) {
@@ -66,7 +85,7 @@ public class ClienteHibernateDAO implements ClienteDAO {
             if (cliente != null) {
                 em.remove(cliente);
             }
-        }, "O cliente tem pedidos registrados e não pode ser excluído.");
+        }, CLIENTE_COM_PEDIDOS);
     }
 
     @Override
@@ -109,11 +128,11 @@ public class ClienteHibernateDAO implements ClienteDAO {
 
     /**
      * Roda o trabalho numa transação: confirma se der certo, desfaz se der erro.
-     * Quando o banco recusa a gravação por uma restrição (chave estrangeira ou valor
-     * repetido), o erro vira uma {@link RegraDeNegocioException} com a mensagem informada.
+     * Se o banco recusar por uma restrição, lança a mensagem para o usuário.
      *
-     * @param trabalho              o que gravar
-     * @param mensagemSeBancoRecusar a mensagem para o usuário quando o banco recusar
+     * @param trabalho               o que gravar
+     * @param mensagemSeBancoRecusar a mensagem mostrada se o banco recusar
+     * @throws RegraDeNegocioException se o banco recusar a gravação
      */
     private void executarEmTransacao(Consumer<EntityManager> trabalho, String mensagemSeBancoRecusar) {
         EntityManager em = entityManagerFactory.createEntityManager();
@@ -135,10 +154,12 @@ public class ClienteHibernateDAO implements ClienteDAO {
     }
 
     /**
-     * Diz se o erro veio de uma restrição do banco, procurando nas causas.
+     * Diz se o erro veio de uma restrição do banco (chave única, chave
+     * estrangeira ou CHECK), procurando a {@link ConstraintViolationException}
+     * nas causas.
      *
-     * @param erro o erro lançado na gravação
-     * @return {@code true} se alguma causa for uma {@link ConstraintViolationException}
+     * @param erro o erro da gravação
+     * @return {@code true} se o banco recusou por uma restrição
      */
     private static boolean foiRecusadoPeloBanco(RuntimeException erro) {
         if (!(erro instanceof PersistenceException)) {

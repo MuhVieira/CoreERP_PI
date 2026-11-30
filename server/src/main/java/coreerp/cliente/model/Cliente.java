@@ -13,9 +13,16 @@ import java.util.List;
  * Um cliente da loja, pessoa física ou jurídica (tabela {@code cliente}).
  *
  * O CPF ou CNPJ é guardado só com os dígitos (11 ou 14) e não pode se repetir.
- * Um cliente pode ter vários endereços e vários telefones, nas tabelas
- * {@code endereco} e {@code telefone_cliente}; eles são gravados e apagados junto
- * com o cliente. O pedido de entrega escolhe um desses endereços.
+ * Um cliente pode ter vários endereços (tabela {@code endereco}) e vários
+ * telefones (tabela {@code telefone_cliente}); quem guarda a ligação é o
+ * endereço e o telefone, pela coluna {@code id_cliente}. Os dois são gravados e
+ * apagados junto com o cliente, e já vêm carregados ao ler o cliente, porque a
+ * leitura acontece com o {@code EntityManager} já fechado. O pedido de entrega
+ * escolhe um desses endereços.
+ *
+ * As listas só mudam por {@link #adicionarEndereco}, {@link #removerEndereco},
+ * {@link #adicionarTelefone} e {@link #removerTelefone}, que ligam e desligam
+ * os dois lados da relação.
  */
 @Entity
 @Table(name = "cliente")
@@ -35,12 +42,14 @@ public class Cliente {
     @Column(name = "data_nascimento")
     private LocalDate dataNascimento;
 
-    @OneToMany(mappedBy = "cliente", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "cliente", cascade = CascadeType.ALL, orphanRemoval = true,
+            fetch = FetchType.EAGER)
     @Fetch(FetchMode.SUBSELECT)
     @OrderBy("idEndereco")
     private List<Endereco> enderecos = new ArrayList<>();
 
-    @OneToMany(mappedBy = "cliente", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "cliente", cascade = CascadeType.ALL, orphanRemoval = true,
+            fetch = FetchType.EAGER)
     @Fetch(FetchMode.SUBSELECT)
     @OrderBy("id")
     private List<TelefoneCliente> telefones = new ArrayList<>();
@@ -52,7 +61,10 @@ public class Cliente {
     }
 
     /**
-     * Cria um cliente novo, ainda sem identificador, sem endereços e sem telefones.
+     * Cria um cliente novo, ainda sem identificador, sem endereços e sem
+     * telefones. O identificador é gerado pelo banco ao gravar; os endereços e
+     * os telefones entram por {@link #adicionarEndereco} e
+     * {@link #adicionarTelefone}.
      *
      * @param nome           o nome do cliente (ou a razão social, se for empresa)
      * @param cpfCnpj        o CPF ou CNPJ do cliente
@@ -75,7 +87,8 @@ public class Cliente {
     }
 
     /**
-     * Remove um endereço do cliente. Ao gravar, ele é apagado do banco.
+     * Remove um endereço do cliente. Ao gravar, ele é apagado do banco; se já
+     * foi usado em um pedido, o banco recusa a gravação.
      *
      * @param endereco o endereço a remover
      */
@@ -116,8 +129,8 @@ public class Cliente {
     }
 
     /**
-     * Altera o identificador do cliente. Usado pelo DAO em memória;
-     * no banco, o identificador é gerado ao gravar.
+     * Altera o identificador do cliente. Usado pelo DAO em memória; no banco,
+     * o identificador é gerado ao gravar.
      *
      * @param idCliente o novo identificador
      */
@@ -137,7 +150,7 @@ public class Cliente {
     /**
      * Altera o nome do cliente.
      *
-     * @param nome o novo nome
+     * @param nome o novo nome, com até 120 caracteres
      */
     public void setNome(String nome) {
         this.nome = nome;
@@ -155,7 +168,7 @@ public class Cliente {
     /**
      * Altera o CPF ou CNPJ do cliente.
      *
-     * @param cpfCnpj o novo documento
+     * @param cpfCnpj o novo documento, com ou sem pontuação
      */
     public void setCpfCnpj(String cpfCnpj) {
         this.cpfCnpj = cpfCnpj;
@@ -164,7 +177,7 @@ public class Cliente {
     /**
      * Retorna a data de nascimento do cliente.
      *
-     * @return a data, ou {@code null} se não tiver (empresa)
+     * @return a data, ou {@code null} se não foi informada
      */
     public LocalDate getDataNascimento() {
         return dataNascimento;
@@ -180,20 +193,22 @@ public class Cliente {
     }
 
     /**
-     * Retorna os endereços do cliente, sem permitir alteração por fora.
-     * Para mudar, use {@link #adicionarEndereco} e {@link #removerEndereco}.
+     * Retorna os endereços do cliente, na ordem em que foram cadastrados. A
+     * lista é somente leitura: para mudar, use {@link #adicionarEndereco} e
+     * {@link #removerEndereco}.
      *
-     * @return os endereços, na ordem em que foram cadastrados
+     * @return os endereços
      */
     public List<Endereco> getEnderecos() {
         return Collections.unmodifiableList(enderecos);
     }
 
     /**
-     * Retorna os telefones do cliente, sem permitir alteração por fora.
-     * Para mudar, use {@link #adicionarTelefone} e {@link #removerTelefone}.
+     * Retorna os telefones do cliente, na ordem em que foram cadastrados. A
+     * lista é somente leitura: para mudar, use {@link #adicionarTelefone} e
+     * {@link #removerTelefone}.
      *
-     * @return os telefones, na ordem em que foram cadastrados
+     * @return os telefones
      */
     public List<TelefoneCliente> getTelefones() {
         return Collections.unmodifiableList(telefones);
@@ -201,7 +216,8 @@ public class Cliente {
 
     @Override
     public String toString() {
-        return "Cliente {idCliente=" + idCliente + ", nome='" + nome + "', cpfCnpj='" + cpfCnpj
-                + "', dataNascimento=" + dataNascimento + '}';
+        return "Cliente{idCliente=" + idCliente + ", nome=" + nome + ", cpfCnpj=" + cpfCnpj
+                + ", dataNascimento=" + dataNascimento + ", enderecos=" + enderecos.size()
+                + ", telefones=" + telefones.size() + '}';
     }
 }
