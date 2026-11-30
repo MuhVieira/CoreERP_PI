@@ -1,7 +1,14 @@
 package coreerp.estoque;
 
+import coreerp.compras.ComprasRemoto;
+import coreerp.compras.ItemDeCompraDTO;
+import coreerp.compras.ListaDeComprasDTO;
 import coreerp.fornecedor.FornecedorDTO;
 import coreerp.fornecedor.FornecedorRemoto;
+import coreerp.importacao.ErroDeImportacaoDTO;
+import coreerp.importacao.ImportacaoRemoto;
+import coreerp.importacao.LinhaDeInsumoDTO;
+import coreerp.importacao.ResultadoDaImportacaoDTO;
 import coreerp.insumo.InsumoDTO;
 import coreerp.insumo.InsumoRemoto;
 import coreerp.insumo.MovimentacaoDTO;
@@ -10,8 +17,10 @@ import coreerp.pedido.TelaPedidos;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Sessao;
 import coreerp.principal.Tela;
+import coreerp.usuario.Papel;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
+import coreerp.visual.Botao;
 import coreerp.visual.Campos;
 import coreerp.visual.Chips;
 import coreerp.visual.Digitacao;
@@ -25,6 +34,7 @@ import coreerp.visual.Tema;
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -33,11 +43,18 @@ import javax.swing.JTextField;
 import javax.swing.SwingWorker;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.GridLayout;
 import java.math.BigDecimal;
+import java.io.IOException;
 import java.math.RoundingMode;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
@@ -56,6 +73,9 @@ import java.util.concurrent.ExecutionException;
  * negativo; <b>Acabando</b> se fica abaixo do mínimo; <b>Ok</b> nos outros casos. A baixa pela ficha
  * técnica acontece quando o pedido entra em produção (RN03); as entradas, os ajustes e as perdas são
  * registrados aqui, com o motivo e quem fez (RF18).</p>
+ *
+ * <p>A aba Lista de compras (RF13) mostra o que comprar para os pedidos em aberto voltarem ao estoque
+ * mínimo, com a data-limite de cada item. O Administrativo importa insumos novos por CSV (RF19).</p>
  */
 public class TelaEstoque extends JPanel implements Tela {
 
@@ -70,6 +90,11 @@ public class TelaEstoque extends JPanel implements Tela {
 
     private final InsumoRemoto remoto;
     private final FornecedorRemoto fornecedores;
+    private final ComprasRemoto compras;
+    private final ImportacaoRemoto importacao;
+    private final Tabela listaDeCompras = new Tabela("Insumo", "Saldo", "Reservado", "Mínimo", "Comprar",
+            "Data-limite", "Situação");
+    private final JLabel rodapeDaLista = Blocos.texto("", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2);
     private final List<InsumoDTO> todos = new ArrayList<>();
     private final List<InsumoDTO> mostrados = new ArrayList<>();
     private final Tabela tabela = new Tabela("Insumo ou embalagem", "Saldo atual", "Unidade", "Mínimo",
@@ -85,7 +110,7 @@ public class TelaEstoque extends JPanel implements Tela {
 
     /** Monta a tela. Os saldos só são buscados em {@link #aoAbrir()}. */
     public TelaEstoque() {
-        this(ConexaoHost.estoque(), ConexaoHost.fornecedores());
+        this(ConexaoHost.estoque(), ConexaoHost.fornecedores(), ConexaoHost.compras(), ConexaoHost.importacao());
     }
 
     /**
@@ -93,14 +118,19 @@ public class TelaEstoque extends JPanel implements Tela {
      *
      * @param remoto       de onde vêm os saldos e as movimentações
      * @param fornecedores de onde vêm os fornecedores da entrada de compra
+     * @param compras      de onde vem a lista de compras
+     * @param importacao   para onde vai o CSV de insumos
      */
-    TelaEstoque(InsumoRemoto remoto, FornecedorRemoto fornecedores) {
+    TelaEstoque(InsumoRemoto remoto, FornecedorRemoto fornecedores, ComprasRemoto compras, ImportacaoRemoto importacao) {
         super(new BorderLayout());
         this.remoto = remoto;
         this.fornecedores = fornecedores;
+        this.compras = compras;
+        this.importacao = importacao;
         setOpaque(false);
         JTabbedPane abas = new JTabbedPane();
         abas.addTab("Saldos", Icone.PACKAGE.icone(16), criarSaldos());
+        abas.addTab("Lista de compras", Icone.CLIPBOARD_LIST.icone(16), criarListaDeCompras());
         abas.addTab("Movimentações", Icone.ARROW_LEFT_RIGHT.icone(16), criarMovimentacoes());
         abas.putClientProperty("JTabbedPane.tabAreaAlignment", "leading");
         add(abas, BorderLayout.CENTER);
@@ -123,7 +153,13 @@ public class TelaEstoque extends JPanel implements Tela {
         areaAlerta.setOpaque(false);
         areaChips.setOpaque(false);
         montarChips();
-        JPanel barra = Blocos.coluna(Tema.SP_3, busca, areaChips);
+        JComponent linhaDaBusca = busca;
+        if (Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN)) {
+            Botao importar = new Botao("Importar CSV", Icone.FILE_TEXT, Botao.Estilo.SECUNDARIO);
+            importar.addActionListener(e -> importarCsv());
+            linhaDaBusca = Blocos.esquerdaDireita(busca, importar);
+        }
+        JPanel barra = Blocos.coluna(Tema.SP_3, linhaDaBusca, areaChips);
         JPanel pagina = new JPanel(new BorderLayout(0, Tema.SP_5));
         pagina.setOpaque(false);
         pagina.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
@@ -131,6 +167,69 @@ public class TelaEstoque extends JPanel implements Tela {
         pagina.add(tabela.emCartao(barra, rodape), BorderLayout.CENTER);
         rodape.setText("Buscando o estoque no servidor...");
         return Blocos.rolavelQueEstica(pagina);
+    }
+
+    private JComponent criarListaDeCompras() {
+        listaDeCompras.setRowHeight(56);
+        listaDeCompras.colunaDireita(1, 2, 3, 4, 5);
+        listaDeCompras.largura(0, 220, false).largura(1, 100, false).largura(2, 110, false).largura(3, 90, false)
+                .largura(4, 110, false).largura(5, 150, false).largura(6, 150, true);
+        JPanel p = new JPanel(new BorderLayout(0, Tema.SP_4));
+        p.setOpaque(false);
+        p.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
+        p.add(new Alerta(Alerta.Tipo.INFORMACAO, "O que comprar para os pedidos em aberto (RF13)",
+                "Reservado é o que os pedidos aguardando produção vão gastar pela ficha técnica. Comprar leva o saldo "
+                        + "de volta ao mínimo. A data-limite é a entrega mais próxima que usa o insumo.", null),
+                BorderLayout.NORTH);
+        p.add(listaDeCompras.emCartao(null, rodapeDaLista), BorderLayout.CENTER);
+        return p;
+    }
+
+    private void recarregarListaDeCompras() {
+        new SwingWorker<ListaDeComprasDTO, Void>() {
+            @Override
+            protected ListaDeComprasDTO doInBackground() throws Exception {
+                return compras.listaDeCompras();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    mostrarListaDeCompras(get());
+                } catch (ExecutionException e) {
+                    listaDeCompras.limpar();
+                    rodapeDaLista.setText(TelaPedidos.mensagemDeFalha(e.getCause()));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
+    private void mostrarListaDeCompras(ListaDeComprasDTO lista) {
+        listaDeCompras.limpar();
+        for (ItemDeCompraDTO i : lista.itens()) {
+            listaDeCompras.linha(
+                    i.nome(),
+                    Tabela.Texto.suave(Formatos.quantidade(i.saldo()) + " " + i.unidade()),
+                    Tabela.Texto.suave(Formatos.quantidade(i.reservado()) + " " + i.unidade()),
+                    Tabela.Texto.suave(Formatos.quantidade(i.estoqueMinimo()) + " " + i.unidade()),
+                    new Tabela.Texto(Formatos.quantidade(i.comprar()) + " " + i.unidade(), Tema.TEXTO_1, Tema.Peso.SEMINEGRITO),
+                    dataLimite(i),
+                    i.ruptura() ? new Tabela.Selo(RUPTURA, SeloStatus.Tom.VERMELHO)
+                            : new Tabela.Selo("Abaixo do mínimo", SeloStatus.Tom.AMBAR));
+        }
+        rodapeDaLista.setText((lista.itens().isEmpty() ? "Nada a comprar" : lista.itens().size() + " itens para comprar")
+                + "  ·  calculada às " + lista.calculadaEm().format(HORA) + " com " + lista.pedidos()
+                + (lista.pedidos() == 1 ? " pedido aguardando produção" : " pedidos aguardando produção"));
+        listaDeCompras.repaint();
+    }
+
+    private static Object dataLimite(ItemDeCompraDTO i) {
+        if (i.precisaAte() == null) {
+            return Tabela.Texto.suave("repor o mínimo");
+        }
+        return new Tabela.Duas(Formatos.data(i.precisaAte().toLocalDate()), "entrega às " + i.precisaAte().format(HORA));
     }
 
     private JComponent criarMovimentacoes() {
@@ -168,6 +267,7 @@ public class TelaEstoque extends JPanel implements Tela {
                     montarChips();
                     filtrar();
                     recarregarHistorico();
+                    recarregarListaDeCompras();
                 } catch (ExecutionException e) {
                     mostrarFalha(e.getCause());
                 } catch (InterruptedException e) {
@@ -486,6 +586,90 @@ public class TelaEstoque extends JPanel implements Tela {
                         JOptionPane.WARNING_MESSAGE);
             }
         }
+    }
+
+    private void importarCsv() {
+        JFileChooser escolha = new JFileChooser();
+        escolha.setDialogTitle("Importar insumos por CSV");
+        escolha.setFileFilter(new FileNameExtensionFilter("Planilha CSV (separada por ponto e vírgula)", "csv"));
+        if (escolha.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        String conteudo;
+        try {
+            conteudo = lerArquivo(escolha.getSelectedFile().toPath());
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "Não deu para ler o arquivo: " + e.getMessage(), "Importar CSV",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            ResultadoDaImportacaoDTO conferido = importacao.conferirInsumos(conteudo);
+            if (!conferido.podeGravar()) {
+                JOptionPane.showMessageDialog(this, resumoDaConferencia(conferido), "Nada foi importado",
+                        JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int resposta = JOptionPane.showConfirmDialog(this, resumoDaConferencia(conferido) + "\n\nImportar agora?",
+                    "Importar CSV", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+            if (resposta != JOptionPane.YES_OPTION) {
+                return;
+            }
+            ResultadoDaImportacaoDTO gravado = importacao.importarInsumos(Sessao.idDoUsuario(), conteudo);
+            if (gravado.gravadas() == 0) {
+                JOptionPane.showMessageDialog(this, resumoDaConferencia(gravado), "Nada foi importado",
+                        JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            JOptionPane.showMessageDialog(this, gravado.gravadas() + (gravado.gravadas() == 1 ? " insumo importado"
+                    : " insumos importados") + " com saldo zero. Registre a entrada da compra para dar saldo.",
+                    "Importar CSV", JOptionPane.INFORMATION_MESSAGE);
+            recarregar();
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Importar CSV", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    /**
+     * Lê o CSV em UTF-8 ou, se não for, no padrão do Excel no Windows (Windows-1252).
+     *
+     * @param arquivo o arquivo escolhido
+     * @return o texto do arquivo
+     * @throws IOException se não der para ler
+     */
+    static String lerArquivo(Path arquivo) throws IOException {
+        try {
+            return Files.readString(arquivo, StandardCharsets.UTF_8);
+        } catch (CharacterCodingException e) {
+            return Files.readString(arquivo, Charset.forName("windows-1252"));
+        }
+    }
+
+    /**
+     * O resumo da conferência do CSV: quantos insumos estão certos e as linhas com erro.
+     *
+     * @param r o resultado da conferência
+     * @return o texto para mostrar
+     */
+    static String resumoDaConferencia(ResultadoDaImportacaoDTO r) {
+        StringBuilder texto = new StringBuilder();
+        texto.append(r.validas().size()).append(r.validas().size() == 1 ? " insumo certo" : " insumos certos");
+        if (!r.validas().isEmpty()) {
+            texto.append(": ").append(String.join(", ", r.validas().stream().map(LinhaDeInsumoDTO::nome).limit(10).toList()))
+                    .append(r.validas().size() > 10 ? "..." : "");
+        }
+        texto.append('.');
+        if (!r.erros().isEmpty()) {
+            texto.append("\n\n").append(r.erros().size()).append(r.erros().size() == 1 ? " erro" : " erros")
+                    .append(" (a importação é tudo ou nada: corrija e tente de novo):");
+            for (ErroDeImportacaoDTO erro : r.erros().stream().limit(12).toList()) {
+                texto.append("\nLinha ").append(erro.linha()).append(": ").append(erro.mensagem());
+            }
+            if (r.erros().size() > 12) {
+                texto.append("\n...");
+            }
+        }
+        return texto.toString();
     }
 
     /** Botão "Registrar entrada" do cabeçalho: a compra de um insumo, com o fornecedor e o valor pago. */

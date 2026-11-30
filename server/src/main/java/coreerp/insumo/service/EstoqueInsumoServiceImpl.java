@@ -119,6 +119,26 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
     }
 
     @Override
+    public void cadastrarInsumos(List<Insumo> insumos, Integer idFuncionario) {
+        if (insumos == null || insumos.isEmpty()) {
+            throw new IllegalArgumentException("Não há insumos para cadastrar.");
+        }
+        for (Insumo insumo : insumos) {
+            validarDadosCadastrais(insumo);
+            insumo.setQuantidadeEstoque(BigDecimal.ZERO.setScale(CASAS_QUANTIDADE));
+        }
+        executarEmTransacao(em -> {
+            InsumoDAO dao = new InsumoHibernateDAO(em);
+            for (Insumo insumo : insumos) {
+                dao.salvar(insumo);
+            }
+            List<String> nomes = insumos.stream().map(Insumo::getNome).toList();
+            auditar(em, idFuncionario, "Importou " + insumos.size() + (insumos.size() == 1 ? " insumo" : " insumos")
+                    + " por CSV: " + String.join(", ", nomes), "insumo");
+        });
+    }
+
+    @Override
     public void atualizarInsumo(Insumo dadosNovos) {
         if (dadosNovos == null) {
             throw new IllegalArgumentException("O insumo é obrigatório.");
@@ -257,6 +277,19 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
      * @throws RegraDeNegocioException se o funcionário não estiver cadastrado
      */
     private void auditar(EntityManager em, Integer idFuncionario, String acao) {
+        auditar(em, idFuncionario, acao, TABELA);
+    }
+
+    /**
+     * Grava no log de auditoria quem fez a ação, na tabela informada. Sem relógio, não grava.
+     *
+     * @param em            o {@link EntityManager} da transação
+     * @param idFuncionario quem fez
+     * @param acao          o que foi feito, para o log
+     * @param tabela        a tabela afetada
+     * @throws RegraDeNegocioException se o funcionário não estiver cadastrado
+     */
+    private void auditar(EntityManager em, Integer idFuncionario, String acao, String tabela) {
         if (relogio == null) {
             return;
         }
@@ -265,7 +298,7 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
             throw new RegraDeNegocioException("O usuário que registrou a movimentação não está cadastrado. "
                     + "Entre de novo no sistema.");
         }
-        em.persist(new LogAuditoria(quem, acao, TABELA, LocalDateTime.now(relogio)));
+        em.persist(new LogAuditoria(quem, acao, tabela, LocalDateTime.now(relogio)));
     }
 
     private static String texto(BigDecimal quantidade) {

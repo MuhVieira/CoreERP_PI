@@ -1,11 +1,13 @@
 package coreerp.principal;
 
 import coreerp.cliente.ClienteRemoto;
+import coreerp.compras.ComprasRemoto;
 import coreerp.dashboard.DashboardRemoto;
 import coreerp.entrega.EntregaRemoto;
 import coreerp.comum.Rede;
 import coreerp.fornecedor.FornecedorRemoto;
 import coreerp.financeiro.FinanceiroRemoto;
+import coreerp.importacao.ImportacaoRemoto;
 import coreerp.insumo.InsumoRemoto;
 import coreerp.pagamento.PagamentoRemoto;
 import coreerp.parametro.ParametroRemoto;
@@ -151,6 +153,24 @@ public final class ConexaoHost {
      */
     public static InsumoRemoto estoque() {
         return remoto(InsumoRemoto.class);
+    }
+
+    /**
+     * A lista de compras (RF13) pelos pedidos em aberto, pelas fichas técnicas e pelo estoque.
+     *
+     * @return o contrato da lista de compras no servidor
+     */
+    public static ComprasRemoto compras() {
+        return remoto(ComprasRemoto.class);
+    }
+
+    /**
+     * A importação de insumos por CSV (RF19).
+     *
+     * @return o contrato da importação no servidor
+     */
+    public static ImportacaoRemoto importacao() {
+        return remoto(ImportacaoRemoto.class);
     }
 
     /**

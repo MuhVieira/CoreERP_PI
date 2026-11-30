@@ -183,6 +183,29 @@ class InsumoRemotoImplTest {
     }
 
     @Test
+    void cadastroDeVariosInsumosEntraTudoJuntoComOLog() {
+        EstoqueInsumoServiceImpl estoque = new EstoqueInsumoServiceImpl(banco, RELOGIO);
+        Insumo glucose = new Insumo("Glucose de milho", "g", new BigDecimal("500"), new BigDecimal("0.03"));
+        Insumo corante = new Insumo("Corante vermelho", "ml", new BigDecimal("50"), new BigDecimal("0.12"));
+
+        estoque.cadastrarInsumos(List.of(glucose, corante), jose.getIdFuncionario());
+
+        assertEquals(3, remoto.listarInsumos().size());
+        assertEquals(List.of("Importou 2 insumos por CSV: Glucose de milho, Corante vermelho"), log());
+    }
+
+    @Test
+    void cadastroDeVariosInsumosComUmInvalidoNaoGravaNenhum() {
+        EstoqueInsumoServiceImpl estoque = new EstoqueInsumoServiceImpl(banco, RELOGIO);
+        Insumo glucose = new Insumo("Glucose de milho", "g", new BigDecimal("500"), new BigDecimal("0.03"));
+        Insumo semUnidade = new Insumo("Corante", " ", BigDecimal.ZERO, BigDecimal.ONE);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> estoque.cadastrarInsumos(List.of(glucose, semUnidade), jose.getIdFuncionario()));
+        assertEquals(1, remoto.listarInsumos().size());
+    }
+
+    @Test
     void historicoAceitaDe1A365Dias() {
         assertThrows(RegraDeNegocioException.class, () -> remoto.listarMovimentacoes(0));
         assertThrows(RegraDeNegocioException.class, () -> remoto.listarMovimentacoes(366));

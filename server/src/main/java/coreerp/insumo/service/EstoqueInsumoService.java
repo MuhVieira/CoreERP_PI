@@ -66,6 +66,15 @@ public interface EstoqueInsumoService {
     Insumo cadastrarInsumo(Insumo insumo);
 
     /**
+     * Cadastra vários insumos numa transação só: ou entram todos, ou nenhum (importação por CSV, RF19).
+     *
+     * @param insumos       os insumos novos, com o estoque inicial zerado
+     * @param idFuncionario quem importou, para o log de auditoria
+     * @throws IllegalArgumentException se algum insumo tiver dados inválidos
+     */
+    void cadastrarInsumos(List<Insumo> insumos, Integer idFuncionario);
+
+    /**
      * Atualiza nome, unidade, custo, estoque mínimo e validade de um insumo.
      * A quantidade em estoque <b>não</b> é alterada aqui: use as movimentações.
      *

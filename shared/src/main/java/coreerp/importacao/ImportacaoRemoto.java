@@ -27,11 +27,13 @@ public interface ImportacaoRemoto extends Remote {
     ResultadoDaImportacaoDTO conferirInsumos(String conteudo) throws RemoteException;
 
     /**
-     * Confere e grava os insumos do CSV, só se não houver nenhum erro.
+     * Confere e grava os insumos do CSV, só se não houver nenhum erro. Só o Administrativo e o Super
+     * Admin importam, e a importação vai para o log de auditoria.
      *
-     * @param conteudo o texto do arquivo
+     * @param idQuemFaz o usuário logado
+     * @param conteudo  o texto do arquivo
      * @return as linhas, os erros e quantos insumos foram gravados
      * @throws RemoteException se a estação não conseguir falar com o servidor (rede)
      */
-    ResultadoDaImportacaoDTO importarInsumos(String conteudo) throws RemoteException;
+    ResultadoDaImportacaoDTO importarInsumos(long idQuemFaz, String conteudo) throws RemoteException;
 }

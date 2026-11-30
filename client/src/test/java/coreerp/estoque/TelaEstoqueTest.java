@@ -1,8 +1,18 @@
 package coreerp.estoque;
 
+import coreerp.importacao.ErroDeImportacaoDTO;
+import coreerp.importacao.LinhaDeInsumoDTO;
+import coreerp.importacao.ResultadoDaImportacaoDTO;
 import coreerp.insumo.InsumoDTO;
 import coreerp.insumo.MovimentacaoDTO;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -64,5 +74,23 @@ class TelaEstoqueTest {
         assertArrayEquals(new String[]{"Motivo: estragou", "perda"}, TelaEstoque.origem(new MovimentacaoDTO(
                 3, quando, "Ovos", "un", "PERDA", BigDecimal.ONE, null, null, "estragou", "José")));
         assertEquals("Ajuste", TelaEstoque.rotuloDoTipo("AJUSTE_SAIDA"));
+    }
+
+    @Test
+    void resumoDaConferenciaComOsErrosPorLinha() {
+        ResultadoDaImportacaoDTO r = new ResultadoDaImportacaoDTO(
+                List.of(new LinhaDeInsumoDTO(2, "Glucose", "g", BigDecimal.ZERO, BigDecimal.ONE, null)),
+                List.of(new ErroDeImportacaoDTO(3, "Falta o custo unitário.")), 0);
+
+        assertEquals("1 insumo certo: Glucose.\n\n1 erro (a importação é tudo ou nada: corrija e tente de novo):"
+                + "\nLinha 3: Falta o custo unitário.", TelaEstoque.resumoDaConferencia(r));
+    }
+
+    @Test
+    void leOCsvDoExcelNoWindowsSemEstragarOsAcentos(@TempDir Path pasta) throws IOException {
+        Path arquivo = pasta.resolve("insumos.csv");
+        Files.writeString(arquivo, "Açúcar;g", Charset.forName("windows-1252"));
+
+        assertEquals("Açúcar;g", TelaEstoque.lerArquivo(arquivo));
     }
 }

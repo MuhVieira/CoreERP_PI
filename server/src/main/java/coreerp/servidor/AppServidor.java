@@ -25,7 +25,14 @@ import coreerp.fornecedor.FornecedorRemoto;
 import coreerp.fornecedor.dao.FornecedorHibernateDAO;
 import coreerp.fornecedor.remoto.FornecedorRemotoImpl;
 import coreerp.fornecedor.service.FornecedorService;
+import coreerp.compras.ComprasRemoto;
+import coreerp.compras.remoto.ComprasRemotoImpl;
+import coreerp.compras.service.ListaDeComprasService;
+import coreerp.importacao.ImportacaoRemoto;
+import coreerp.importacao.remoto.ImportacaoRemotoImpl;
+import coreerp.importacao.service.LeitorDeCsvDeInsumos;
 import coreerp.insumo.InsumoRemoto;
+import coreerp.insumo.model.Insumo;
 import coreerp.insumo.remoto.InsumoRemotoImpl;
 import coreerp.insumo.service.EstoqueInsumoServiceImpl;
 import coreerp.pagamento.PagamentoRemoto;
@@ -186,12 +193,14 @@ public class AppServidor {
             servidor.publicar(DashboardRemoto.class, criarDashboard(banco.get(), relogio));
             servidor.publicar(FornecedorRemoto.class, criarFornecedores(banco.get(), relogio));
             servidor.publicar(InsumoRemoto.class, criarEstoque(banco.get(), relogio));
+            servidor.publicar(ComprasRemoto.class, criarCompras(banco.get(), relogio));
+            servidor.publicar(ImportacaoRemoto.class, criarImportacao(banco.get(), relogio));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas, o painel, os fornecedores e o estoque não foram publicados: "
+            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas, o painel, os fornecedores, o estoque, as compras e a importação não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
     }
@@ -330,6 +339,40 @@ public class AppServidor {
                 new PedidoHibernateDAO(fabrica)::listarPedidos, new ProdutoHibernateDAO(fabrica)::listarTodos,
                 new FornecedorHibernateDAO(fabrica)::listarTodos, funcionarios::listarTodos,
                 new ConferenciaDePapel(funcionarios), relogio);
+    }
+
+    /**
+     * Monta a lista de compras (RF13) sobre o banco: os pedidos em aberto, as fichas técnicas e o estoque.
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a hora do cálculo
+     * @return a implementação pronta para publicar
+     */
+    static ComprasRemotoImpl criarCompras(Persistencia banco, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        return new ComprasRemotoImpl(new ListaDeComprasService(new PedidoHibernateDAO(fabrica)::listarPedidos,
+                new ProdutoHibernateDAO(fabrica)::listarTodos, new EstoqueInsumoServiceImpl(fabrica)::listarInsumos,
+                relogio));
+    }
+
+    /**
+     * Monta a importação de insumos por CSV (RF19) sobre o banco: tudo ou nada, com o log de auditoria.
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a hora gravada no log
+     * @return a implementação pronta para publicar
+     */
+    static ImportacaoRemotoImpl criarImportacao(Persistencia banco, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        EstoqueInsumoServiceImpl estoque = new EstoqueInsumoServiceImpl(fabrica, relogio);
+        return new ImportacaoRemotoImpl(new LeitorDeCsvDeInsumos(),
+                nome -> estoque.buscarInsumosPorNome(nome).stream().anyMatch(i -> i.getNome().equalsIgnoreCase(nome.trim())),
+                (idFuncionario, linhas) -> estoque.cadastrarInsumos(linhas.stream().map(l -> {
+                    Insumo insumo = new Insumo(l.nome(), l.unidade(), l.estoqueMinimo(), l.custoUnitario());
+                    insumo.setDataValidade(l.validade());
+                    return insumo;
+                }).toList(), idFuncionario),
+                new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)));
     }
 
     /**

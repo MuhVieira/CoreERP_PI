@@ -57,8 +57,31 @@ class ListaDeComprasServiceTest {
         assertEquals(AGORA, lista.calculadaEm());
         assertEquals(1, lista.pedidos());
         assertEquals(List.of(new ItemDeCompraDTO(2, "Chocolate", "kg", new BigDecimal("1.000"), new BigDecimal("0.500"),
-                new BigDecimal("1.200"), new BigDecimal("-0.200"), new BigDecimal("0.700"), true)), lista.itens());
+                new BigDecimal("1.200"), new BigDecimal("-0.200"), new BigDecimal("0.700"), true, null)), lista.itens());
         assertEquals(1, lista.emRuptura());
+    }
+
+    @Test
+    void dataLimiteEAEntregaMaisProximaEntreOsPedidosQueUsamOInsumo() {
+        Insumo farinha = insumo(1, "Farinha", "1.000", "2.000");
+        Insumo leite = insumo(4, "Leite", "1.000", "3.000");
+        Produto bolo = new Produto(1, "Bolo", BigDecimal.TEN);
+        bolo.adicionarItemReceita(new ItemReceita(farinha, new BigDecimal("0.500")));
+        Pedido sabado = pedido(1, 1, StatusPedido.AGUARDANDO_PAGAMENTO);
+        sabado.setIdPedido(1);
+        sabado.setDataHoraEntrega(LocalDateTime.of(2026, 12, 5, 15, 0));
+        Pedido quarta = pedido(1, 1, StatusPedido.AGUARDANDO_PAGAMENTO);
+        quarta.setIdPedido(2);
+        quarta.setDataHoraEntrega(LocalDateTime.of(2026, 12, 2, 10, 0));
+        ListaDeComprasService service = new ListaDeComprasService(() -> List.of(sabado, quarta), () -> List.of(bolo),
+                () -> List.of(leite, farinha), Clock.fixed(AGORA.atZone(FUSO).toInstant(), FUSO));
+
+        List<ItemDeCompraDTO> itens = service.calcular().itens();
+
+        assertEquals("Farinha", itens.get(0).nome());
+        assertEquals(LocalDateTime.of(2026, 12, 2, 10, 0), itens.get(0).precisaAte());
+        assertEquals("Leite", itens.get(1).nome());
+        assertEquals(null, itens.get(1).precisaAte());
     }
 
     @Test

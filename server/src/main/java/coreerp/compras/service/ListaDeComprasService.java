@@ -3,10 +3,9 @@ package coreerp.compras.service;
 import coreerp.compras.ItemDeCompraDTO;
 import coreerp.compras.ListaDeComprasDTO;
 import coreerp.insumo.model.Insumo;
+import coreerp.insumo.service.ConsumoPrevisto;
 import coreerp.pedido.StatusPedido;
-import coreerp.pedido.model.ItemPedido;
 import coreerp.pedido.model.Pedido;
-import coreerp.produto.model.ItemReceita;
 import coreerp.produto.model.Produto;
 
 import java.math.BigDecimal;
@@ -15,7 +14,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -31,8 +29,9 @@ import java.util.function.Supplier;
  *   comprar        = estoque mínimo − saldo previsto (quando for maior que zero)
  *   ruptura        = saldo previsto negativo
  * </pre>
- * <p>Só aparecem os insumos com algo a comprar. Falta a data-limite do RF13: o banco não tem a data
- * de entrega do pedido nem o prazo de reposição do fornecedor.</p>
+ * <p>Só aparecem os insumos com algo a comprar, primeiro os em ruptura e os de entrega mais próxima. A
+ * data-limite do RF13 é a entrega (ou retirada) mais próxima entre os pedidos que usam o insumo; o
+ * banco não guarda o prazo de reposição do fornecedor, então ele não entra na conta.</p>
  */
 public class ListaDeComprasService {
 
@@ -63,42 +62,26 @@ public class ListaDeComprasService {
      * @return os insumos a comprar, primeiro os em ruptura e depois pelo nome
      */
     public ListaDeComprasDTO calcular() {
-        Map<Integer, Produto> produtoPorId = new HashMap<>();
-        for (Produto produto : produtos.get()) {
-            produtoPorId.put(produto.getIdProduto(), produto);
-        }
-        Map<Integer, BigDecimal> reservado = new HashMap<>();
-        int emAberto = 0;
-        for (Pedido pedido : pedidos.get()) {
-            if (pedido.getStatusPedido() != StatusPedido.AGUARDANDO_PAGAMENTO) {
-                continue;
-            }
-            emAberto++;
-            for (ItemPedido item : pedido.getItens()) {
-                Produto produto = produtoPorId.get(item.getIdProduto());
-                if (produto == null) {
-                    continue;
-                }
-                for (ItemReceita receita : produto.getItensReceita()) {
-                    BigDecimal quantidade = receita.getQuantidadeUtilizada().multiply(BigDecimal.valueOf(item.getQuantidade()));
-                    reservado.merge(receita.getInsumo().getIdInsumo(), quantidade, BigDecimal::add);
-                }
-            }
-        }
+        List<Pedido> emAberto = pedidos.get().stream()
+                .filter(p -> p.getStatusPedido() == StatusPedido.AGUARDANDO_PAGAMENTO).toList();
+        Map<Integer, ConsumoPrevisto.Reserva> reservas = ConsumoPrevisto.calcular(emAberto, produtos.get(), null);
         List<ItemDeCompraDTO> itens = new ArrayList<>();
         for (Insumo insumo : insumos.get()) {
             BigDecimal saldo = insumo.getQuantidadeEstoque();
-            BigDecimal usado = reservado.getOrDefault(insumo.getIdInsumo(), BigDecimal.ZERO);
+            ConsumoPrevisto.Reserva reserva = reservas.get(insumo.getIdInsumo());
+            BigDecimal usado = reserva == null ? BigDecimal.ZERO : reserva.quantidade();
             BigDecimal previsto = saldo.subtract(usado);
             BigDecimal comprar = insumo.getEstoqueMinimo().subtract(previsto);
             if (comprar.signum() > 0) {
                 itens.add(new ItemDeCompraDTO(insumo.getIdInsumo(), insumo.getNome(), insumo.getUnidadeMedida(),
                         quantidade(saldo), quantidade(insumo.getEstoqueMinimo()), quantidade(usado), quantidade(previsto),
-                        quantidade(comprar), previsto.signum() < 0));
+                        quantidade(comprar), previsto.signum() < 0, reserva == null ? null : reserva.primeiraEntrega()));
             }
         }
-        itens.sort(Comparator.comparing(ItemDeCompraDTO::ruptura).reversed().thenComparing(ItemDeCompraDTO::nome));
-        return new ListaDeComprasDTO(LocalDateTime.now(relogio), emAberto, itens);
+        itens.sort(Comparator.comparing(ItemDeCompraDTO::ruptura).reversed()
+                .thenComparing(ItemDeCompraDTO::precisaAte, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(ItemDeCompraDTO::nome));
+        return new ListaDeComprasDTO(LocalDateTime.now(relogio), emAberto.size(), itens);
     }
 
     private static BigDecimal quantidade(BigDecimal valor) {
