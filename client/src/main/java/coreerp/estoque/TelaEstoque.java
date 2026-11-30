@@ -79,8 +79,9 @@ import java.util.concurrent.ExecutionException;
  *
  * <p>A aba Lista de compras (RF13) mostra o que comprar para os pedidos em aberto voltarem ao estoque
  * mínimo, com a data-limite de cada item. O Administrativo cadastra insumos um a um ("Novo insumo"),
- * altera o cadastro clicando na linha (nome, unidade, mínimo, custo e validade, sem mexer no saldo) e
- * importa vários de uma vez por CSV (RF19).</p>
+ * altera o cadastro clicando na linha (nome, unidade, mínimo, custo e validade, sem mexer no saldo),
+ * exclui dali o insumo que não está em ficha técnica e nunca teve movimentação, e importa vários de uma
+ * vez por CSV (RF19).</p>
  */
 public class TelaEstoque extends JPanel implements Tela {
 
@@ -602,7 +603,8 @@ public class TelaEstoque extends JPanel implements Tela {
 
     /**
      * Cadastra um insumo novo ou altera o cadastro de um existente (só a gestão; o servidor confere).
-     * O saldo não muda aqui: ele só muda pelas movimentações (RN12).
+     * O saldo não muda aqui: ele só muda pelas movimentações (RN12). Na alteração, "Excluir insumo" tira
+     * do cadastro o insumo fora das fichas técnicas e sem movimentação.
      *
      * @param atual o insumo a alterar, ou {@code null} para cadastrar um novo
      */
@@ -635,10 +637,16 @@ public class TelaEstoque extends JPanel implements Tela {
         formulario.add(new JLabel("Validade do lote atual (opcional):"));
         formulario.add(validade);
         String titulo = atual == null ? "Novo insumo" : "Alterar cadastro · " + atual.nome();
+        String[] opcoes = atual == null ? new String[]{"OK", "Cancelar"}
+                : new String[]{"Salvar", "Excluir insumo", "Cancelar"};
         while (true) {
-            int resposta = JOptionPane.showConfirmDialog(this, formulario, titulo, JOptionPane.OK_CANCEL_OPTION,
-                    JOptionPane.PLAIN_MESSAGE);
-            if (resposta != JOptionPane.OK_OPTION) {
+            int resposta = JOptionPane.showOptionDialog(this, formulario, titulo, JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.PLAIN_MESSAGE, null, opcoes, opcoes[0]);
+            if (atual != null && resposta == 1) {
+                excluir(atual);
+                return;
+            }
+            if (resposta != 0) {
                 return;
             }
             LeituraDoInsumo leitura = lerInsumo(nome.getText(), unidade.getText(), minimo.getText(), custo.getText(),
@@ -659,6 +667,26 @@ public class TelaEstoque extends JPanel implements Tela {
             } catch (Exception e) {
                 JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), titulo, JOptionPane.WARNING_MESSAGE);
             }
+        }
+    }
+
+    private void excluir(InsumoDTO insumo) {
+        int confirmacao = JOptionPane.showConfirmDialog(this, "Excluir " + insumo.nome() + "?\n\nSó sai o insumo que "
+                        + "não está em nenhuma ficha técnica e nunca teve movimentação no estoque (saldo agora: "
+                        + Formatos.quantidade(insumo.saldo()) + " " + insumo.unidade() + ").\nNão dá para desfazer, "
+                        + "e a ação fica no log de auditoria.", "Excluir insumo", JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE);
+        if (confirmacao != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            remoto.excluirInsumo(Sessao.idDoUsuario(), insumo.idInsumo());
+            JOptionPane.showMessageDialog(this, insumo.nome() + " excluído.", "Excluir insumo",
+                    JOptionPane.INFORMATION_MESSAGE);
+            recarregar();
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Excluir insumo",
+                    JOptionPane.WARNING_MESSAGE);
         }
     }
 

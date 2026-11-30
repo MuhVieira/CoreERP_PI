@@ -22,8 +22,10 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.text.Collator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -31,6 +33,7 @@ import java.util.function.Supplier;
  * O estoque de insumos pela rede (M03). Os saldos vêm do banco; o consumo previsto, dos pedidos
  * aguardando pagamento com entrega nos próximos 7 dias, pela ficha técnica. O cadastro e a alteração
  * do insumo são só da gestão (o estoque mínimo é do comerciante, RN13) e não mexem no saldo (RN12).
+ * A exclusão também é só da gestão, e só sai o insumo fora das fichas técnicas e sem movimentação.
  */
 public class InsumoRemotoImpl implements InsumoRemoto {
 
@@ -163,6 +166,26 @@ public class InsumoRemotoImpl implements InsumoRemoto {
         insumo.setIdInsumo(idInsumo);
         traduzir(() -> estoque.atualizarInsumo(insumo, quem.getIdFuncionario()));
         return buscar(idInsumo);
+    }
+
+    @Override
+    public void excluirInsumo(long idQuemFaz, int idInsumo) {
+        Funcionario quem = papeis.gestao(idQuemFaz, "excluir insumos");
+        Insumo insumo = estoque.buscarInsumo(idInsumo);
+        if (insumo == null) {
+            throw new RegraDeNegocioException("O insumo #" + idInsumo + " não foi encontrado.");
+        }
+        List<String> fichas = produtos.get().stream()
+                .filter(p -> p.getItensReceita().stream().anyMatch(i -> i.getInsumo().getIdInsumo() == idInsumo))
+                .map(Produto::getNome)
+                .sorted(Collator.getInstance(Locale.of("pt", "BR")))
+                .toList();
+        if (!fichas.isEmpty()) {
+            throw new RegraDeNegocioException(insumo.getNome() + " está na ficha técnica de " + String.join(", ", fichas)
+                    + " e não pode ser excluído: tire-o " + (fichas.size() == 1 ? "dessa ficha" : "dessas fichas")
+                    + " antes (Produtos › Ver ficha › Alterar produto).");
+        }
+        traduzir(() -> estoque.excluirInsumo(idInsumo, quem.getIdFuncionario()));
     }
 
     /**

@@ -194,6 +194,25 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
         });
     }
 
+    @Override
+    public void excluirInsumo(int idInsumo, Integer idFuncionario) {
+        executarEmTransacao(em -> {
+            Insumo insumo = buscarParaAtualizar(em, idInsumo);
+            long movimentacoes = em.createQuery(
+                            "SELECT COUNT(m) FROM MovimentacaoEstoque m WHERE m.insumo.idInsumo = :id", Long.class)
+                    .setParameter("id", idInsumo)
+                    .getSingleResult();
+            if (movimentacoes > 0) {
+                throw new IllegalArgumentException(insumo.getNome() + " tem " + movimentacoes
+                        + (movimentacoes == 1 ? " movimentação" : " movimentações") + " no estoque e não pode ser "
+                        + "excluído: o histórico do estoque aponta para ele.");
+            }
+            String nome = insumo.getNome();
+            em.remove(insumo);
+            auditar(em, idFuncionario, "Excluiu o insumo " + nome + " (sem movimentações)", "insumo");
+        });
+    }
+
     /**
      * Recusa o nome que outro insumo já usa, sem diferenciar maiúsculas.
      *

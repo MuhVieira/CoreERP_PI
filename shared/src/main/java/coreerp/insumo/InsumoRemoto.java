@@ -84,4 +84,16 @@ public interface InsumoRemoto extends Remote {
      *                         nos mesmos casos do cadastro ou se o insumo não existir
      */
     InsumoDTO atualizarInsumo(long idQuemFaz, int idInsumo, NovoInsumoDTO dados) throws RemoteException;
+
+    /**
+     * Exclui o insumo que não está em nenhuma ficha técnica e nunca teve movimentação no estoque
+     * (cadastro feito por engano). O insumo com histórico fica, porque as movimentações apontam para ele.
+     *
+     * @param idQuemFaz o usuário logado, que precisa ser Administrativo ou Super Admin
+     * @param idInsumo  o insumo
+     * @throws RemoteException se a rede falhar; uma {@link coreerp.comum.RegraDeNegocioException} avisa se
+     *                         quem faz não puder, se o insumo não existir, se ele estiver numa ficha técnica
+     *                         ou se tiver movimentações
+     */
+    void excluirInsumo(long idQuemFaz, int idInsumo) throws RemoteException;
 }

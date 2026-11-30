@@ -104,6 +104,16 @@ public interface EstoqueInsumoService {
     void atualizarInsumo(Insumo insumo, Integer idFuncionario);
 
     /**
+     * Exclui o insumo que nunca teve movimentação no estoque, com o log de auditoria. Quem chama confere
+     * antes se ele não está em nenhuma ficha técnica.
+     *
+     * @param idInsumo      o identificador do insumo
+     * @param idFuncionario quem excluiu
+     * @throws IllegalArgumentException se o insumo não existir ou tiver movimentações
+     */
+    void excluirInsumo(int idInsumo, Integer idFuncionario);
+
+    /**
      * Lista todos os insumos.
      *
      * @return os insumos, em ordem alfabética

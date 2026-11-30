@@ -395,17 +395,19 @@ public class AppServidor {
     }
 
     /**
-     * Monta os fornecedores sobre o banco: o cadastro e as compras de cada um pelas entradas do estoque.
+     * Monta os fornecedores sobre o banco: o cadastro e as compras de cada um pelas entradas do estoque;
+     * a alteração e a exclusão vão para o log de auditoria.
      *
      * @param banco   a persistência do servidor
-     * @param relogio de onde vem o mês corrente das compras
+     * @param relogio de onde vem o mês corrente das compras e a hora gravada na auditoria
      * @return a implementação pronta para publicar
      */
     static FornecedorRemotoImpl criarFornecedores(Persistencia banco, Clock relogio) {
         EntityManagerFactory fabrica = banco.fabrica();
         return new FornecedorRemotoImpl(new FornecedorService(new FornecedorHibernateDAO(fabrica)),
                 new EstoqueInsumoServiceImpl(fabrica)::listarMovimentacoesDesde,
-                new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), relogio);
+                new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), relogio,
+                auditoria(banco, "fornecedor", relogio));
     }
 
     /**
@@ -461,7 +463,8 @@ public class AppServidor {
 
     /**
      * Monta os produtos (M03) sobre o banco, para as telas de produtos e de novo pedido: a leitura, e o
-     * cadastro e a alteração com a ficha técnica, só para a gestão e com o log de auditoria.
+     * cadastro, a alteração com a ficha técnica e a exclusão do produto sem pedidos, só para a gestão e
+     * com o log de auditoria.
      *
      * @param banco   a persistência do servidor
      * @param relogio de onde vem a hora gravada na auditoria
@@ -471,7 +474,8 @@ public class AppServidor {
         EntityManagerFactory fabrica = banco.fabrica();
         return new ProdutoRemotoImpl(new ProdutoService(new ProdutoHibernateDAO(fabrica)),
                 new EstoqueInsumoServiceImpl(fabrica)::buscarInsumo,
-                new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), auditoria(banco, "produto", relogio));
+                new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), auditoria(banco, "produto", relogio),
+                new PedidoHibernateDAO(fabrica)::listarPedidos);
     }
 
     /**
