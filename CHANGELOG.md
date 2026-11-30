@@ -409,3 +409,14 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- fix: telefone conferido pelo DDD e pelo tipo, com o máximo bloqueado na digitação e o mínimo conferido ao salvar (`Documentos.comecoDeTelefone` e `problemaNoTelefone`). DDD de 2 dígitos sem zero; depois dele, o celular começa com 9 e tem 11 dígitos com o DDD, e o fixo começa com 2, 3, 4 ou 5 e tem 10. Enquanto a pessoa digita, o campo recusa o zero no DDD, o número que não começa com 9 nem com 2 a 5, o 12º dígito do celular e o 11º do fixo (antes, um fixo aceitava 11). Apagar nunca é bloqueado. O formulário de funcionário, o cadastro de cliente do Novo pedido e o `UsuarioService` dizem o que falta: "O celular … precisa ter 11 dígitos com o DDD", "O telefone fixo … precisa ter 10", "está sem o DDD", "tem o DDD errado" ou "não existe".
 >- test: `DocumentosTest` (4: CPF pelos verificadores, tamanho do celular e do fixo, começo de telefone e as mensagens), `UsuarioServiceTest` (+3: CPF com verificador errado, telefones fora da regra e edição que mantém um CPF antigo), `FormularioDeFuncionarioTest` (+2) e `DigitacaoTest` (+4: CPF colado com mais de 11 dígitos, celular e fixo parando no máximo, DDD com zero e número que não existe, apagar no telefone). O `CenarioDeUsuarios` passa a gerar CPFs válidos. 499 testes, todos verdes.
 ---
+
+## 30/11/26: Murilo Vieira — [Não lançado]
+
+>- refactor: pacote `cliente` do servidor refeito conforme a revisão do M04. `Cliente`, `ClienteDAO` e `ClienteHibernateDAO` com o Javadoc reescrito: o que cada método grava e devolve, o que lança (`@throws`), o CPF/CNPJ só com os dígitos, a ordem da lista e os endereços e telefones gravados, apagados e carregados junto com o cliente. As mensagens de recusa do banco viram constantes no `ClienteHibernateDAO`, e o `toString` do cliente passa a mostrar quantos endereços e telefones ele tem. O mapeamento, as regras e as consultas continuam iguais aos da main, então nenhum comportamento muda. `Endereco`, `TelefoneCliente`, `ClienteService` e `ClienteEmMemoriaDAO` voltaram sem mudança.
+---
+
+## 30/11/26: Lucas Neves — [Não lançado]
+
+>- chore: o merge da `develop-MuriloVieira` traz também o commit de 29/11 que esvaziou o pacote `cliente` para o M04 ser refeito. Como o pacote voltou a ter código, saem os `.gitkeep` que seguravam as pastas vazias.
+>- docs: bloco do Murilo de 30/11 escrito pelo integrador. Conferido no merge: 499 testes verdes, também contra o PostgreSQL 18 com o `01_schema` e o `03_dados` (`-Dcoreerp.banco.testar=true`).
+---
