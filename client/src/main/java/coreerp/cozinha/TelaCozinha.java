@@ -66,10 +66,11 @@ import java.util.function.Consumer;
  * </ul>
  *
  * <p>A comanda mostra os itens, a observação de cada item em faixa forte e a observação do pedido
- * (RF10). O quadro busca os pedidos ao abrir e de novo a cada {@value #SEGUNDOS_ENTRE_ATUALIZACOES}
- * segundos enquanto está na tela, para a cozinha ver o que o balcão registrou em outra máquina.
- * O banco não guarda a hora de entrega, então as comandas seguem a ordem em que os pedidos foram
- * registrados, do mais antigo para o mais novo.</p>
+ * (RF10). O botão da impressora manda a comanda para a térmica da estação ({@link ImpressoraDeComanda});
+ * com a impressora configurada, ela também sai sozinha ao iniciar a produção. O quadro busca os
+ * pedidos ao abrir e de novo a cada {@value #SEGUNDOS_ENTRE_ATUALIZACOES} segundos enquanto está na
+ * tela, para a cozinha ver o que o balcão registrou em outra máquina. As comandas seguem a hora
+ * combinada da entrega ou da retirada, da mais próxima para a mais distante.</p>
  *
  * <p>O design original é para tablet (botões grandes). Esta versão é a de desktop,
  * com os mesmos elementos.</p>
@@ -87,6 +88,7 @@ public class TelaCozinha extends JPanel implements Tela {
     enum Etapa { A_PRODUZIR, EM_PRODUCAO, PRONTO }
 
     private final PedidoRemoto pedidos;
+    private final ImpressoraDeComanda impressora = ImpressoraDeComanda.daEstacao();
     private final List<PedidoDTO> comandas = new ArrayList<>();
     private final JPanel quadro = new JPanel(new GridLayout(1, 3, Tema.SP_4, 0));
     private final JPanel areaAlerta = new JPanel(new BorderLayout());
@@ -211,8 +213,38 @@ public class TelaCozinha extends JPanel implements Tela {
             noServidor("Iniciar produção", () -> {
                 pedidos.liberarParaProducao(pedido.id(), Sessao.idDoUsuario(), comConfirmacao);
                 return null;
-            }, _ -> recarregar());
+            }, _ -> {
+                if (impressora.temImpressora()) {
+                    imprimirComanda(pedido);
+                }
+                recarregar();
+            });
         });
+    }
+
+    private void imprimirComanda(PedidoDTO pedido) {
+        new SwingWorker<String, Void>() {
+            @Override
+            protected String doInBackground() throws Exception {
+                return impressora.imprimir(pedido);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    String resultado = get();
+                    if (!impressora.temImpressora()) {
+                        JOptionPane.showMessageDialog(TelaCozinha.this, resultado, "Imprimir comanda",
+                                JOptionPane.INFORMATION_MESSAGE);
+                    }
+                } catch (ExecutionException e) {
+                    JOptionPane.showMessageDialog(TelaCozinha.this, e.getCause().getMessage(), "Imprimir comanda",
+                            JOptionPane.WARNING_MESSAGE);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
     }
 
     private void marcarPronto(PedidoDTO pedido) {
@@ -476,9 +508,7 @@ public class TelaCozinha extends JPanel implements Tela {
             JButton imprimir = new Botao("", Icone.PRINTER, Botao.Estilo.SECUNDARIO);
             imprimir.setToolTipText("Imprimir comanda");
             imprimir.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-            imprimir.addActionListener(_ -> JOptionPane.showMessageDialog(this,
-                    "Comanda #" + pedido.id() + " em tela (impressão térmica 80 mm fica como melhoria).",
-                    "Imprimir comanda", JOptionPane.INFORMATION_MESSAGE));
+            imprimir.addActionListener(_ -> imprimirComanda(pedido));
 
             JPanel linha = new JPanel(new BorderLayout(Tema.SP_2, 0));
             linha.setOpaque(false);
