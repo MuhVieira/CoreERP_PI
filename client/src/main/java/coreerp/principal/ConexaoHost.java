@@ -1,5 +1,6 @@
 package coreerp.principal;
 
+import coreerp.backup.BackupRemoto;
 import coreerp.cliente.ClienteRemoto;
 import coreerp.compras.ComprasRemoto;
 import coreerp.dashboard.DashboardRemoto;
@@ -10,6 +11,7 @@ import coreerp.fornecedor.FornecedorRemoto;
 import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.importacao.ImportacaoRemoto;
 import coreerp.insumo.InsumoRemoto;
+import coreerp.lgpd.LgpdRemoto;
 import coreerp.pagamento.PagamentoRemoto;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.pedido.PedidoRemoto;
@@ -191,6 +193,24 @@ public final class ConexaoHost {
      */
     public static FiscalRemoto fiscal() {
         return remoto(FiscalRemoto.class);
+    }
+
+    /**
+     * A anonimização de clientes pela LGPD (RNF03).
+     *
+     * @return o contrato da LGPD no servidor
+     */
+    public static LgpdRemoto lgpd() {
+        return remoto(LgpdRemoto.class);
+    }
+
+    /**
+     * A cópia de segurança do banco (RNF05), só para o Super Admin.
+     *
+     * @return o contrato da cópia de segurança no servidor
+     */
+    public static BackupRemoto backup() {
+        return remoto(BackupRemoto.class);
     }
 
     /**

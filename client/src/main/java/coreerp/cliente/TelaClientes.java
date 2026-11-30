@@ -1,10 +1,14 @@
 package coreerp.cliente;
 
 import coreerp.comum.Documentos;
+import coreerp.lgpd.ClienteAnonimizadoDTO;
+import coreerp.lgpd.LgpdRemoto;
 import coreerp.pedido.TelaPedidos;
 import coreerp.principal.ConexaoHost;
+import coreerp.principal.Sessao;
 import coreerp.visual.Alerta;
 import coreerp.principal.Tela;
+import coreerp.usuario.Papel;
 import coreerp.visual.Blocos;
 import coreerp.visual.Campos;
 import coreerp.visual.Chips;
@@ -38,8 +42,8 @@ import java.util.concurrent.ExecutionException;
  * <p>Cliente recorrente = 3 ou mais pedidos nos últimos 12 meses, identificado pelo telefone
  * (RN09). Cada cliente é <b>pessoa física</b> ou <b>empresa</b>, conforme o documento: CPF tem 11
  * dígitos (aparece mascarado) e CNPJ tem 14. Os pedidos, o último pedido e o total gasto vêm do
- * servidor, sem contar os pedidos cancelados. A ficha do cliente (histórico, consentimento LGPD,
- * anonimizar) é a próxima tela desta dupla.</p>
+ * servidor, sem contar os pedidos cancelados. Na ficha, o Administrativo e o Super Admin podem
+ * anonimizar o cliente pela LGPD (RNF03): os pedidos continuam e a ação vai para a auditoria.</p>
  */
 public class TelaClientes extends JPanel implements Tela {
 
@@ -48,6 +52,7 @@ public class TelaClientes extends JPanel implements Tela {
     private static final String EMPRESAS = "Empresas";
 
     private final ClienteRemoto remoto;
+    private final LgpdRemoto lgpd;
     private final List<ClienteDTO> todos = new ArrayList<>();
     private final List<ClienteDTO> mostrados = new ArrayList<>();
     private final Tabela tabela = new Tabela("Cliente", "Telefone", "Pedidos", "Último pedido", "Total gasto", "");
@@ -60,17 +65,19 @@ public class TelaClientes extends JPanel implements Tela {
 
     /** Monta a tela. A lista só é buscada em {@link #aoAbrir()}. */
     public TelaClientes() {
-        this(ConexaoHost.clientes());
+        this(ConexaoHost.clientes(), ConexaoHost.lgpd());
     }
 
     /**
-     * Monta a tela com o contrato do servidor.
+     * Monta a tela com os contratos do servidor.
      *
      * @param remoto de onde vêm os clientes
+     * @param lgpd   para onde vai a anonimização
      */
-    TelaClientes(ClienteRemoto remoto) {
+    TelaClientes(ClienteRemoto remoto, LgpdRemoto lgpd) {
         super(new BorderLayout(0, Tema.SP_5));
         this.remoto = remoto;
+        this.lgpd = lgpd;
         setOpaque(false);
 
         ordenar.setPreferredSize(new Dimension(170, Tema.ALTURA_CONTROLE));
@@ -239,6 +246,9 @@ public class TelaClientes extends JPanel implements Tela {
      *         {@code "Empresa · CNPJ 11.222.333/0001-81"}
      */
     static String detalhe(ClienteDTO c) {
+        if (c.anonimizado()) {
+            return "Dados pessoais anonimizados (LGPD)";
+        }
         String d = c.cpfCnpj();
         if (c.empresa()) {
             return "Empresa · CNPJ " + d.substring(0, 2) + "." + d.substring(2, 5) + "." + d.substring(5, 8) + "/"
@@ -287,9 +297,39 @@ public class TelaClientes extends JPanel implements Tela {
             texto.append("\n  • ").append(e.porExtenso());
         }
         texto.append("\n\n").append(c.pedidos()).append(c.pedidos() == 1 ? " pedido · " : " pedidos · ")
-                .append(Formatos.moeda(c.totalGasto()))
-                .append("\n\nFicha do cliente (histórico, consentimento LGPD): em construção.");
-        JOptionPane.showMessageDialog(this, texto.toString(), "Ficha do cliente", JOptionPane.INFORMATION_MESSAGE);
+                .append(Formatos.moeda(c.totalGasto()));
+        if (c.anonimizado() || !Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN)) {
+            JOptionPane.showMessageDialog(this, texto.toString(), "Ficha do cliente", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        String[] opcoes = {"Fechar", "Anonimizar (LGPD)"};
+        int escolha = JOptionPane.showOptionDialog(this, texto.toString(), "Ficha do cliente", JOptionPane.DEFAULT_OPTION,
+                JOptionPane.INFORMATION_MESSAGE, null, opcoes, opcoes[0]);
+        if (escolha == 1) {
+            anonimizar(c);
+        }
+    }
+
+    private void anonimizar(ClienteDTO c) {
+        int confirmacao = JOptionPane.showConfirmDialog(this, "Anonimizar " + c.nome() + "?\n\n"
+                        + "O nome, o CPF/CNPJ, a data de nascimento, os telefones e a rua e o número dos endereços são\n"
+                        + "trocados por valores anônimos. Os pedidos continuam, para o faturamento e o estoque.\n"
+                        + "Não dá para desfazer, e a ação fica no log de auditoria com o seu usuário.",
+                "Anonimizar cliente (LGPD)", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirmacao != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            ClienteAnonimizadoDTO r = lgpd.anonimizarCliente(Sessao.idDoUsuario(), c.id());
+            JOptionPane.showMessageDialog(this, "Pronto: o cliente agora aparece como \"" + r.nomeNovo() + "\".\n"
+                            + r.telefonesRemovidos() + (r.telefonesRemovidos() == 1 ? " telefone apagado, " : " telefones apagados, ")
+                            + r.enderecosTrocados() + (r.enderecosTrocados() == 1 ? " endereço anonimizado." : " endereços anonimizados."),
+                    "Anonimizar cliente (LGPD)", JOptionPane.INFORMATION_MESSAGE);
+            recarregar();
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Anonimizar cliente (LGPD)",
+                    JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     /** Botão "Cadastrar cliente" do cabeçalho. */

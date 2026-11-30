@@ -1,5 +1,7 @@
 package coreerp.cliente;
 
+import coreerp.lgpd.LgpdRemoto;
+
 import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -48,11 +50,21 @@ public record ClienteDTO(int id, String nome, String cpfCnpj, List<String> telef
     }
 
     /**
-     * Diz se o cliente é uma empresa, pelo documento: o CNPJ tem 14 dígitos.
+     * Diz se o cliente é uma empresa, pelo documento: o CNPJ tem 14 dígitos. Um cliente anonimizado
+     * não conta, porque o documento que ficou no lugar também tem 14 dígitos.
      *
      * @return {@code true} se o documento é um CNPJ
      */
     public boolean empresa() {
-        return cpfCnpj != null && cpfCnpj.length() == 14;
+        return cpfCnpj != null && cpfCnpj.length() == 14 && !anonimizado();
+    }
+
+    /**
+     * Diz se os dados pessoais do cliente foram anonimizados pela LGPD (RNF03).
+     *
+     * @return {@code true} se o nome é o que a anonimização deixa no lugar
+     */
+    public boolean anonimizado() {
+        return nome != null && nome.startsWith(LgpdRemoto.NOME_ANONIMO);
     }
 }

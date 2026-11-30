@@ -2,6 +2,7 @@ package coreerp.lgpd.service;
 
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.lgpd.ClienteAnonimizadoDTO;
+import coreerp.lgpd.LgpdRemoto;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +27,7 @@ import java.util.function.BiConsumer;
 public class AnonimizacaoService {
 
     /** O começo do nome de um cliente anonimizado. */
-    public static final String NOME_ANONIMO = "Cliente anonimizado #";
+    public static final String NOME_ANONIMO = LgpdRemoto.NOME_ANONIMO;
 
     private final CadastroParaAnonimizar cadastro;
     private final BiConsumer<Integer, String> auditoria;

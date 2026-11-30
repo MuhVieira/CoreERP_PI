@@ -2,6 +2,7 @@ package coreerp.servidor;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -61,5 +62,16 @@ class ConfiguracaoBancoTest {
         assertFalse(texto.contains("segredo"));
         assertTrue(texto.contains("jdbc:x"));
         assertTrue(texto.contains("u"));
+    }
+
+    @Test
+    void hostPortaEBancoSaemDaUrlParaOPgDump() {
+        ConfiguracaoBanco remoto = new ConfiguracaoBanco("jdbc:postgresql://10.0.0.5:5433/loja?ssl=false", "u", null);
+        ConfiguracaoBanco semPorta = new ConfiguracaoBanco("jdbc:postgresql://servidor/sabor_magia", "u", null);
+
+        assertEquals(List.of("10.0.0.5", "5433", "loja"),
+                List.of(remoto.host(), String.valueOf(remoto.porta()), remoto.nomeDoBanco()));
+        assertEquals(5432, semPorta.porta());
+        assertEquals("sabor_magia", semPorta.nomeDoBanco());
     }
 }

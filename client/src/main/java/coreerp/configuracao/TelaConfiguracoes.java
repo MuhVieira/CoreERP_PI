@@ -109,21 +109,26 @@ public class TelaConfiguracoes extends JPanel implements Tela {
 
     private final JTabbedPane abas = new JTabbedPane();
     private final AbaUsuarios abaUsuarios;
+    private final AbaCopiaDeSeguranca abaCopias;
 
     /**
-     * Monta a tela. A aba de usuários só é criada para o Super Admin (RN01); para os outros
-     * papéis ela nem aparece. As regras são buscadas no servidor em {@link #aoAbrir()}.
+     * Monta a tela. As abas de usuários e de cópia de segurança só são criadas para o Super Admin
+     * (RN01); para os outros papéis elas nem aparecem. As regras são buscadas no servidor em {@link #aoAbrir()}.
      */
     public TelaConfiguracoes() {
         super(new BorderLayout());
         setOpaque(false);
         parametros = ConexaoHost.parametros();
         abaUsuarios = Sessao.temPapel(Papel.SUPER_ADMIN) ? new AbaUsuarios(ConexaoHost.gestaoDeUsuarios()) : null;
+        abaCopias = Sessao.temPapel(Papel.SUPER_ADMIN) ? new AbaCopiaDeSeguranca(ConexaoHost.backup()) : null;
         abas.addTab("Regras de negócio", Icone.SCALE.icone(16), criarRegras());
         if (abaUsuarios != null) {
             abas.addTab("Usuários e papéis", Icone.SHIELD.icone(16), abaUsuarios);
         }
         abas.addTab("Pagamentos e taxas", Icone.CREDIT_CARD.icone(16), criarPagamentos());
+        if (abaCopias != null) {
+            abas.addTab("Cópia de segurança", Icone.DOWNLOAD.icone(16), abaCopias);
+        }
         abas.addTab("Loja", Icone.STORE.icone(16), criarLoja());
         add(abas, BorderLayout.CENTER);
         atualizarExemplos();
@@ -687,6 +692,9 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         recarregarTaxas();
         if (abaUsuarios != null) {
             abaUsuarios.recarregar();
+        }
+        if (abaCopias != null) {
+            abaCopias.recarregar();
         }
     }
 }

@@ -76,10 +76,10 @@ class ServidorRmiTest {
 
             assertEquals(List.of("UsuarioRemoto", "GestaoDeUsuariosRemoto", "PedidoRemoto", "PagamentoRemoto",
                     "ParametroRemoto", "ProdutoRemoto", "ClienteRemoto", "FinanceiroRemoto", "EntregaRemoto", "DashboardRemoto",
-                    "FornecedorRemoto", "InsumoRemoto", "ComprasRemoto", "ImportacaoRemoto", "RelatorioRemoto", "FiscalRemoto"),
+                    "FornecedorRemoto", "InsumoRemoto", "ComprasRemoto", "ImportacaoRemoto", "RelatorioRemoto", "FiscalRemoto", "LgpdRemoto", "BackupRemoto"),
                     servidor.nomesPublicados());
-            assertEquals(List.of("ClienteRemoto", "ComprasRemoto", "DashboardRemoto", "EntregaRemoto", "FinanceiroRemoto", "FiscalRemoto", "FornecedorRemoto",
-                    "GestaoDeUsuariosRemoto", "ImportacaoRemoto", "InsumoRemoto", "PagamentoRemoto", "ParametroRemoto", "PedidoRemoto", "ProdutoRemoto", "RelatorioRemoto",
+            assertEquals(List.of("BackupRemoto", "ClienteRemoto", "ComprasRemoto", "DashboardRemoto", "EntregaRemoto", "FinanceiroRemoto", "FiscalRemoto", "FornecedorRemoto",
+                    "GestaoDeUsuariosRemoto", "ImportacaoRemoto", "InsumoRemoto", "LgpdRemoto", "PagamentoRemoto", "ParametroRemoto", "PedidoRemoto", "ProdutoRemoto", "RelatorioRemoto",
                     "UsuarioRemoto"),
                     Arrays.stream(LocateRegistry.getRegistry("localhost", porta).list()).sorted().toList());
         }

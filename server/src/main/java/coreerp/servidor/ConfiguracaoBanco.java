@@ -1,5 +1,6 @@
 package coreerp.servidor;
 
+import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -28,6 +29,9 @@ public record ConfiguracaoBanco(String url, String usuario, String senha) {
 
     /** Banco usado quando nada é configurado: o PostgreSQL da própria máquina do servidor. */
     public static final String URL_PADRAO = "jdbc:postgresql://localhost:5432/sabor_magia";
+
+    /** Porta do PostgreSQL quando a URL não informa. */
+    public static final int PORTA_PADRAO = 5432;
 
     /** Usuário usado quando nada é configurado. */
     public static final String USUARIO_PADRAO = "erpcore_user";
@@ -86,6 +90,38 @@ public record ConfiguracaoBanco(String url, String usuario, String senha) {
             propriedades.put("jakarta.persistence.jdbc.password", senha);
         }
         return propriedades;
+    }
+
+    /**
+     * O host do PostgreSQL, tirado da URL JDBC (para o {@code pg_dump}).
+     *
+     * @return ex.: {@code "localhost"}
+     */
+    public String host() {
+        return endereco().getHost();
+    }
+
+    /**
+     * A porta do PostgreSQL, tirada da URL JDBC; 5432 se a URL não disser.
+     *
+     * @return ex.: {@code 5432}
+     */
+    public int porta() {
+        int porta = endereco().getPort();
+        return porta < 0 ? PORTA_PADRAO : porta;
+    }
+
+    /**
+     * O nome do banco, tirado da URL JDBC.
+     *
+     * @return ex.: {@code "sabor_magia"}
+     */
+    public String nomeDoBanco() {
+        return endereco().getPath().substring(1);
+    }
+
+    private URI endereco() {
+        return URI.create(url.substring("jdbc:".length()));
     }
 
     /**

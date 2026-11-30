@@ -13,14 +13,17 @@ import java.rmi.RemoteException;
  */
 public interface LgpdRemoto extends Remote {
 
+    /** O começo do nome que fica no lugar do nome de um cliente anonimizado. */
+    String NOME_ANONIMO = "Cliente anonimizado #";
+
     /**
-     * Anonimiza um cliente. Não dá para desfazer.
+     * Anonimiza um cliente. Não dá para desfazer. Só o Administrativo e o Super Admin anonimizam.
      *
-     * @param idCliente     o cliente
-     * @param idFuncionario quem pediu, para a auditoria
+     * @param idQuemFaz o usuário logado, que vai para a auditoria
+     * @param idCliente o cliente
      * @return o que foi trocado
-     * @throws RegraDeNegocioException se o cliente não existir ou já estiver anonimizado
+     * @throws RegraDeNegocioException se o cliente não existir, já estiver anonimizado ou o usuário não puder
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
-    ClienteAnonimizadoDTO anonimizarCliente(int idCliente, int idFuncionario) throws RemoteException;
+    ClienteAnonimizadoDTO anonimizarCliente(long idQuemFaz, int idCliente) throws RemoteException;
 }

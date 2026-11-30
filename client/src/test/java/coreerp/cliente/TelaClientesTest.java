@@ -51,4 +51,12 @@ class TelaClientesTest {
         lista.sort(TelaClientes.ordem("Total gasto"));
         assertEquals(List.of(ana, bia, caio), lista);
     }
+
+    @Test
+    void clienteAnonimizadoNaoApareceComoEmpresa() {
+        ClienteDTO anonimo = cliente(42, "Cliente anonimizado #42", "90000000000042", null, "0.00");
+
+        assertEquals("Dados pessoais anonimizados (LGPD)", TelaClientes.detalhe(anonimo));
+        assertEquals(false, anonimo.empresa());
+    }
 }

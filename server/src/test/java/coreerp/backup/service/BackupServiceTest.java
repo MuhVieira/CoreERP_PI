@@ -85,6 +85,22 @@ class BackupServiceTest {
     }
 
     @Test
+    void listaAsCopiasDaMaisRecenteParaAMaisAntiga() {
+        arquivos.add("sabor_magia-2026-11-28_0200.dump");
+        arquivos.add("sabor_magia-2026-11-29_0200.dump");
+        arquivos.add("outro_banco-2026-11-30_0200.dump");
+        arquivos.add("sabor_magia-sem-data.dump");
+
+        List<CopiaDeSegurancaDTO> copias = service.listarCopias();
+
+        assertEquals(List.of("/var/backups/coreerp/sabor_magia-2026-11-29_0200.dump",
+                "/var/backups/coreerp/sabor_magia-2026-11-28_0200.dump"),
+                copias.stream().map(CopiaDeSegurancaDTO::arquivo).toList());
+        assertEquals(LocalDateTime.of(2026, 11, 29, 2, 0), copias.getFirst().feitaEm());
+        assertEquals(2048, copias.getFirst().bytes());
+    }
+
+    @Test
     void falhaDoPgDumpNaoApagaAsAntigas() {
         arquivos.add("sabor_magia-2026-11-20_2300.dump");
         codigo = 1;

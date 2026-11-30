@@ -6,7 +6,9 @@ import coreerp.comum.RegraDeNegocioException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -93,6 +95,27 @@ public class BackupService {
      */
     public String nomeDoArquivo(LocalDateTime quando) {
         return banco + "-" + quando.format(NO_NOME) + EXTENSAO;
+    }
+
+    /**
+     * As cópias guardadas na pasta, da mais recente para a mais antiga.
+     *
+     * @return o caminho, a hora pelo nome do arquivo e o tamanho de cada cópia
+     */
+    public List<CopiaDeSegurancaDTO> listarCopias() {
+        String prefixo = banco + "-";
+        List<CopiaDeSegurancaDTO> copias = new ArrayList<>();
+        for (String nome : pasta.listar().stream().filter(n -> n.startsWith(prefixo) && n.endsWith(EXTENSAO))
+                .sorted(Comparator.reverseOrder()).toList()) {
+            try {
+                LocalDateTime feitaEm = LocalDateTime.parse(
+                        nome.substring(prefixo.length(), nome.length() - EXTENSAO.length()), NO_NOME);
+                copias.add(new CopiaDeSegurancaDTO(pasta.caminho(nome), feitaEm, pasta.tamanho(nome), List.of()));
+            } catch (DateTimeParseException e) {
+                continue;
+            }
+        }
+        return copias;
     }
 
     private List<String> apagarAntigas() {

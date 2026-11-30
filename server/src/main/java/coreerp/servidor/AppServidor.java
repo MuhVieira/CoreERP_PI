@@ -25,6 +25,12 @@ import coreerp.fornecedor.FornecedorRemoto;
 import coreerp.fornecedor.dao.FornecedorHibernateDAO;
 import coreerp.fornecedor.remoto.FornecedorRemotoImpl;
 import coreerp.fornecedor.service.FornecedorService;
+import coreerp.backup.BackupRemoto;
+import coreerp.backup.remoto.BackupRemotoImpl;
+import coreerp.backup.service.AgendadorDeCopias;
+import coreerp.backup.service.BackupService;
+import coreerp.backup.service.ExecutorDoSistema;
+import coreerp.backup.service.PastaNoDisco;
 import coreerp.compras.ComprasRemoto;
 import coreerp.compras.remoto.ComprasRemotoImpl;
 import coreerp.compras.service.ListaDeComprasService;
@@ -38,6 +44,8 @@ import coreerp.importacao.service.LeitorDeCsvDeInsumos;
 import coreerp.insumo.InsumoRemoto;
 import coreerp.insumo.model.Insumo;
 import coreerp.insumo.remoto.InsumoRemotoImpl;
+import coreerp.lgpd.LgpdRemoto;
+import coreerp.lgpd.remoto.LgpdRemotoImpl;
 import coreerp.insumo.service.EstoqueInsumoServiceImpl;
 import coreerp.pagamento.PagamentoRemoto;
 import coreerp.pagamento.dao.PagamentoHibernateDAO;
@@ -63,6 +71,8 @@ import coreerp.produto.service.ProdutoService;
 import coreerp.usuario.GestaoDeUsuariosRemoto;
 import coreerp.usuario.UsuarioRemoto;
 import coreerp.usuario.dao.FuncionarioHibernateDAO;
+import coreerp.usuario.model.Funcionario;
+import coreerp.usuario.model.LogAuditoria;
 import coreerp.usuario.remoto.GestaoDeUsuariosRemotoImpl;
 import coreerp.usuario.remoto.UsuarioRemotoImpl;
 import coreerp.usuario.service.ConferenciaDePapel;
@@ -74,7 +84,12 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.rmi.RemoteException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.logging.Level;
@@ -118,6 +133,15 @@ public class AppServidor {
     /** Opção de linha de comando com o caminho do arquivo de parâmetros (M12). */
     static final String PROPRIEDADE_PARAMETROS = "coreerp.parametros";
 
+    /** Opção de linha de comando com a pasta das cópias de segurança. */
+    static final String PROPRIEDADE_COPIAS = "coreerp.copias";
+
+    /** Opção de linha de comando com a hora da cópia diária (ex.: {@code 02:00}). */
+    static final String PROPRIEDADE_HORA_DA_COPIA = "coreerp.copias.hora";
+
+    /** A hora da cópia diária quando nada é configurado. */
+    static final LocalTime HORA_PADRAO_DA_COPIA = LocalTime.of(2, 0);
+
     /** Log do Hibernate: guardado aqui para o nível configurado não se perder. */
     private static final Logger LOG_HIBERNATE = Logger.getLogger("org.hibernate");
 
@@ -138,8 +162,13 @@ public class AppServidor {
         ServidorRmi servidor = ServidorRmi.iniciar(Rede.portaDoServidor());
 
         publicarModulos(servidor, banco);
+        Optional<AgendadorDeCopias> copias = banco.map(b -> new AgendadorDeCopias(
+                criarBackupService(configuracaoBanco, pastaDasCopias(System::getProperty), Clock.systemDefaultZone()),
+                horaDaCopia(System::getProperty), Clock.systemDefaultZone()));
+        Optional<Duration> proximaCopia = copias.map(AgendadorDeCopias::iniciar);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            copias.ifPresent(AgendadorDeCopias::close);
             servidor.close();
             banco.ifPresent(Persistencia::close);
         }));
@@ -151,6 +180,9 @@ public class AppServidor {
                 .map(persistencia -> persistencia.descricaoDoBanco() + " em " + configuracaoBanco)
                 .orElse("NÃO conectado (veja o aviso acima)"));
         System.out.println("  Parâmetros: " + arquivoDeParametros(System::getProperty).toAbsolutePath());
+        proximaCopia.ifPresent(espera -> System.out.println("  Cópias: " + pastaDasCopias(System::getProperty)
+                .toAbsolutePath() + ", todo dia às " + horaDaCopia(System::getProperty) + " (a próxima em "
+                + espera.toHours() + " h " + espera.toMinutesPart() + " min)"));
         System.out.println("  Módulos: " + String.join(", ", servidor.nomesPublicados()));
         System.out.println("Nas estações: -D" + Rede.PROPRIEDADE_SERVIDOR + "=" + ip);
     }
@@ -204,12 +236,15 @@ public class AppServidor {
             servidor.publicar(ImportacaoRemoto.class, criarImportacao(banco.get(), relogio));
             servidor.publicar(RelatorioRemoto.class, criarRelatorios(banco.get(), relogio));
             servidor.publicar(FiscalRemoto.class, criarFiscal(banco.get(), relogio));
+            servidor.publicar(LgpdRemoto.class, criarLgpd(banco.get(), relogio));
+            servidor.publicar(BackupRemoto.class, criarBackup(banco.get(), criarBackupService(
+                    ConfiguracaoBanco.lerDoAmbiente(), pastaDasCopias(System::getProperty), relogio), relogio));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas, o painel, os fornecedores, o estoque, as compras, a importação, os relatórios e o fiscal não foram publicados: "
+            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas, o painel, os fornecedores, o estoque, as compras, a importação, os relatórios, o fiscal, a LGPD e as cópias de segurança não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
     }
@@ -444,6 +479,83 @@ public class AppServidor {
         EntityManagerFactory fabrica = banco.fabrica();
         return new ClienteRemotoImpl(new ClienteService(new ClienteHibernateDAO(fabrica)),
                 new PedidoHibernateDAO(fabrica)::listarPedidos, relogio);
+    }
+
+    /**
+     * Monta a anonimização de clientes (RNF03) sobre o banco: troca e auditoria na mesma transação.
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a hora gravada na auditoria
+     * @return a implementação pronta para publicar
+     */
+    static LgpdRemotoImpl criarLgpd(Persistencia banco, Clock relogio) {
+        return new LgpdRemotoImpl(banco.fabrica(), new ConferenciaDePapel(new FuncionarioHibernateDAO(banco.fabrica())),
+                relogio);
+    }
+
+    /**
+     * Monta a cópia de segurança (RNF05) com o {@code pg_dump} do PostgreSQL do servidor. A senha,
+     * quando veio da configuração, vai para o {@code pg_dump} pela variável {@code PGPASSWORD}; sem
+     * ela, o {@code pg_dump} usa o {@code ~/.pgpass}, como o servidor.
+     *
+     * @param configuracao o banco do servidor
+     * @param pasta        onde guardar as cópias
+     * @param relogio      de onde vem a hora do nome do arquivo
+     * @return o serviço de cópia
+     */
+    static BackupService criarBackupService(ConfiguracaoBanco configuracao, Path pasta, Clock relogio) {
+        Map<String, String> ambiente = configuracao.senha() == null ? Map.of() : Map.of("PGPASSWORD", configuracao.senha());
+        return new BackupService(configuracao.host(), configuracao.porta(), configuracao.nomeDoBanco(),
+                configuracao.usuario(), new PastaNoDisco(pasta), new ExecutorDoSistema(ambiente), relogio);
+    }
+
+    /**
+     * Monta a cópia de segurança pela rede, só para o Super Admin, com a auditoria no banco.
+     *
+     * @param banco   a persistência do servidor
+     * @param backup  o serviço de cópia
+     * @param relogio de onde vem a hora gravada na auditoria
+     * @return a implementação pronta para publicar
+     */
+    static BackupRemotoImpl criarBackup(Persistencia banco, BackupService backup, Clock relogio) {
+        return new BackupRemotoImpl(backup, new ConferenciaDePapel(new FuncionarioHibernateDAO(banco.fabrica())),
+                (idFuncionario, acao) -> banco.executarEmTransacao(em -> em.persist(new LogAuditoria(
+                        em.find(Funcionario.class, idFuncionario), acao, "banco", LocalDateTime.now(relogio)))));
+    }
+
+    /**
+     * Descobre a pasta das cópias de segurança: o caminho de {@code -Dcoreerp.copias} ou, sem ela,
+     * {@code CoreERP/copias} na pasta do usuário que roda o servidor.
+     *
+     * @param propriedades de onde ler as opções (no servidor, {@code System::getProperty})
+     * @return a pasta, que pode ainda não existir
+     */
+    static Path pastaDasCopias(UnaryOperator<String> propriedades) {
+        String valor = propriedades.apply(PROPRIEDADE_COPIAS);
+        if (valor != null && !valor.isBlank()) {
+            return Path.of(valor.trim());
+        }
+        return Path.of(propriedades.apply("user.home"), "CoreERP", "copias");
+    }
+
+    /**
+     * Descobre a hora da cópia diária: {@code -Dcoreerp.copias.hora} (ex.: {@code 23:30}) ou 02:00.
+     *
+     * @param propriedades de onde ler as opções (no servidor, {@code System::getProperty})
+     * @return a hora do dia
+     */
+    static LocalTime horaDaCopia(UnaryOperator<String> propriedades) {
+        String valor = propriedades.apply(PROPRIEDADE_HORA_DA_COPIA);
+        if (valor == null || valor.isBlank()) {
+            return HORA_PADRAO_DA_COPIA;
+        }
+        try {
+            return LocalTime.parse(valor.trim());
+        } catch (DateTimeParseException e) {
+            System.err.println("AVISO: -D" + PROPRIEDADE_HORA_DA_COPIA + "=" + valor + " não é uma hora (use 02:00); "
+                    + "a cópia diária fica às " + HORA_PADRAO_DA_COPIA + ".");
+            return HORA_PADRAO_DA_COPIA;
+        }
     }
 
     /**
