@@ -9,6 +9,8 @@ import java.awt.Dimension;
  */
 public final class Campos {
 
+    private static final int TAMANHO_DA_BUSCA = 80;
+
     private Campos() {
     }
 
@@ -38,7 +40,7 @@ public final class Campos {
      * @return o campo pronto
      */
     public static JTextField busca(String placeholder, int largura) {
-        JTextField campo = estilizar(new JTextField(), placeholder);
+        JTextField campo = Digitacao.limitar(estilizar(new JTextField(), placeholder), TAMANHO_DA_BUSCA);
         campo.putClientProperty("JTextField.leadingIcon", Icone.SEARCH.icone(16, Tema.TEXTO_3));
         campo.putClientProperty("JTextField.showClearButton", true);
         campo.setPreferredSize(new Dimension(largura, Tema.ALTURA_CONTROLE));

@@ -8,6 +8,7 @@ import coreerp.principal.Versao;
 import coreerp.visual.Botao;
 import coreerp.visual.Campos;
 import coreerp.visual.Cartao;
+import coreerp.visual.Digitacao;
 import coreerp.visual.Icone;
 import coreerp.visual.Logo;
 import coreerp.visual.PainelGradiente;
@@ -50,8 +51,9 @@ public class TelaLogin extends JPanel {
     private final UsuarioRemoto usuarioRemoto;
     private final Consumer<UsuarioDTO> aoEntrar;
 
-    private final JTextField campoUsuario = Campos.estilizar(new JTextField(), "ex.: lucas");
-    private final JPasswordField campoSenha = Campos.estilizar(new JPasswordField(), "Sua senha");
+    private final JTextField campoUsuario = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: lucas"), 50);
+    private final JPasswordField campoSenha = Digitacao.limitar(Campos.estilizar(new JPasswordField(), "Sua senha"),
+            Digitacao.TAMANHO_DA_SENHA);
     private final JLabel mensagemErro = new JLabel(" ");
     private final Botao botaoEntrar = new Botao("Entrar", Botao.Estilo.PRIMARIO);
 

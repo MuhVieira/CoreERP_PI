@@ -11,6 +11,7 @@ import coreerp.usuario.UsuarioDTO;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
 import coreerp.visual.Campos;
+import coreerp.visual.Digitacao;
 import coreerp.visual.Cartao;
 import coreerp.visual.Icone;
 import coreerp.visual.SeloStatus;
@@ -190,10 +191,14 @@ public class AbaUsuarios extends JPanel {
     private void mostrarFalha(Throwable causa) {
         String detalhe = causa instanceof RegraDeNegocioException ? causa.getMessage()
                 : causa instanceof RemoteException
-                ? "Confira se o computador do servidor está ligado, na mesma rede e com o banco conectado. "
-                + "A lista volta quando a tela for aberta de novo."
+                ? "Confira se o computador do servidor está ligado, na mesma rede e com o banco conectado."
                 : causa.getMessage();
-        trocarAlerta(new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar os usuários", detalhe, null));
+        Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar os usuários", detalhe, "Tentar de novo");
+        alerta.getBotao().addActionListener(e -> {
+            alerta.getBotao().setEnabled(false);
+            recarregar();
+        });
+        trocarAlerta(alerta);
         rodape.setText("Sem conexão com o servidor");
     }
 
@@ -266,8 +271,10 @@ public class AbaUsuarios extends JPanel {
     }
 
     private void redefinirSenha(UsuarioCadastradoDTO usuario) {
-        JPasswordField senha = Campos.estilizar(new JPasswordField(), "pelo menos 8 caracteres");
-        JPasswordField confirmacao = Campos.estilizar(new JPasswordField(), "digite a senha de novo");
+        JPasswordField senha = Digitacao.limitar(Campos.estilizar(new JPasswordField(), "pelo menos 8 caracteres"),
+                Digitacao.TAMANHO_DA_SENHA);
+        JPasswordField confirmacao = Digitacao.limitar(Campos.estilizar(new JPasswordField(), "digite a senha de novo"),
+                Digitacao.TAMANHO_DA_SENHA);
         JPanel campos = new JPanel(new GridLayout(0, 1, 0, 4));
         campos.setPreferredSize(new Dimension(360, 200));
         campos.add(Blocos.paragrafo("Senha nova de " + usuario.nome() + " (" + usuario.login()
@@ -283,7 +290,16 @@ public class AbaUsuarios extends JPanel {
             char[] nova = senha.getPassword();
             char[] repetida = confirmacao.getPassword();
             boolean iguais = Arrays.equals(nova, repetida);
+            boolean curta = nova.length < Digitacao.MINIMO_DA_SENHA;
             Arrays.fill(repetida, '\0');
+            Digitacao.limparErros(senha, confirmacao);
+            if (curta) {
+                Arrays.fill(nova, '\0');
+                Digitacao.marcarErro(senha);
+                JOptionPane.showMessageDialog(this, "A senha precisa ter pelo menos " + Digitacao.MINIMO_DA_SENHA
+                        + " caracteres.", "Redefinir senha", JOptionPane.WARNING_MESSAGE);
+                continue;
+            }
             if (iguais) {
                 long quemPede = idDeQuemPede();
                 executar("Redefinir senha", () -> {
@@ -297,6 +313,7 @@ public class AbaUsuarios extends JPanel {
                 return;
             }
             Arrays.fill(nova, '\0');
+            Digitacao.marcarErro(confirmacao);
             JOptionPane.showMessageDialog(this, "A senha e a confirmação estão diferentes. Digite de novo.",
                     "Redefinir senha", JOptionPane.WARNING_MESSAGE);
         }

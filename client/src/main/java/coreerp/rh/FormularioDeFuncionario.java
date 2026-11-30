@@ -6,6 +6,7 @@ import coreerp.usuario.NovoFuncionarioDTO;
 import coreerp.usuario.OpcaoDTO;
 import coreerp.usuario.Papel;
 import coreerp.visual.Campos;
+import coreerp.visual.Digitacao;
 import coreerp.visual.Tema;
 
 import javax.swing.JComboBox;
@@ -38,24 +39,34 @@ import java.util.List;
  */
 public final class FormularioDeFuncionario {
 
+    private static final int TAMANHO_DO_NOME = 120;
+    private static final int TAMANHO_DO_EMAIL = 150;
+
     private static final DateTimeFormatter DATA_DIGITADA = DateTimeFormatter.ofPattern("dd/MM/uuuu")
             .withResolverStyle(ResolverStyle.STRICT);
 
     private final boolean cadastro;
     private final long idEmEdicao;
-    private final JTextField nome = Campos.estilizar(new JTextField(), "ex.: Leonor Martins");
-    private final JTextField cpf = Campos.estilizar(new JTextField(), "só números ou 000.000.000-00");
-    private final JTextField email = Campos.estilizar(new JTextField(), "ex.: leonor@saboremagia.com.br");
-    private final JTextField nascimento = Campos.estilizar(new JTextField(), "dd/mm/aaaa");
-    private final JTextField admissao = Campos.estilizar(new JTextField(), "dd/mm/aaaa");
-    private final JTextField dependentes = Campos.estilizar(new JTextField(), "ex.: 2 (deixe vazio se não souber)");
-    private final JTextField telefones = Campos.estilizar(new JTextField(), "com DDD; separe com vírgula");
+    private final JTextField nome = Digitacao.limitar(Campos.estilizar(new JTextField(), "ex.: Leonor Martins"),
+            TAMANHO_DO_NOME);
+    private final JTextField cpf = Digitacao.cpf(Campos.estilizar(new JTextField(), "000.000.000-00"));
+    private final JTextField email = Digitacao.semEspacos(
+            Campos.estilizar(new JTextField(), "ex.: leonor@saboremagia.com.br"), TAMANHO_DO_EMAIL);
+    private final JTextField nascimento = Digitacao.data(Campos.estilizar(new JTextField(), "dd/mm/aaaa"));
+    private final JTextField admissao = Digitacao.data(Campos.estilizar(new JTextField(), "dd/mm/aaaa"));
+    private final JTextField dependentes = Digitacao.numero(
+            Campos.estilizar(new JTextField(), "ex.: 2 (deixe vazio se não souber)"), 2);
+    private final JTextField telefones = Digitacao.telefones(
+            Campos.estilizar(new JTextField(), "com DDD; separe com vírgula"));
     private final JComboBox<OpcaoDTO> setor = new JComboBox<>();
     private final JComboBox<OpcaoDTO> cargo = new JComboBox<>();
-    private final JTextField login = Campos.estilizar(new JTextField(), "ex.: leonor (minúsculas, sem espaço)");
+    private final JTextField login = Digitacao.login(
+            Campos.estilizar(new JTextField(), "ex.: leonor (minúsculas, sem espaço)"));
     private final JComboBox<String> papel = new JComboBox<>(nomesDosPapeis());
-    private final JPasswordField senha = Campos.estilizar(new JPasswordField(), "pelo menos 8 caracteres");
-    private final JPasswordField confirmacao = Campos.estilizar(new JPasswordField(), "digite a senha de novo");
+    private final JPasswordField senha = Digitacao.limitar(
+            Campos.estilizar(new JPasswordField(), "pelo menos 8 caracteres"), Digitacao.TAMANHO_DA_SENHA);
+    private final JPasswordField confirmacao = Digitacao.limitar(
+            Campos.estilizar(new JPasswordField(), "digite a senha de novo"), Digitacao.TAMANHO_DA_SENHA);
     private final JPanel painel = new JPanel(new GridLayout(0, 2, Tema.SP_4, 4));
 
     /**
@@ -152,34 +163,79 @@ public final class FormularioDeFuncionario {
     }
 
     /**
-     * Confere na estação só o que o servidor não tem como ver: o formato das datas e dos
-     * dependentes e se a senha bate com a confirmação. O resto (CPF, e-mail, telefone, login
-     * repetido...) o servidor confere.
+     * Confere na estação, na ordem do formulário, os campos obrigatórios e o formato de cada um
+     * (CPF com 11 dígitos, e-mail com @, telefones com DDD, datas, senha com pelo menos 8
+     * caracteres e igual à confirmação). O campo com problema fica com a borda vermelha. O que
+     * depende do banco (CPF, e-mail ou login repetido) o servidor confere.
      *
      * @return a mensagem do problema, ou {@code null} se dá para enviar
      */
     public String conferir() {
-        if (lerData(nascimento.getText()) == null) {
-            return "Digite a data de nascimento no formato dd/mm/aaaa, por exemplo 15/08/1998.";
+        Digitacao.limparErros(nome, cpf, email, telefones, nascimento, admissao, dependentes, setor, cargo,
+                login, senha, confirmacao);
+        if (nome.getText().isBlank()) {
+            return erro(nome, "Preencha o nome completo.");
         }
-        if (lerData(admissao.getText()) == null) {
-            return "Digite a data de admissão no formato dd/mm/aaaa, por exemplo "
-                    + LocalDate.now().format(DATA_DIGITADA) + ".";
+        if (Digitacao.digitos(cpf.getText()).length() != 11) {
+            return erro(cpf, "O CPF precisa ter 11 dígitos.");
+        }
+        if (email.getText().indexOf('@') < 1) {
+            return erro(email, "Digite um e-mail válido, por exemplo leonor@saboremagia.com.br.");
+        }
+        for (String telefone : separarTelefones(telefones.getText())) {
+            int tamanho = Digitacao.digitos(telefone).length();
+            if (tamanho < 10 || tamanho > 11) {
+                return erro(telefones, "O telefone " + telefone + " precisa ter o DDD e 10 dígitos (fixo) ou 11 "
+                        + "(celular), por exemplo (19) 98111-0003.");
+            }
+        }
+        LocalDate dataNascimento = lerData(nascimento.getText());
+        if (dataNascimento == null) {
+            return erro(nascimento, "Digite a data de nascimento no formato dd/mm/aaaa, por exemplo 15/08/1998.");
+        }
+        if (dataNascimento.isAfter(LocalDate.now())) {
+            return erro(nascimento, "A data de nascimento não pode ser no futuro.");
+        }
+        LocalDate dataAdmissao = lerData(admissao.getText());
+        if (dataAdmissao == null) {
+            return erro(admissao, "Digite a data de admissão no formato dd/mm/aaaa, por exemplo "
+                    + LocalDate.now().format(DATA_DIGITADA) + ".");
+        }
+        if (dataAdmissao.isBefore(dataNascimento)) {
+            return erro(admissao, "A data de admissão não pode ser antes do nascimento.");
         }
         if (!dependentes.getText().isBlank() && lerDependentes(dependentes.getText()) == null) {
-            return "Digite o número de dependentes só com algarismos, por exemplo 2, ou deixe vazio.";
+            return erro(dependentes, "Digite o número de dependentes só com algarismos, por exemplo 2, ou deixe vazio.");
+        }
+        if (setor.getSelectedItem() == null) {
+            return erro(setor, "Escolha o setor.");
+        }
+        if (cargo.getSelectedItem() == null) {
+            return erro(cargo, "Escolha o cargo.");
         }
         if (!cadastro) {
             return null;
         }
+        if (login.getText().isBlank()) {
+            return erro(login, "Preencha o login, por exemplo leonor ou marina.costa.");
+        }
         char[] a = senha.getPassword();
         char[] b = confirmacao.getPassword();
         try {
-            return Arrays.equals(a, b) ? null : "A senha e a confirmação estão diferentes. Digite de novo.";
+            if (a.length < Digitacao.MINIMO_DA_SENHA) {
+                return erro(senha, "A senha inicial precisa ter pelo menos " + Digitacao.MINIMO_DA_SENHA + " caracteres.");
+            }
+            return Arrays.equals(a, b) ? null
+                    : erro(confirmacao, "A senha e a confirmação estão diferentes. Digite de novo.");
         } finally {
             Arrays.fill(a, '\0');
             Arrays.fill(b, '\0');
         }
+    }
+
+    private static String erro(JComponent campo, String mensagem) {
+        Digitacao.marcarErro(campo);
+        return mensagem;
     }
 
     /**
@@ -190,7 +246,7 @@ public final class FormularioDeFuncionario {
     public DadosDoFuncionarioDTO montarDados() {
         OpcaoDTO s = (OpcaoDTO) setor.getSelectedItem();
         OpcaoDTO c = (OpcaoDTO) cargo.getSelectedItem();
-        return new DadosDoFuncionarioDTO(nome.getText(), cpf.getText(), email.getText(),
+        return new DadosDoFuncionarioDTO(nome.getText(), Digitacao.digitos(cpf.getText()), email.getText(),
                 lerData(nascimento.getText()), lerData(admissao.getText()), lerDependentes(dependentes.getText()),
                 separarTelefones(telefones.getText()), s == null ? 0 : s.id(), c == null ? 0 : c.id());
     }

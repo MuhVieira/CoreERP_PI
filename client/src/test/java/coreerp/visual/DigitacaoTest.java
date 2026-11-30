@@ -1,0 +1,114 @@
+package coreerp.visual;
+
+import org.junit.jupiter.api.Test;
+
+import javax.swing.JTextField;
+import javax.swing.text.BadLocationException;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class DigitacaoTest {
+
+    private static void digitar(JTextField campo, String texto) throws BadLocationException {
+        for (char c : texto.toCharArray()) {
+            campo.getDocument().insertString(campo.getDocument().getLength(), String.valueOf(c), null);
+        }
+    }
+
+    @Test
+    void cpfGanhaPontosETracoEParaNoDecimoPrimeiroDigito() throws BadLocationException {
+        JTextField cpf = Digitacao.cpf(new JTextField());
+
+        digitar(cpf, "1234567890912345");
+
+        assertEquals("123.456.789-09", cpf.getText());
+        assertEquals("12345678909", Digitacao.digitos(cpf.getText()));
+    }
+
+    @Test
+    void cpfRecusaLetras() throws BadLocationException {
+        JTextField cpf = Digitacao.cpf(new JTextField());
+
+        digitar(cpf, "12a3");
+
+        assertEquals("123", cpf.getText());
+    }
+
+    @Test
+    void apagarDepoisDoSeparadorApagaOAlgarismoAnterior() throws BadLocationException {
+        JTextField cpf = Digitacao.cpf(new JTextField("1234"));
+        assertEquals("123.4", cpf.getText());
+
+        cpf.getDocument().remove(3, 1);
+        assertEquals("124", cpf.getText());
+    }
+
+    @Test
+    void mascaraSoPoeOSeparadorQuandoVemAlgarismoDepois() {
+        assertEquals("", Digitacao.mascara("", "##/##/####"));
+        assertEquals("15", Digitacao.mascara("15", "##/##/####"));
+        assertEquals("15/0", Digitacao.mascara("150", "##/##/####"));
+        assertEquals("15/08/1998", Digitacao.mascara("15081998", "##/##/####"));
+        assertNull(Digitacao.mascara("150819981", "##/##/####"));
+        assertNull(Digitacao.mascara("15a", "##/##/####"));
+    }
+
+    @Test
+    void telefoneFormataFixoECelularEParaEmOnzeDigitos() {
+        assertEquals("(1", Digitacao.telefoneFormatado("1"));
+        assertEquals("(19) 3887", Digitacao.telefoneFormatado("193887"));
+        assertEquals("(19) 3887-0001", Digitacao.telefoneFormatado("1938870001"));
+        assertEquals("(19) 98111-0003", Digitacao.telefoneFormatado("19981110003"));
+        assertNull(Digitacao.telefoneFormatado("199811100031"));
+        assertNull(Digitacao.telefoneFormatado("19 abc"));
+    }
+
+    @Test
+    void valorAceitaUmaVirgulaComDuasCasasETrocaOPontoFinal() {
+        assertEquals("240,50", Digitacao.valorDigitado("240,50"));
+        assertEquals("1.234,50", Digitacao.valorDigitado("1.234,50"));
+        assertEquals("12,", Digitacao.valorDigitado("12."));
+        assertNull(Digitacao.valorDigitado("12,505"));
+        assertNull(Digitacao.valorDigitado("1,2,3"));
+        assertNull(Digitacao.valorDigitado("12a"));
+        assertNull(Digitacao.valorDigitado("12345678901"));
+        assertEquals("1234567890,99", Digitacao.valorDigitado("1234567890,99"));
+    }
+
+    @Test
+    void limiteRecusaOQuePassaDoTamanho() throws BadLocationException {
+        JTextField nome = Digitacao.limitar(new JTextField(), 5);
+
+        digitar(nome, "Leonor");
+
+        assertEquals("Leono", nome.getText());
+    }
+
+    @Test
+    void loginViraMinusculaERecusaEspacoEAcento() throws BadLocationException {
+        JTextField login = Digitacao.login(new JTextField());
+
+        digitar(login, "Ma rí.Costa");
+
+        assertEquals("mar.costa", login.getText());
+    }
+
+    @Test
+    void numeroAceitaSoAlgarismosAteOLimite() throws BadLocationException {
+        JTextField dependentes = Digitacao.numero(new JTextField(), 2);
+
+        digitar(dependentes, "1-23");
+
+        assertEquals("12", dependentes.getText());
+    }
+
+    @Test
+    void variosTelefonesLimitamCadaUmAOnzeDigitos() throws BadLocationException {
+        JTextField telefones = Digitacao.telefones(new JTextField());
+
+        digitar(telefones, "(19) 98111-00031, 19 3887-0001x");
+
+        assertEquals("(19) 98111-0003, 19 3887-0001", telefones.getText());
+    }
+}

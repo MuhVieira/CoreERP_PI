@@ -79,7 +79,7 @@ class FormularioDeFuncionarioTest {
 
         assertTrue(formulario.ehCadastro());
         assertEquals(0, formulario.idEmEdicao());
-        assertTrue(formulario.conferir().startsWith("Digite a data de nascimento"));
+        assertTrue(formulario.conferir().startsWith("Preencha o nome completo"));
         assertEquals(LocalDate.now(), formulario.montarDados().dataAdmissao());
         assertNull(formulario.montarDados().dependentes());
         assertEquals(Papel.OPERACIONAL, formulario.montarNovo().papel());
