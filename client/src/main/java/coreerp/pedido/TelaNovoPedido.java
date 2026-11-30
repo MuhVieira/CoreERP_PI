@@ -1,7 +1,15 @@
 package coreerp.pedido;
 
+import coreerp.cliente.ClienteDTO;
+import coreerp.cliente.ClienteRemoto;
+import coreerp.cliente.EnderecoDTO;
+import coreerp.cliente.NovoClienteDTO;
+import coreerp.cliente.NovoEnderecoDTO;
 import coreerp.comum.Documentos;
 import coreerp.pagamento.FormaPagamento;
+import coreerp.pagamento.NovoPagamentoDTO;
+import coreerp.pagamento.PagamentoRemoto;
+import coreerp.pagamento.TipoPagamento;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.parametro.ParametrosDoPedidoDTO;
 import coreerp.principal.ConexaoHost;
@@ -23,10 +31,12 @@ import coreerp.visual.Tema;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
@@ -35,6 +45,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
@@ -48,8 +59,10 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,33 +73,28 @@ import java.util.concurrent.ExecutionException;
  * Novo pedido em 3 passos (prancheta 3 do design): Cliente → Itens → Entrega e pagamento,
  * com o resumo fixo à direita mostrando total, sinal mínimo (RN02) e saldo.
  *
- * <p>O catálogo vem do {@link ProdutoRemoto} e a regra do sinal do {@link ParametroRemoto}, os
- * dois buscados no servidor em {@link #carregar()}, cada vez que o novo pedido abre. A regra é a
- * mesma do servidor: a encomenda com total a partir do valor mínimo exige o percentual de sinal
- * configurado pelo gerente; o pedido de balcão não exige sinal. O total é a soma dos itens, como
- * no servidor (não há taxa de entrega no banco).</p>
+ * <p>O catálogo vem do {@link ProdutoRemoto}, a regra do sinal do {@link ParametroRemoto} e os
+ * clientes do {@link ClienteRemoto}, os três buscados no servidor em {@link #carregar()}, cada vez
+ * que o novo pedido abre. A regra do sinal é a mesma do servidor: a encomenda com total a partir
+ * do valor mínimo exige o percentual configurado pelo gerente; o pedido de balcão não exige sinal.
+ * O total é a soma dos itens, como no servidor (não há taxa de entrega no banco).</p>
  *
- * <p>O passo do cliente ainda usa clientes de exemplo, porque a busca de clientes pela rede
- * (M04) não existe. Por isso "Registrar pedido" ainda não grava: o {@code NovoPedidoDTO} precisa
- * do identificador de um cliente cadastrado.</p>
+ * <p>O cliente é identificado pelo telefone (RF11, RN09). O cliente que ainda não existe é
+ * cadastrado na hora, com nome, CPF ou CNPJ e telefone, e na entrega o endereço é escolhido entre
+ * os do cliente ou adicionado. "Registrar pedido" grava o pedido pelo {@link PedidoRemoto} e, se
+ * houve sinal, o pagamento pelo {@link PagamentoRemoto}.</p>
  */
 public class TelaNovoPedido extends JPanel {
 
-    private record Cliente(String nome, String telefone, String detalhe, boolean novo) {
-        Cliente(String nome, String telefone, String detalhe) {
-            this(nome, telefone, detalhe, false);
-        }
-    }
-
-    // Dados de exemplo (seção 9 do contexto do design)
-    private static final List<Cliente> CLIENTES_RECENTES = List.of(
-            new Cliente("Mariana Souza", "(11) 98421-3307", "7 pedidos · último em 28/09"),
-            new Cliente("Carlos Henrique Lima", "(11) 97330-1122", "3 pedidos · último em 12/10"),
-            new Cliente("Fernanda Rocha", "(11) 99145-7780", "2 pedidos · último em 05/10"));
-
     private static final BigDecimal CEM = new BigDecimal("100");
+    private static final int CLIENTES_SEM_BUSCA = 5;
+    private static final int CLIENTES_NA_BUSCA = 20;
     private static final int TAMANHO_DO_NOME = 120;
-    private static final int TAMANHO_DO_ENDERECO = 150;
+    private static final int TAMANHO_DA_RUA = 120;
+    private static final int TAMANHO_DO_NUMERO = 10;
+    private static final int TAMANHO_DO_COMPLEMENTO = 80;
+    private static final int TAMANHO_DO_BAIRRO = 80;
+    private static final int TAMANHO_DA_CIDADE = 80;
     private static final int TAMANHO_DA_OBSERVACAO = 200;
     private static final int LARGURA_DO_RESUMO = 380;
     private static final int LARGURA_DO_RESUMO_ESTREITO = 300;
@@ -99,7 +107,11 @@ public class TelaNovoPedido extends JPanel {
     private final Runnable voltar;
     private final ProdutoRemoto produtos;
     private final ParametroRemoto parametros;
+    private final ClienteRemoto clientes;
+    private final PedidoRemoto pedidos;
+    private final PagamentoRemoto pagamentos;
     private final List<ProdutoDTO> catalogo = new ArrayList<>();
+    private final List<ClienteDTO> cadastrados = new ArrayList<>();
     private ParametrosDoPedidoDTO regras;
     private boolean carregando;
     private String falhaAoCarregar;
@@ -111,13 +123,16 @@ public class TelaNovoPedido extends JPanel {
     private int passo = 1;
     private String telefoneDigitado = "";
     private boolean cadastrando;
-    private Cliente cliente;
+    private ClienteDTO cliente;
+    private int idClienteNovo;
     private final Map<ProdutoDTO, Integer> quantidades = new LinkedHashMap<>();
     private TipoPedido tipoPedido = TipoPedido.BALCAO;
     private boolean entrega = true;
+    private EnderecoDTO enderecoEscolhido;
+    private boolean adicionandoEndereco;
+    private FormaPagamento formaPagamento = FormaPagamento.PIX;
+    private boolean gravando;
     private BigDecimal sinalRecebido = BigDecimal.ZERO;
-    private final JTextField campoEndereco = Digitacao.limitar(
-            Campos.estilizar(new JTextField(), "Rua, número e bairro"), TAMANHO_DO_ENDERECO);
     private final JTextField campoSinal = Digitacao.valor(Campos.estilizar(new JTextField(), "0,00"));
     private final JTextField campoObservacao = Digitacao.limitar(
             Campos.estilizar(new JTextField(), "ex.: sem coco, alergia a amendoim"), TAMANHO_DA_OBSERVACAO);
@@ -125,12 +140,13 @@ public class TelaNovoPedido extends JPanel {
     private boolean estreita;
 
     /**
-     * Cria a tela de novo pedido, com o catálogo e a regra do sinal do servidor.
+     * Cria a tela de novo pedido, com o catálogo, a regra do sinal e os clientes do servidor.
      *
      * @param voltar o que fazer ao fechar ou terminar (volta para a lista)
      */
     public TelaNovoPedido(Runnable voltar) {
-        this(voltar, ConexaoHost.produtos(), ConexaoHost.parametros());
+        this(voltar, ConexaoHost.produtos(), ConexaoHost.parametros(), ConexaoHost.clientes(),
+                ConexaoHost.pedidos(), ConexaoHost.pagamentos());
     }
 
     /**
@@ -139,12 +155,19 @@ public class TelaNovoPedido extends JPanel {
      * @param voltar     o que fazer ao fechar ou terminar (volta para a lista)
      * @param produtos   de onde vem o catálogo
      * @param parametros de onde vem a regra do sinal (RN02)
+     * @param clientes   de onde vêm os clientes, o cadastro rápido e o endereço novo
+     * @param pedidos    onde o pedido é registrado
+     * @param pagamentos onde o sinal recebido é registrado
      */
-    public TelaNovoPedido(Runnable voltar, ProdutoRemoto produtos, ParametroRemoto parametros) {
+    public TelaNovoPedido(Runnable voltar, ProdutoRemoto produtos, ParametroRemoto parametros, ClienteRemoto clientes,
+                          PedidoRemoto pedidos, PagamentoRemoto pagamentos) {
         super(new BorderLayout());
         this.voltar = voltar;
         this.produtos = produtos;
         this.parametros = parametros;
+        this.clientes = clientes;
+        this.pedidos = pedidos;
+        this.pagamentos = pagamentos;
         setOpaque(false);
 
         Cartao moldura = new Cartao(new BorderLayout());
@@ -181,9 +204,9 @@ public class TelaNovoPedido extends JPanel {
     }
 
     /**
-     * Busca no servidor o catálogo e a regra do sinal e redesenha o passo atual. Os itens já
-     * escolhidos continuam, com o preço atualizado; os produtos que saíram do catálogo saem do
-     * pedido.
+     * Busca no servidor o catálogo, a regra do sinal e os clientes e redesenha o passo atual. Os
+     * itens já escolhidos continuam, com o preço atualizado; os produtos que saíram do catálogo
+     * saem do pedido. O cliente escolhido continua, com os dados atualizados.
      */
     public void carregar() {
         if (carregando) {
@@ -195,7 +218,8 @@ public class TelaNovoPedido extends JPanel {
         new SwingWorker<Carga, Void>() {
             @Override
             protected Carga doInBackground() throws Exception {
-                return new Carga(produtos.listarProdutos(), parametros.buscarParametrosDoPedido());
+                return new Carga(produtos.listarProdutos(), parametros.buscarParametrosDoPedido(),
+                        clientes.listarClientes());
             }
 
             @Override
@@ -209,6 +233,11 @@ public class TelaNovoPedido extends JPanel {
                     Map<ProdutoDTO, Integer> atualizadas = manterNoCatalogo(quantidades, catalogo);
                     quantidades.clear();
                     quantidades.putAll(atualizadas);
+                    cadastrados.clear();
+                    cadastrados.addAll(carga.clientes());
+                    if (cliente != null) {
+                        escolherCliente(cadastrados.stream().filter(c -> c.id() == cliente.id()).findFirst().orElse(null));
+                    }
                 } catch (ExecutionException e) {
                     falhaAoCarregar = TelaPedidos.mensagemDeFalha(e.getCause());
                 } catch (InterruptedException e) {
@@ -219,7 +248,9 @@ public class TelaNovoPedido extends JPanel {
         }.execute();
     }
 
-    private record Carga(List<ProdutoDTO> catalogo, ParametrosDoPedidoDTO regras) { }
+    private record Carga(List<ProdutoDTO> catalogo, ParametrosDoPedidoDTO regras, List<ClienteDTO> clientes) { }
+
+    private record Registro(PedidoDTO pedido, String falhaNoPagamento) { }
 
     // ------------------------------------------------------------------
     // Estrutura
@@ -299,23 +330,125 @@ public class TelaNovoPedido extends JPanel {
             irParaPasso(passo + 1);
             return;
         }
-        String situacao = exigeSinal(tipoPedido, total(), regras) && sinalRecebido.compareTo(sinalMinimo()) < 0
-                ? "Ele ficaria aguardando pagamento até o sinal mínimo de " + Formatos.moeda(sinalMinimo())
-                        + " ser pago (RN02)."
-                : "Ele já poderia ir para a cozinha.";
-        JOptionPane.showMessageDialog(this, "O pedido ainda não pode ser gravado: o servidor precisa do cliente "
-                        + "cadastrado, e a busca de clientes pela rede (M04) ainda não está pronta.\n\n"
-                        + "Total conferido: " + Formatos.moeda(total()) + ". " + situacao,
-                "Registro ainda não disponível", JOptionPane.INFORMATION_MESSAGE);
+        registrar();
+    }
+
+    /**
+     * Grava o pedido no servidor e, se houve sinal, o pagamento. Se o pedido for recusado, a tela
+     * continua como está para corrigir; se o pedido entrar e o pagamento não, o aviso diz para
+     * registrar o pagamento pelo detalhe do pedido.
+     */
+    private void registrar() {
+        if (gravando || cliente == null) {
+            return;
+        }
+        List<NovoItemDTO> itens = new ArrayList<>();
+        for (Map.Entry<ProdutoDTO, Integer> e : quantidades.entrySet()) {
+            itens.add(new NovoItemDTO(e.getKey().id(), e.getValue(), null));
+        }
+        String observacao = campoObservacao.getText().isBlank() ? null : campoObservacao.getText().trim();
+        NovoPedidoDTO novo = new NovoPedidoDTO(cliente.id(), tipoPedido,
+                entrega ? FormaEntrega.ENTREGA : FormaEntrega.RETIRADA,
+                entrega && enderecoEscolhido != null ? enderecoEscolhido.id() : 0, observacao, itens);
+        BigDecimal sinal = sinalRecebido;
+        FormaPagamento forma = formaPagamento;
+        boolean ficaSemSinal = exigeSinal(tipoPedido, total(), regras) && sinal.compareTo(sinalMinimo()) < 0;
+        BigDecimal minimo = sinalMinimo();
+        gravando = true;
+        atualizarResumo();
+        new SwingWorker<Registro, Void>() {
+            @Override
+            protected Registro doInBackground() throws Exception {
+                PedidoDTO pedido = pedidos.registrar(novo);
+                if (sinal.signum() <= 0) {
+                    return new Registro(pedido, null);
+                }
+                try {
+                    pagamentos.registrar(new NovoPagamentoDTO(pedido.id(), sinal, forma,
+                            tipoDoPagamento(sinal, pedido.total()), null));
+                    return new Registro(pedido, null);
+                } catch (Exception e) {
+                    return new Registro(pedido, TelaPedidos.mensagemDeFalha(e));
+                }
+            }
+
+            @Override
+            protected void done() {
+                gravando = false;
+                try {
+                    Registro registro = get();
+                    mostrarRegistrado(registro, sinal, ficaSemSinal, minimo);
+                    limpar();
+                    voltar.run();
+                } catch (ExecutionException e) {
+                    atualizarResumo();
+                    JOptionPane.showMessageDialog(TelaNovoPedido.this, TelaPedidos.mensagemDeFalha(e.getCause()),
+                            "Pedido não registrado", JOptionPane.WARNING_MESSAGE);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
+    private void mostrarRegistrado(Registro registro, BigDecimal sinal, boolean ficaSemSinal, BigDecimal minimo) {
+        PedidoDTO pedido = registro.pedido();
+        StringBuilder texto = new StringBuilder("Pedido #").append(pedido.id()).append(" de ").append(pedido.cliente())
+                .append(" registrado: ").append(Formatos.moeda(pedido.total())).append('.');
+        if (registro.falhaNoPagamento() != null) {
+            texto.append("\n\nO pagamento de ").append(Formatos.moeda(sinal)).append(" não foi registrado: ")
+                    .append(registro.falhaNoPagamento()).append("\nRegistre o pagamento pelo detalhe do pedido.");
+            JOptionPane.showMessageDialog(this, texto.toString(), "Pedido registrado sem o pagamento",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (sinal.signum() > 0) {
+            texto.append(" Pagamento de ").append(Formatos.moeda(sinal)).append(" registrado.");
+        }
+        texto.append(ficaSemSinal
+                ? "\n\nEle fica aguardando pagamento até o sinal mínimo de " + Formatos.moeda(minimo) + " ser pago (RN02)."
+                : "\n\nEle já pode ser liberado para a cozinha.");
+        JOptionPane.showMessageDialog(this, texto.toString(), "Pedido registrado", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * O tipo do pagamento feito no registro do pedido, pela regra do servidor: quem paga o total
+     * de uma vez paga integral; quem paga só uma parte paga sinal.
+     *
+     * @param valor o valor recebido agora
+     * @param total o total do pedido
+     * @return {@link TipoPagamento#INTEGRAL} se o valor cobre o total; senão {@link TipoPagamento#SINAL}
+     */
+    static TipoPagamento tipoDoPagamento(BigDecimal valor, BigDecimal total) {
+        return valor.compareTo(total) >= 0 ? TipoPagamento.INTEGRAL : TipoPagamento.SINAL;
+    }
+
+    private void escolherCliente(ClienteDTO escolhido) {
+        boolean outro = escolhido == null || cliente == null || escolhido.id() != cliente.id();
+        cliente = escolhido;
+        if (escolhido == null) {
+            enderecoEscolhido = null;
+            return;
+        }
+        if (outro || enderecoEscolhido == null || !escolhido.enderecos().contains(enderecoEscolhido)) {
+            enderecoEscolhido = escolhido.enderecos().isEmpty() ? null : escolhido.enderecos().get(0);
+        }
+        if (outro) {
+            adicionandoEndereco = false;
+        }
     }
 
     private void limpar() {
         cliente = null;
+        idClienteNovo = 0;
+        enderecoEscolhido = null;
+        adicionandoEndereco = false;
         telefoneDigitado = "";
         cadastrando = false;
         quantidades.clear();
         tipoPedido = TipoPedido.BALCAO;
         entrega = true;
+        formaPagamento = FormaPagamento.PIX;
         campoSinal.setText("");
         campoObservacao.setText("");
         sinalRecebido = BigDecimal.ZERO;
@@ -327,9 +460,10 @@ public class TelaNovoPedido extends JPanel {
     // ------------------------------------------------------------------
 
     private JComponent passoCliente() {
-        JTextField telefone = Digitacao.telefone(Campos.busca("(11) 90000-0000", 300));
+        JTextField telefone = Digitacao.telefone(Campos.busca("(19) 90000-0000", 300));
         telefone.setText(telefoneDigitado);
         Botao cadastrarNovo = new Botao("Cadastrar cliente novo", Icone.USER_PLUS, Botao.Estilo.SECUNDARIO);
+        cadastrarNovo.setEnabled(!carregando && falhaAoCarregar == null);
         cadastrarNovo.addActionListener(e -> {
             cadastrando = true;
             irParaPasso(1);
@@ -339,30 +473,7 @@ public class TelaNovoPedido extends JPanel {
         Runnable mostrarLista = () -> {
             lista.removeAll();
             telefoneDigitado = telefone.getText().trim();
-            String digitos = telefoneDigitado.replaceAll("\\D", "");
-            boolean achou = false;
-            if (cliente != null && cliente.novo()) { // cliente que acabou de ser cadastrado aparece primeiro
-                lista.add(cartaoCliente(cliente));
-                lista.add(Box.createVerticalStrut(Tema.SP_3));
-            }
-            boolean naoAchouTelefone = digitos.length() >= 10 && CLIENTES_RECENTES.stream()
-                    .noneMatch(c -> c.telefone().replaceAll("\\D", "").contains(digitos));
-            if ((cadastrando || naoAchouTelefone) && (cliente == null || !cliente.novo())) {
-                lista.add(cartaoCadastro(naoAchouTelefone));
-                lista.add(Box.createVerticalStrut(Tema.SP_5));
-            }
-            lista.add(Blocos.rotuloSecao("Clientes já cadastrados"));
-            lista.add(Box.createVerticalStrut(Tema.SP_2));
-            for (Cliente c : CLIENTES_RECENTES) {
-                if (digitos.isEmpty() || c.telefone().replaceAll("\\D", "").contains(digitos)) {
-                    lista.add(cartaoCliente(c));
-                    lista.add(Box.createVerticalStrut(Tema.SP_3));
-                    achou = true;
-                }
-            }
-            if (!achou) {
-                lista.add(Blocos.texto("Nenhum cliente cadastrado com esse telefone.", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_3));
-            }
+            preencherListaDeClientes(lista);
             for (java.awt.Component comp : lista.getComponents()) {
                 ((JComponent) comp).setAlignmentX(LEFT_ALIGNMENT);
             }
@@ -378,7 +489,7 @@ public class TelaNovoPedido extends JPanel {
 
         return Blocos.coluna(Tema.SP_2,
                 Blocos.texto("Quem é o cliente?", Tema.Peso.SEMINEGRITO, Tema.FS_H1 + 2, Tema.TEXTO_1),
-                Blocos.texto("Busque pelo telefone. Cliente que ainda não existe: cadastre só com nome e telefone.",
+                Blocos.texto("Busque pelo telefone. Cliente novo: cadastre com nome, CPF ou CNPJ e telefone.",
                         Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2),
                 (JComponent) Box.createVerticalStrut(Tema.SP_5),
                 Campos.rotulo("Telefone do cliente"),
@@ -387,8 +498,84 @@ public class TelaNovoPedido extends JPanel {
                 lista);
     }
 
-    private JComponent cartaoCliente(Cliente c) {
-        boolean escolhido = c.equals(cliente);
+    private void preencherListaDeClientes(JPanel lista) {
+        if (carregando) {
+            lista.add(Blocos.texto("Buscando os clientes no servidor...", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2));
+            return;
+        }
+        if (falhaAoCarregar != null) {
+            Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, "Não foi possível buscar os clientes.", falhaAoCarregar,
+                    "Tentar de novo");
+            alerta.getBotao().addActionListener(e -> carregar());
+            lista.add(alerta);
+            return;
+        }
+        String digitos = Documentos.digitos(telefoneDigitado);
+        boolean novoEscolhido = cliente != null && cliente.id() == idClienteNovo;
+        if (novoEscolhido) {
+            lista.add(cartaoCliente(cliente, digitos));
+            lista.add(Box.createVerticalStrut(Tema.SP_3));
+        }
+        List<ClienteDTO> achados = clientesPeloTelefone(cadastrados, digitos);
+        boolean telefoneSemCliente = achados.isEmpty() && Documentos.problemaNoTelefone(telefoneDigitado) == null;
+        if ((cadastrando || telefoneSemCliente) && !novoEscolhido) {
+            lista.add(cartaoCadastro(telefoneSemCliente));
+            lista.add(Box.createVerticalStrut(Tema.SP_5));
+        }
+        lista.add(Blocos.rotuloSecao(digitos.isEmpty() ? "Pedidos mais recentes" : "Clientes com esse telefone"));
+        lista.add(Box.createVerticalStrut(Tema.SP_2));
+        boolean algum = false;
+        for (ClienteDTO c : achados) {
+            if (novoEscolhido && c.id() == idClienteNovo) {
+                continue;
+            }
+            lista.add(cartaoCliente(c, digitos));
+            lista.add(Box.createVerticalStrut(Tema.SP_3));
+            algum = true;
+        }
+        if (!algum) {
+            lista.add(Blocos.texto(cadastrados.isEmpty() ? "Nenhum cliente cadastrado ainda."
+                    : "Nenhum cliente cadastrado com esse telefone.", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_3));
+        }
+    }
+
+    /**
+     * Os clientes que aparecem na busca pelo telefone (RN09: qualquer um dos telefones do cliente),
+     * dos que pediram por último para os que nunca pediram. Sem nada digitado, só os
+     * {@value #CLIENTES_SEM_BUSCA} primeiros.
+     *
+     * @param clientes os clientes cadastrados
+     * @param digitos  os algarismos digitados na busca
+     * @return os clientes com algum telefone que contém os algarismos
+     */
+    static List<ClienteDTO> clientesPeloTelefone(List<ClienteDTO> clientes, String digitos) {
+        return clientes.stream()
+                .filter(c -> digitos.isEmpty() || c.telefones().stream().anyMatch(t -> t.contains(digitos)))
+                .sorted(Comparator.comparing(ClienteDTO::ultimoPedido, Comparator.nullsLast(Comparator.<LocalDateTime>reverseOrder()))
+                        .thenComparing(ClienteDTO::nome))
+                .limit(digitos.isEmpty() ? CLIENTES_SEM_BUSCA : CLIENTES_NA_BUSCA)
+                .toList();
+    }
+
+    /**
+     * A linha embaixo do nome do cliente: o telefone que bateu com a busca e o resumo dos pedidos.
+     *
+     * @param c       o cliente
+     * @param digitos os algarismos digitados na busca
+     * @return ex.: {@code "(19) 99123-4567 · 3 pedidos · último em 28/11/2026"}
+     */
+    static String detalheDoCliente(ClienteDTO c, String digitos) {
+        String telefone = c.telefones().stream().filter(t -> !digitos.isEmpty() && t.contains(digitos)).findFirst()
+                .orElse(c.telefones().isEmpty() ? null : c.telefones().get(0));
+        String pedidosDoCliente = c.pedidos() == 0 ? "nenhum pedido ainda"
+                : c.pedidos() + (c.pedidos() == 1 ? " pedido" : " pedidos") + " · último em "
+                        + Formatos.data(c.ultimoPedido().toLocalDate());
+        return (telefone == null ? "Sem telefone" : Documentos.telefoneFormatado(telefone)) + " · " + pedidosDoCliente;
+    }
+
+    private JComponent cartaoCliente(ClienteDTO c, String digitos) {
+        boolean escolhido = cliente != null && c.id() == cliente.id();
+        boolean novo = c.id() == idClienteNovo;
         Cartao cartao = new Cartao(new BorderLayout(Tema.SP_4, 0)) {
             @Override
             protected void paintComponent(Graphics g) {
@@ -407,10 +594,11 @@ public class TelaNovoPedido extends JPanel {
         cartao.add(new Avatar(c.nome(), 40), BorderLayout.WEST);
         cartao.add(Blocos.coluna(2,
                 Blocos.texto(c.nome(), Tema.Peso.SEMINEGRITO, Tema.FS_CORPO + 1, Tema.TEXTO_1),
-                Blocos.texto(c.telefone() + " · " + c.detalhe(), Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2)), BorderLayout.CENTER);
+                Blocos.texto(novo ? Documentos.telefoneFormatado(c.telefones().get(0)) + " · cadastrado agora"
+                        : detalheDoCliente(c, digitos), Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2)), BorderLayout.CENTER);
         if (escolhido) {
             JPanel direita = Blocos.linha(Tema.SP_3);
-            if (c.novo()) {
+            if (novo) {
                 direita.add(new SeloStatus("Cliente novo", SeloStatus.Tom.VERDE, Icone.USER_PLUS));
                 direita.add(Box.createHorizontalStrut(Tema.SP_3));
             }
@@ -426,7 +614,7 @@ public class TelaNovoPedido extends JPanel {
         cartao.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                cliente = c;
+                escolherCliente(c);
                 irParaPasso(1);
             }
         });
@@ -434,37 +622,43 @@ public class TelaNovoPedido extends JPanel {
     }
 
     /**
-     * Cartão de cadastro de cliente novo: deixa claro que um cadastro está sendo incluído,
-     * com nome e telefone (os dois obrigatórios). O cliente entra junto com o pedido (RN09:
-     * o telefone identifica o cliente).
+     * Cartão de cadastro de cliente novo: deixa claro que um cadastro está sendo incluído, com
+     * nome, CPF ou CNPJ e telefone (os três obrigatórios, porque o banco exige o documento). O
+     * cliente é gravado no servidor na hora e já fica escolhido para este pedido (RN09: o telefone
+     * identifica o cliente).
      */
     private JComponent cartaoCadastro(boolean telefoneNaoEncontrado) {
         JTextField nome = Digitacao.limitar(Campos.estilizar(new JTextField(), "Nome do cliente"), TAMANHO_DO_NOME);
-        JTextField fone = Digitacao.telefone(Campos.estilizar(new JTextField(telefoneDigitado), "(11) 90000-0000"));
-        nome.setPreferredSize(new Dimension(300, Tema.ALTURA_CONTROLE));
-        fone.setPreferredSize(new Dimension(200, Tema.ALTURA_CONTROLE));
+        JTextField documento = Digitacao.cpfOuCnpj(Campos.estilizar(new JTextField(), "000.000.000-00"));
+        JTextField fone = Digitacao.telefone(Campos.estilizar(new JTextField(telefoneDigitado), "(19) 90000-0000"));
+        nome.setPreferredSize(new Dimension(372, Tema.ALTURA_CONTROLE));
+        documento.setPreferredSize(new Dimension(200, Tema.ALTURA_CONTROLE));
+        fone.setPreferredSize(new Dimension(160, Tema.ALTURA_CONTROLE));
         JLabel erro = Blocos.texto(" ", Tema.Peso.MEDIO, Tema.FS_PEQUENO, Tema.ACAO_PERIGO);
 
         Botao salvar = new Botao("Cadastrar e usar neste pedido", Icone.CHECK, Botao.Estilo.PRIMARIO);
         salvar.addActionListener(e -> {
-            nome.putClientProperty("JComponent.outline", null);
-            fone.putClientProperty("JComponent.outline", null);
+            Digitacao.limparErros(nome, documento, fone);
+            JTextField errado = null;
+            String problema = null;
             if (nome.getText().isBlank()) {
-                nome.putClientProperty("JComponent.outline", "error");
-                erro.setText("Preencha o nome do cliente.");
-                nome.requestFocusInWindow();
+                errado = nome;
+                problema = "Preencha o nome do cliente.";
+            } else if (Documentos.problemaNoCpfOuCnpj(documento.getText()) != null) {
+                errado = documento;
+                problema = Documentos.problemaNoCpfOuCnpj(documento.getText());
+            } else if (Documentos.problemaNoTelefone(fone.getText()) != null) {
+                errado = fone;
+                problema = Documentos.problemaNoTelefone(fone.getText());
+            }
+            if (errado != null) {
+                Digitacao.marcarErro(errado);
+                erro.setText(problema);
+                errado.requestFocusInWindow();
                 return;
             }
-            String problemaNoFone = Documentos.problemaNoTelefone(fone.getText());
-            if (problemaNoFone != null) {
-                fone.putClientProperty("JComponent.outline", "error");
-                erro.setText(problemaNoFone);
-                fone.requestFocusInWindow();
-                return;
-            }
-            cliente = new Cliente(nome.getText().trim(), fone.getText().trim(), "cadastrado agora", true);
-            cadastrando = false;
-            irParaPasso(1);
+            cadastrar(new NovoClienteDTO(nome.getText().trim(), documento.getText().trim(), fone.getText().trim()),
+                    salvar, erro);
         });
         Botao cancelar = new Botao("Cancelar", Botao.Estilo.SECUNDARIO);
         cancelar.addActionListener(e -> {
@@ -477,8 +671,8 @@ public class TelaNovoPedido extends JPanel {
         titulo.setIcon(Icone.USER_PLUS.icone(20, Tema.ACAO_PRIMARIA));
         titulo.setIconTextGap(Tema.SP_2);
         String explicacao = telefoneNaoEncontrado
-                ? "Esse telefone ainda não está no sistema. Preencha o nome para incluir o cliente."
-                : "Preencha nome e telefone. O cliente fica cadastrado e já entra neste pedido.";
+                ? "Esse telefone ainda não está no sistema. Preencha o nome e o CPF ou CNPJ."
+                : "O cliente fica cadastrado e já entra neste pedido.";
 
         Cartao c = new Cartao(null) {
             @Override
@@ -497,8 +691,10 @@ public class TelaNovoPedido extends JPanel {
         c.add(Box.createVerticalStrut(4));
         c.add(Blocos.texto(explicacao, Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2));
         c.add(Box.createVerticalStrut(Tema.SP_4));
+        c.add(Blocos.linha(Tema.SP_3, Blocos.coluna(6, Campos.rotulo("Nome *"), nome)));
+        c.add(Box.createVerticalStrut(Tema.SP_2));
         c.add(Blocos.linha(Tema.SP_3,
-                Blocos.coluna(6, Campos.rotulo("Nome *"), nome),
+                Blocos.coluna(6, Campos.rotulo("CPF ou CNPJ *"), documento),
                 Blocos.coluna(6, Campos.rotulo("Telefone *"), fone)));
         c.add(Box.createVerticalStrut(6));
         c.add(erro);
@@ -507,9 +703,39 @@ public class TelaNovoPedido extends JPanel {
         for (java.awt.Component comp : c.getComponents()) {
             ((JComponent) comp).setAlignmentX(LEFT_ALIGNMENT);
         }
-        c.setMaximumSize(new Dimension(640, c.getPreferredSize().height));
+        c.setMaximumSize(new Dimension(680, c.getPreferredSize().height));
         javax.swing.SwingUtilities.invokeLater(nome::requestFocusInWindow);
         return c;
+    }
+
+    private void cadastrar(NovoClienteDTO novo, Botao salvar, JLabel erro) {
+        salvar.setEnabled(false);
+        salvar.setText("Cadastrando...");
+        erro.setText(" ");
+        new SwingWorker<ClienteDTO, Void>() {
+            @Override
+            protected ClienteDTO doInBackground() throws Exception {
+                return clientes.cadastrar(novo);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    ClienteDTO cadastrado = get();
+                    cadastrados.add(cadastrado);
+                    idClienteNovo = cadastrado.id();
+                    escolherCliente(cadastrado);
+                    cadastrando = false;
+                    irParaPasso(1);
+                } catch (ExecutionException e) {
+                    salvar.setEnabled(true);
+                    salvar.setText("Cadastrar e usar neste pedido");
+                    erro.setText(TelaPedidos.mensagemDeFalha(e.getCause()));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
     }
 
     // ------------------------------------------------------------------
@@ -601,14 +827,14 @@ public class TelaNovoPedido extends JPanel {
     private JComponent passoEntregaPagamento() {
         Segmentado comoEntrega = new Segmentado(t -> {
             entrega = t.equals(ROTULO_ENTREGA);
-            campoEndereco.setEnabled(entrega);
-            atualizarResumo();
+            irParaPasso(3);
         }, ROTULO_ENTREGA, ROTULO_RETIRADA);
         comoEntrega.selecionar(entrega ? ROTULO_ENTREGA : ROTULO_RETIRADA);
-        campoEndereco.setEnabled(entrega);
 
         JComboBox<String> forma = new JComboBox<>(Arrays.stream(FormaPagamento.values())
                 .map(FormaPagamento::getNomeExibicao).toArray(String[]::new));
+        forma.setSelectedIndex(formaPagamento.ordinal());
+        forma.addActionListener(e -> formaPagamento = FormaPagamento.values()[forma.getSelectedIndex()]);
         forma.setPreferredSize(new Dimension(240, Tema.ALTURA_CONTROLE));
         forma.setMaximumSize(new Dimension(240, Tema.ALTURA_CONTROLE));
 
@@ -619,13 +845,174 @@ public class TelaNovoPedido extends JPanel {
                 (JComponent) Box.createVerticalStrut(Tema.SP_4),
                 comoEntrega,
                 (JComponent) Box.createVerticalStrut(Tema.SP_3),
-                Campos.rotulo("Endereço de entrega"), limitar(campoEndereco, 520),
+                entrega ? escolhaDoEndereco() : (JComponent) Box.createVerticalStrut(0),
                 (JComponent) Box.createVerticalStrut(Tema.SP_5),
                 Blocos.rotuloSecao("Pagamento"),
                 (JComponent) Box.createVerticalStrut(Tema.SP_2),
                 Blocos.linha(Tema.SP_3,
                         Blocos.coluna(6, Campos.rotulo("Forma"), forma),
                         Blocos.coluna(6, Campos.rotulo("Sinal recebido agora (R$)"), limitar(campoSinal, 200))));
+    }
+
+    private JComponent escolhaDoEndereco() {
+        JPanel coluna = Blocos.coluna(Tema.SP_2, Campos.rotulo("Endereço de entrega"));
+        Botao adicionar = new Botao("Adicionar endereço", Icone.MAP_PIN, Botao.Estilo.SECUNDARIO);
+        adicionar.setEnabled(!adicionandoEndereco);
+        adicionar.addActionListener(e -> {
+            adicionandoEndereco = true;
+            irParaPasso(3);
+        });
+        if (cliente.enderecos().isEmpty()) {
+            coluna.add(Blocos.linha(Tema.SP_3, Blocos.texto("O cliente ainda não tem endereço cadastrado.",
+                    Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2), adicionar));
+        } else {
+            JComboBox<EnderecoDTO> enderecos = new JComboBox<>(cliente.enderecos().toArray(EnderecoDTO[]::new));
+            enderecos.setRenderer(new DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(JList<?> list, Object valor, int indice, boolean escolhido,
+                                                              boolean foco) {
+                    Object texto = valor instanceof EnderecoDTO e ? e.porExtenso() : valor;
+                    return super.getListCellRendererComponent(list, texto, indice, escolhido, foco);
+                }
+            });
+            enderecos.setSelectedItem(enderecoEscolhido);
+            enderecos.addActionListener(e -> {
+                enderecoEscolhido = (EnderecoDTO) enderecos.getSelectedItem();
+                atualizarResumo();
+            });
+            coluna.add(Blocos.linha(Tema.SP_3, limitar(enderecos, 520), adicionar));
+        }
+        if (adicionandoEndereco) {
+            coluna.add(Box.createVerticalStrut(Tema.SP_3));
+            coluna.add(cartaoEndereco());
+        }
+        for (java.awt.Component comp : coluna.getComponents()) {
+            ((JComponent) comp).setAlignmentX(LEFT_ALIGNMENT);
+        }
+        return coluna;
+    }
+
+    /**
+     * Cartão do endereço novo da entrega, com os campos que o banco exige. O endereço é gravado
+     * no cliente pelo servidor e já fica escolhido para este pedido.
+     */
+    private JComponent cartaoEndereco() {
+        JTextField cep = Digitacao.cep(Campos.estilizar(new JTextField(), "00000-000"));
+        JTextField rua = Digitacao.limitar(Campos.estilizar(new JTextField(), "Rua ou avenida"), TAMANHO_DA_RUA);
+        JTextField numero = Digitacao.limitar(Campos.estilizar(new JTextField(), "S/N"), TAMANHO_DO_NUMERO);
+        JTextField complemento = Digitacao.limitar(Campos.estilizar(new JTextField(), "Apto, bloco, fundos"),
+                TAMANHO_DO_COMPLEMENTO);
+        JTextField bairro = Digitacao.limitar(Campos.estilizar(new JTextField(), "Bairro"), TAMANHO_DO_BAIRRO);
+        JTextField cidade = Digitacao.limitar(Campos.estilizar(new JTextField(), "Cidade"), TAMANHO_DA_CIDADE);
+        JTextField uf = Digitacao.uf(Campos.estilizar(new JTextField(), "SP"));
+        cep.setPreferredSize(new Dimension(120, Tema.ALTURA_CONTROLE));
+        rua.setPreferredSize(new Dimension(300, Tema.ALTURA_CONTROLE));
+        numero.setPreferredSize(new Dimension(90, Tema.ALTURA_CONTROLE));
+        complemento.setPreferredSize(new Dimension(180, Tema.ALTURA_CONTROLE));
+        bairro.setPreferredSize(new Dimension(200, Tema.ALTURA_CONTROLE));
+        cidade.setPreferredSize(new Dimension(200, Tema.ALTURA_CONTROLE));
+        uf.setPreferredSize(new Dimension(60, Tema.ALTURA_CONTROLE));
+        JLabel erro = Blocos.texto(" ", Tema.Peso.MEDIO, Tema.FS_PEQUENO, Tema.ACAO_PERIGO);
+
+        Botao salvar = new Botao("Salvar e usar nesta entrega", Icone.CHECK, Botao.Estilo.PRIMARIO);
+        salvar.addActionListener(e -> {
+            JTextField[] obrigatorios = {cep, rua, numero, bairro, cidade, uf};
+            String[] nomes = {"o CEP", "a rua", "o número", "o bairro", "a cidade", "a UF"};
+            Digitacao.limparErros(obrigatorios);
+            for (int i = 0; i < obrigatorios.length; i++) {
+                boolean incompleto = obrigatorios[i] == cep ? Digitacao.digitos(cep.getText()).length() != 8
+                        : obrigatorios[i] == uf ? uf.getText().trim().length() != 2 : obrigatorios[i].getText().isBlank();
+                if (incompleto) {
+                    Digitacao.marcarErro(obrigatorios[i]);
+                    erro.setText("Preencha " + nomes[i] + (obrigatorios[i] == cep ? " com 8 dígitos." : "."));
+                    obrigatorios[i].requestFocusInWindow();
+                    return;
+                }
+            }
+            adicionarEndereco(new NovoEnderecoDTO(cep.getText(), rua.getText().trim(), numero.getText().trim(),
+                    complemento.getText().isBlank() ? null : complemento.getText().trim(), bairro.getText().trim(),
+                    cidade.getText().trim(), uf.getText().trim()), salvar, erro);
+        });
+        Botao cancelar = new Botao("Cancelar", Botao.Estilo.SECUNDARIO);
+        cancelar.addActionListener(e -> {
+            adicionandoEndereco = false;
+            irParaPasso(3);
+        });
+
+        Cartao c = new Cartao(null);
+        c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
+        c.setBorder(BorderFactory.createEmptyBorder(Tema.SP_4, Tema.SP_4, Tema.SP_4, Tema.SP_4));
+        c.add(Blocos.texto("Endereço novo de " + cliente.nome(), Tema.Peso.SEMINEGRITO, Tema.FS_CORPO + 1, Tema.TEXTO_1));
+        c.add(Box.createVerticalStrut(Tema.SP_3));
+        c.add(Blocos.linha(Tema.SP_3,
+                Blocos.coluna(6, Campos.rotulo("CEP *"), cep),
+                Blocos.coluna(6, Campos.rotulo("Rua *"), rua),
+                Blocos.coluna(6, Campos.rotulo("Número *"), numero)));
+        c.add(Box.createVerticalStrut(Tema.SP_2));
+        c.add(Blocos.linha(Tema.SP_3,
+                Blocos.coluna(6, Campos.rotulo("Complemento"), complemento),
+                Blocos.coluna(6, Campos.rotulo("Bairro *"), bairro)));
+        c.add(Box.createVerticalStrut(Tema.SP_2));
+        c.add(Blocos.linha(Tema.SP_3,
+                Blocos.coluna(6, Campos.rotulo("Cidade *"), cidade),
+                Blocos.coluna(6, Campos.rotulo("UF *"), uf)));
+        c.add(Box.createVerticalStrut(6));
+        c.add(erro);
+        c.add(Box.createVerticalStrut(6));
+        c.add(Blocos.linha(Tema.SP_3, salvar, cancelar));
+        for (java.awt.Component comp : c.getComponents()) {
+            ((JComponent) comp).setAlignmentX(LEFT_ALIGNMENT);
+        }
+        c.setMaximumSize(new Dimension(680, c.getPreferredSize().height));
+        javax.swing.SwingUtilities.invokeLater(cep::requestFocusInWindow);
+        return c;
+    }
+
+    private void adicionarEndereco(NovoEnderecoDTO novo, Botao salvar, JLabel erro) {
+        int idCliente = cliente.id();
+        salvar.setEnabled(false);
+        salvar.setText("Salvando...");
+        erro.setText(" ");
+        new SwingWorker<EnderecoDTO, Void>() {
+            @Override
+            protected EnderecoDTO doInBackground() throws Exception {
+                return clientes.adicionarEndereco(idCliente, novo);
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    EnderecoDTO gravado = get();
+                    ClienteDTO atualizado = comEndereco(cliente, gravado);
+                    cadastrados.replaceAll(c -> c.id() == atualizado.id() ? atualizado : c);
+                    cliente = atualizado;
+                    enderecoEscolhido = gravado;
+                    adicionandoEndereco = false;
+                    irParaPasso(3);
+                } catch (ExecutionException e) {
+                    salvar.setEnabled(true);
+                    salvar.setText("Salvar e usar nesta entrega");
+                    erro.setText(TelaPedidos.mensagemDeFalha(e.getCause()));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
+    /**
+     * O mesmo cliente com um endereço a mais no fim da lista, para a tela não precisar buscar
+     * tudo de novo depois de gravar o endereço.
+     *
+     * @param c        o cliente
+     * @param endereco o endereço que o servidor acabou de gravar
+     * @return o cliente com o endereço novo
+     */
+    static ClienteDTO comEndereco(ClienteDTO c, EnderecoDTO endereco) {
+        List<EnderecoDTO> enderecos = new ArrayList<>(c.enderecos());
+        enderecos.add(endereco);
+        return new ClienteDTO(c.id(), c.nome(), c.cpfCnpj(), c.telefones(), enderecos, c.pedidos(),
+                c.pedidosNosUltimos12Meses(), c.ultimoPedido(), c.totalGasto());
     }
 
     private void lerSinal() {
@@ -746,9 +1133,10 @@ public class TelaNovoPedido extends JPanel {
         resumo.add(Box.createVerticalStrut(4));
         resumo.add(Blocos.texto(cliente == null ? "Nenhum cliente" : cliente.nome(), Tema.Peso.SEMINEGRITO, Tema.FS_CORPO + 1,
                 cliente == null ? Tema.TEXTO_3 : Tema.TEXTO_1));
-        if (cliente != null && cliente.novo()) {
+        if (cliente != null && cliente.id() == idClienteNovo) {
             resumo.add(Box.createVerticalStrut(4));
-            resumo.add(Blocos.linha(0, new SeloStatus("Cliente novo · " + cliente.telefone(), SeloStatus.Tom.VERDE, Icone.USER_PLUS)));
+            resumo.add(Blocos.linha(0, new SeloStatus("Cliente novo · " + Documentos.telefoneFormatado(cliente.telefones().get(0)),
+                    SeloStatus.Tom.VERDE, Icone.USER_PLUS)));
         }
         resumo.add(Box.createVerticalStrut(Tema.SP_4));
         resumo.add(Blocos.rotuloSecao("Itens"));
@@ -763,8 +1151,7 @@ public class TelaNovoPedido extends JPanel {
         resumo.add(Box.createVerticalStrut(Tema.SP_4));
         resumo.add(Blocos.rotuloSecao("Entrega"));
         resumo.add(Box.createVerticalStrut(4));
-        resumo.add(Blocos.texto(passo < 3 ? "A definir" : entrega ? ROTULO_ENTREGA : ROTULO_RETIRADA,
-                Tema.Peso.REGULAR, Tema.FS_CORPO, passo < 3 ? Tema.TEXTO_3 : Tema.TEXTO_1));
+        resumo.add(Blocos.texto(textoDaEntrega(), Tema.Peso.REGULAR, Tema.FS_CORPO, passo < 3 ? Tema.TEXTO_3 : Tema.TEXTO_1));
         resumo.add(Box.createVerticalStrut(Tema.SP_5));
         resumo.add(Blocos.divisoria());
         resumo.add(Box.createVerticalStrut(Tema.SP_4));
@@ -784,11 +1171,25 @@ public class TelaNovoPedido extends JPanel {
         boolean pode = switch (passo) {
             case 1 -> cliente != null;
             case 2 -> !quantidades.isEmpty() && regras != null;
-            default -> true;
+            default -> !gravando && !adicionandoEndereco && (!entrega || enderecoEscolhido != null)
+                    && sinalRecebido.compareTo(total()) <= 0;
         };
         continuar.setEnabled(pode);
+        if (passo == 3) {
+            continuar.setText(gravando ? "Registrando..." : "Registrar pedido");
+        }
         resumo.revalidate();
         resumo.repaint();
+    }
+
+    private String textoDaEntrega() {
+        if (passo < 3) {
+            return "A definir";
+        }
+        if (!entrega) {
+            return ROTULO_RETIRADA;
+        }
+        return enderecoEscolhido == null ? "Entrega · escolha o endereço" : "Entrega · " + enderecoEscolhido.bairro();
     }
 
     private JComponent caixaSinal() {
@@ -806,7 +1207,10 @@ public class TelaNovoPedido extends JPanel {
         caixa.add(Blocos.divisoria());
         caixa.add(Box.createVerticalStrut(Tema.SP_2));
         caixa.add(Blocos.linhaValor("Saldo devedor", Formatos.moeda(total().subtract(sinalRecebido).max(BigDecimal.ZERO)), true));
-        if (grande && passo == 3 && sinalRecebido.compareTo(sinalMinimo()) < 0) {
+        if (sinalRecebido.compareTo(total()) > 0) {
+            caixa.add(Box.createVerticalStrut(Tema.SP_2));
+            caixa.add(Blocos.texto("O sinal passa do total do pedido", Tema.Peso.MEDIO, Tema.FS_LEGENDA, Tema.ACAO_PERIGO));
+        } else if (grande && passo == 3 && sinalRecebido.compareTo(sinalMinimo()) < 0) {
             caixa.add(Box.createVerticalStrut(Tema.SP_2));
             caixa.add(Blocos.texto("Sem o sinal, o pedido não vai para a cozinha", Tema.Peso.MEDIO, Tema.FS_LEGENDA,
                     Tema.ACAO_PERIGO));

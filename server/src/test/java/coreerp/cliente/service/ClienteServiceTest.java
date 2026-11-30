@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -95,6 +96,22 @@ class ClienteServiceTest {
     }
 
     @Test
+    void documentoPrecisaTerOsDigitosVerificadoresCertos() {
+        RegraDeNegocioException cpf = assertThrows(RegraDeNegocioException.class,
+                () -> service.salvar(new Cliente("Ana", "321.654.987-90", null)));
+        assertEquals("O CPF 321.654.987-90 não é válido: confira os dígitos.", cpf.getMessage());
+
+        RegraDeNegocioException cnpj = assertThrows(RegraDeNegocioException.class,
+                () -> service.salvar(new Cliente("Buffet", "11.222.333/0001-80", null)));
+        assertEquals("O CNPJ 11.222.333/0001-80 não é válido: confira os dígitos.", cnpj.getMessage());
+
+        RegraDeNegocioException repetidos = assertThrows(RegraDeNegocioException.class,
+                () -> service.salvar(new Cliente("Ana", "111.111.111-11", null)));
+        assertTrue(repetidos.getMessage().contains("não é válido"));
+        assertEquals(List.of(), service.listarTodos());
+    }
+
+    @Test
     void naoAceitaDataDeNascimentoNoFuturo() {
         Cliente cliente = new Cliente("Ana", "32165498791", LocalDate.now().plusDays(1));
 
@@ -150,6 +167,45 @@ class ClienteServiceTest {
         repetido.adicionarTelefone(new TelefoneCliente("19991234567"));
         repetido.adicionarTelefone(new TelefoneCliente("(19) 99123-4567"));
         assertThrows(RegraDeNegocioException.class, () -> service.salvar(repetido));
+    }
+
+    @Test
+    void telefoneSegueARegraDoDddEDoTipo() {
+        Cliente celularCurto = new Cliente("Ana", "32165498791", null);
+        celularCurto.adicionarTelefone(new TelefoneCliente("(19) 9912-3456"));
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.salvar(celularCurto));
+        assertEquals("O celular (19) 9912-3456 precisa ter 11 dígitos com o DDD, por exemplo (19) 98111-0003.",
+                erro.getMessage());
+
+        Cliente dddComZero = new Cliente("Ana", "32165498791", null);
+        dddComZero.adicionarTelefone(new TelefoneCliente("(09) 99123-4567"));
+        assertThrows(RegraDeNegocioException.class, () -> service.salvar(dddComZero));
+
+        Cliente fixo = new Cliente("Ana", "32165498791", null);
+        fixo.adicionarTelefone(new TelefoneCliente("(19) 3875-1234"));
+        service.salvar(fixo);
+        assertEquals("1938751234", fixo.getTelefones().get(0).getTelefone());
+    }
+
+    @Test
+    void telefoneDeOutroClienteNaoEntraNumCadastroNovoNemNaEdicao() {
+        Cliente ana = ana();
+        service.salvar(ana);
+        Cliente carlos = new Cliente("Carlos Eduardo Menezes", "45612378955", null);
+        carlos.adicionarTelefone(new TelefoneCliente("(19) 99876-5432"));
+        service.salvar(carlos);
+
+        Cliente outraAna = new Cliente("Ana Ribeiro", "78945612319", null);
+        outraAna.adicionarTelefone(new TelefoneCliente("19991234567"));
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.salvar(outraAna));
+        assertEquals("O telefone (19) 99123-4567 já é do cliente Ana Paula Ribeiro.", erro.getMessage());
+        assertEquals(2, service.listarTodos().size());
+
+        ana.setNome("Ana Paula Ribeiro Souza");
+        service.atualizar(ana);
+
+        carlos.adicionarTelefone(new TelefoneCliente("(19) 99123-4567"));
+        assertThrows(RegraDeNegocioException.class, () -> service.atualizar(carlos));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package coreerp.principal;
 
+import coreerp.cliente.ClienteRemoto;
 import coreerp.comum.Rede;
 import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.pagamento.PagamentoRemoto;
@@ -100,6 +101,16 @@ public final class ConexaoHost {
      */
     public static ProdutoRemoto produtos() {
         return remoto(ProdutoRemoto.class);
+    }
+
+    /**
+     * Os clientes (M04): a lista com o resumo dos pedidos, o cadastro rápido e o endereço novo
+     * da entrega.
+     *
+     * @return o contrato dos clientes no servidor
+     */
+    public static ClienteRemoto clientes() {
+        return remoto(ClienteRemoto.class);
     }
 
     /**

@@ -45,6 +45,36 @@ class DigitacaoTest {
     }
 
     @Test
+    void cpfOuCnpjTrocaDeMascaraPelaQuantidadeDeAlgarismos() throws BadLocationException {
+        JTextField documento = Digitacao.cpfOuCnpj(new JTextField());
+
+        digitar(documento, "45612378955");
+        assertEquals("456.123.789-55", documento.getText());
+
+        documento.setText("");
+        digitar(documento, "112223330001819");
+        assertEquals("11.222.333/0001-81", documento.getText());
+
+        documento.getDocument().remove(documento.getDocument().getLength() - 1, 1);
+        documento.getDocument().remove(documento.getDocument().getLength() - 1, 1);
+        documento.getDocument().remove(documento.getDocument().getLength() - 1, 1);
+        assertEquals("112.223.330-00", documento.getText());
+
+        assertNull(Digitacao.cpfOuCnpjFormatado("1122a"));
+    }
+
+    @Test
+    void cepGanhaOTracoEUfSoAceitaDuasLetrasMaiusculas() throws BadLocationException {
+        JTextField cep = Digitacao.cep(new JTextField());
+        digitar(cep, "133340109");
+        assertEquals("13334-010", cep.getText());
+
+        JTextField uf = Digitacao.uf(new JTextField());
+        digitar(uf, "s1pr");
+        assertEquals("SP", uf.getText());
+    }
+
+    @Test
     void mascaraSoPoeOSeparadorQuandoVemAlgarismoDepois() {
         assertEquals("", Digitacao.mascara("", "##/##/####"));
         assertEquals("15", Digitacao.mascara("15", "##/##/####"));

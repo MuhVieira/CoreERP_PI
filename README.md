@@ -112,7 +112,7 @@ Andamento da base técnica:
 | 1 | Login pela rede (ainda sem banco) | ✅ |
 | 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | ✅ |
 | 3 | Avisos do servidor para as estações (callback) | a fazer; enquanto isso, a Cozinha busca os pedidos de novo a cada 10 segundos |
-| 4 | Contratos dos módulos do MVP | em andamento: pedidos, pagamentos, parâmetros, produtos (leitura) e funcionários (RH) ✅; faltam clientes e insumos |
+| 4 | Contratos dos módulos do MVP | em andamento: pedidos, pagamentos, parâmetros, produtos (leitura), funcionários (RH) e clientes ✅; falta insumos |
 | 5 | `.jar` e scripts para rodar sem o IntelliJ | ✅ ([Rodar sem o IntelliJ](#rodar-sem-o-intellij)) |
 
 ### Ligar o seu módulo na rede
@@ -231,7 +231,7 @@ Servidor do CoreERP no ar.
   Porta:  1099
   Banco:  PostgreSQL 18.6 em jdbc:postgresql://localhost:5432/sabor_magia (usuário erpcore_user, senha do arquivo de senhas)
   Parâmetros: /home/loja/.coreerp/parametros.properties
-  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, PedidoRemoto, PagamentoRemoto, ParametroRemoto, ProdutoRemoto, FinanceiroRemoto
+  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, PedidoRemoto, PagamentoRemoto, ParametroRemoto, ProdutoRemoto, ClienteRemoto, FinanceiroRemoto
 Nas estações: -Dcoreerp.servidor=192.168.0.10
 ```
 
