@@ -12,6 +12,7 @@ import coreerp.pedido.StatusPedido;
 import coreerp.pedido.model.ItemPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.produto.model.Produto;
+import coreerp.relatorio.MargemDoPedidoDTO;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -84,14 +85,8 @@ public class ResultadoService {
      */
     public ResultadoDoPeriodoDTO resultadoEntre(LocalDate inicio, LocalDate fim) {
         conferirPeriodo(inicio, fim);
-        Map<Integer, Entrega> entregaDoPedido = new HashMap<>();
-        for (Entrega entrega : entregas.get()) {
-            entregaDoPedido.put(entrega.getIdPedido(), entrega);
-        }
-        Map<Integer, Produto> produtoPorId = new HashMap<>();
-        for (Produto produto : produtos.get()) {
-            produtoPorId.put(produto.getIdProduto(), produto);
-        }
+        Map<Integer, Entrega> entregaDoPedido = entregasPorPedido();
+        Map<Integer, Produto> produtoPorId = produtosPorId();
 
         Map<StatusPedido, Integer> porStatus = new EnumMap<>(StatusPedido.class);
         Map<LocalDate, BigDecimal[]> porDia = new LinkedHashMap<>();
@@ -119,28 +114,19 @@ public class ResultadoService {
             if (pedido.getFormaEntrega() == FormaEntrega.ENTREGA) {
                 entregues++;
             }
-            Entrega entrega = entregaDoPedido.get(pedido.getIdPedido());
-            BigDecimal doPedido = pedido.calcularTotal();
-            BigDecimal custoDoPedido = BigDecimal.ZERO;
             for (ItemPedido item : pedido.getItens()) {
                 Produto produto = produtoPorId.get(item.getIdProduto());
-                BigDecimal custo = custoDe(produto).multiply(BigDecimal.valueOf(item.getQuantidade()));
-                custoDoPedido = custoDoPedido.add(custo);
                 porProduto.computeIfAbsent(item.getIdProduto(), id -> new Acumulado(id, produto))
-                        .somar(item.getQuantidade(), item.calcularSubtotal(), custo);
+                        .somar(item.getQuantidade(), item.calcularSubtotal(), custoDoItem(item, produto));
             }
-            if (entrega != null) {
-                doPedido = doPedido.add(entrega.getTaxaCobradaCliente());
-                custoEntregas = custoEntregas.add(entrega.getCustoEntrega());
-            }
-            for (Pagamento pagamento : pagamentosDoPedido.apply(pedido.getIdPedido())) {
-                taxas = taxas.add(pagamento.getTaxaAplicada());
-            }
-            faturamento = faturamento.add(doPedido);
-            custoInsumos = custoInsumos.add(custoDoPedido);
+            Contas contas = contasDoPedido(pedido, entregaDoPedido, produtoPorId);
+            faturamento = faturamento.add(contas.receita());
+            custoInsumos = custoInsumos.add(contas.custoInsumos());
+            taxas = taxas.add(contas.taxas());
+            custoEntregas = custoEntregas.add(contas.custoEntrega());
             BigDecimal[] doDia = porDia.get(dia);
-            doDia[0] = doDia[0].add(doPedido);
-            doDia[1] = doDia[1].add(doPedido.subtract(custoDoPedido));
+            doDia[0] = doDia[0].add(contas.receita());
+            doDia[1] = doDia[1].add(contas.receita().subtract(contas.custoInsumos()));
         }
 
         List<DiaDoResultadoDTO> dias = new ArrayList<>();
@@ -154,6 +140,36 @@ public class ResultadoService {
         return new ResultadoDoPeriodoDTO(inicio, fim, quantos, entregues, quantos - entregues, emReais(faturamento),
                 emReais(custoInsumos), emReais(taxas), emReais(custoEntregas),
                 gastos == null ? ZERO : emReais(gastos), porStatus, dias, vendidos);
+    }
+
+    /**
+     * Calcula o lucro de cada pedido do período pela RN05 (relatório de margem por pedido, RF15). Os
+     * pedidos contam pela data do pedido, sem os cancelados, como em {@link #resultadoEntre}.
+     *
+     * @param inicio o primeiro dia, inclusive
+     * @param fim    o último dia, inclusive
+     * @return as margens, do pedido mais antigo para o mais recente
+     * @throws RegraDeNegocioException se o período estiver errado (as mesmas regras de
+     *                                 {@link #resultadoEntre})
+     */
+    public List<MargemDoPedidoDTO> margensEntre(LocalDate inicio, LocalDate fim) {
+        conferirPeriodo(inicio, fim);
+        Map<Integer, Entrega> entregaDoPedido = entregasPorPedido();
+        Map<Integer, Produto> produtoPorId = produtosPorId();
+        List<MargemDoPedidoDTO> margens = new ArrayList<>();
+        for (Pedido pedido : pedidos.get()) {
+            LocalDate dia = pedido.getDataHoraPedido().toLocalDate();
+            if (dia.isBefore(inicio) || dia.isAfter(fim) || pedido.getStatusPedido() == StatusPedido.CANCELADO) {
+                continue;
+            }
+            Contas contas = contasDoPedido(pedido, entregaDoPedido, produtoPorId);
+            margens.add(new MargemDoPedidoDTO(pedido.getIdPedido(),
+                    pedido.getCliente() == null ? "" : pedido.getCliente().getNome(), pedido.getDataHoraPedido(),
+                    emReais(contas.receita()), emReais(contas.custoInsumos()), emReais(contas.taxas()),
+                    emReais(contas.custoEntrega())));
+        }
+        margens.sort(Comparator.comparing(MargemDoPedidoDTO::dataHoraPedido).thenComparingInt(MargemDoPedidoDTO::idPedido));
+        return margens;
     }
 
     /**
@@ -196,8 +212,48 @@ public class ResultadoService {
         }
     }
 
-    private static BigDecimal custoDe(Produto produto) {
-        return produto == null ? BigDecimal.ZERO : produto.calcularCusto();
+    private Map<Integer, Entrega> entregasPorPedido() {
+        Map<Integer, Entrega> porPedido = new HashMap<>();
+        for (Entrega entrega : entregas.get()) {
+            porPedido.put(entrega.getIdPedido(), entrega);
+        }
+        return porPedido;
+    }
+
+    private Map<Integer, Produto> produtosPorId() {
+        Map<Integer, Produto> porId = new HashMap<>();
+        for (Produto produto : produtos.get()) {
+            porId.put(produto.getIdProduto(), produto);
+        }
+        return porId;
+    }
+
+    private Contas contasDoPedido(Pedido pedido, Map<Integer, Entrega> entregaDoPedido, Map<Integer, Produto> produtoPorId) {
+        BigDecimal receita = pedido.calcularTotal();
+        BigDecimal custoInsumos = BigDecimal.ZERO;
+        for (ItemPedido item : pedido.getItens()) {
+            custoInsumos = custoInsumos.add(custoDoItem(item, produtoPorId.get(item.getIdProduto())));
+        }
+        BigDecimal custoEntrega = BigDecimal.ZERO;
+        Entrega entrega = entregaDoPedido.get(pedido.getIdPedido());
+        if (entrega != null) {
+            receita = receita.add(entrega.getTaxaCobradaCliente());
+            custoEntrega = entrega.getCustoEntrega();
+        }
+        BigDecimal taxas = BigDecimal.ZERO;
+        for (Pagamento pagamento : pagamentosDoPedido.apply(pedido.getIdPedido())) {
+            taxas = taxas.add(pagamento.getTaxaAplicada());
+        }
+        return new Contas(receita, custoInsumos, taxas, custoEntrega);
+    }
+
+    private static BigDecimal custoDoItem(ItemPedido item, Produto produto) {
+        BigDecimal unitario = produto == null ? BigDecimal.ZERO : produto.calcularCusto();
+        return unitario.multiply(BigDecimal.valueOf(item.getQuantidade()));
+    }
+
+    /** As contas de um pedido pela RN05, antes de arredondar. */
+    private record Contas(BigDecimal receita, BigDecimal custoInsumos, BigDecimal taxas, BigDecimal custoEntrega) {
     }
 
     private static BigDecimal emReais(BigDecimal valor) {
