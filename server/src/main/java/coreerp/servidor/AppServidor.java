@@ -1,5 +1,12 @@
 package coreerp.servidor;
 
+import coreerp.dashboard.DashboardRemoto;
+import coreerp.dashboard.remoto.DashboardRemotoImpl;
+import coreerp.dashboard.service.ResultadoService;
+import coreerp.entrega.EntregaRemoto;
+import coreerp.entrega.dao.EntregaHibernateDAO;
+import coreerp.entrega.remoto.EntregaRemotoImpl;
+import coreerp.entrega.service.EntregaService;
 import coreerp.cliente.ClienteRemoto;
 import coreerp.cliente.dao.ClienteHibernateDAO;
 import coreerp.cliente.remoto.ClienteRemotoImpl;
@@ -161,18 +168,21 @@ public class AppServidor {
             servidor.publicar(GestaoDeUsuariosRemoto.class, new GestaoDeUsuariosRemotoImpl(usuarios));
             ParametroService parametros = criarParametros(banco.get(), arquivoDeParametros(System::getProperty));
             PagamentoService pagamentos = criarPagamentos(banco.get(), parametros, relogio);
-            servidor.publicar(PedidoRemoto.class, criarPedidos(banco.get(), pagamentos, parametros, relogio));
+            PedidoService pedidos = criarPedidoService(banco.get(), pagamentos, parametros, relogio);
+            servidor.publicar(PedidoRemoto.class, criarPedidos(banco.get(), pedidos, pagamentos));
             servidor.publicar(PagamentoRemoto.class, new PagamentoRemotoImpl(pagamentos));
             servidor.publicar(ParametroRemoto.class, new ParametroRemotoImpl(parametros));
             servidor.publicar(ProdutoRemoto.class, criarProdutos(banco.get()));
             servidor.publicar(ClienteRemoto.class, criarClientes(banco.get(), relogio));
             servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(banco.get(), pagamentos, relogio));
+            servidor.publicar(EntregaRemoto.class, criarEntregas(banco.get(), pedidos, relogio));
+            servidor.publicar(DashboardRemoto.class, criarDashboard(banco.get(), relogio));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes e o financeiro não foram publicados: "
+            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas e o painel não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
     }
@@ -225,17 +235,61 @@ public class AppServidor {
      * @param pagamentos o total pago de cada pedido
      * @param parametros o percentual do sinal atual
      * @param relogio    de onde vem a data e a hora do pedido e da exceção de saldo
+     * @return as regras dos pedidos, usadas pela implementação remota e pelas entregas
+     */
+    static PedidoService criarPedidoService(Persistencia banco, PagamentoService pagamentos, ParametroService parametros,
+                                            Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        ProducaoPelaFichaTecnica producao = new ProducaoPelaFichaTecnica(new ProdutoHibernateDAO(fabrica),
+                new BaixaEstoqueService(new EstoqueInsumoServiceImpl(fabrica)));
+        return new PedidoService(new PedidoHibernateDAO(fabrica), pagamentos, producao,
+                parametros::parametrosDoPedido, new FuncionarioHibernateDAO(fabrica), relogio);
+    }
+
+    /**
+     * Monta a implementação remota dos pedidos (M05) com os clientes (M04) e os produtos (M03) do banco.
+     *
+     * @param banco      a persistência do servidor
+     * @param pedidos    as regras dos pedidos
+     * @param pagamentos o total pago de cada pedido
      * @return a implementação pronta para publicar
      */
-    static PedidoRemotoImpl criarPedidos(Persistencia banco, PagamentoService pagamentos, ParametroService parametros,
-                                         Clock relogio) {
+    static PedidoRemotoImpl criarPedidos(Persistencia banco, PedidoService pedidos, PagamentoService pagamentos) {
         EntityManagerFactory fabrica = banco.fabrica();
-        ProdutoHibernateDAO produtos = new ProdutoHibernateDAO(fabrica);
-        ProducaoPelaFichaTecnica producao = new ProducaoPelaFichaTecnica(produtos,
-                new BaixaEstoqueService(new EstoqueInsumoServiceImpl(fabrica)));
-        PedidoService pedidos = new PedidoService(new PedidoHibernateDAO(fabrica), pagamentos, producao,
-                parametros::parametrosDoPedido, new FuncionarioHibernateDAO(fabrica), relogio);
-        return new PedidoRemotoImpl(pedidos, pagamentos, new ClienteHibernateDAO(fabrica), produtos);
+        return new PedidoRemotoImpl(pedidos, pagamentos, new ClienteHibernateDAO(fabrica), new ProdutoHibernateDAO(fabrica));
+    }
+
+    /**
+     * Monta as entregas (RF08) sobre o banco: a saída passa o pedido para "Em rota" pelo
+     * {@link PedidoService}, que grava quem fez no log de auditoria.
+     *
+     * @param banco   a persistência do servidor
+     * @param pedidos as regras dos pedidos
+     * @param relogio de onde vem a hora da saída
+     * @return a implementação pronta para publicar
+     */
+    static EntregaRemotoImpl criarEntregas(Persistencia banco, PedidoService pedidos, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        return new EntregaRemotoImpl(new EntregaService(new EntregaHibernateDAO(fabrica),
+                new PedidoHibernateDAO(fabrica)::buscarPorId, relogio), pedidos::sairParaEntrega);
+    }
+
+    /**
+     * Monta o painel (RF16) sobre o banco: os pedidos, os pagamentos, as entregas, a ficha técnica dos
+     * produtos e as despesas pagas no período (gastos gerais do Financeiro).
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a data de hoje dos períodos do painel
+     * @return a implementação pronta para publicar
+     */
+    static DashboardRemotoImpl criarDashboard(Persistencia banco, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        ContaPagarService despesas = new ContaPagarService(new ContaPagarHibernateDAO(fabrica),
+                new FuncionarioHibernateDAO(fabrica), relogio);
+        ResultadoService resultados = new ResultadoService(new PedidoHibernateDAO(fabrica)::listarPedidos,
+                new PagamentoHibernateDAO(fabrica)::listarPorPedido, new EntregaHibernateDAO(fabrica)::listarTodas,
+                new ProdutoHibernateDAO(fabrica)::listarTodos, despesas::pagoNoPeriodo);
+        return new DashboardRemotoImpl(resultados, relogio);
     }
 
     /**

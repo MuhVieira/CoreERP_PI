@@ -9,7 +9,6 @@ import coreerp.entrega.service.EntregaService;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.function.IntConsumer;
 
 /**
  * As entregas que as estações usam pela rede (implementa o {@link EntregaRemoto} do
@@ -21,8 +20,22 @@ import java.util.function.IntConsumer;
  */
 public class EntregaRemotoImpl implements EntregaRemoto {
 
+    /** Passa o pedido para "Em rota" em nome de quem está logado. */
+    @FunctionalInterface
+    public interface MarcarEmRota {
+
+        /**
+         * Muda o status do pedido.
+         *
+         * @param idPedido  o pedido
+         * @param idQuemFaz quem está logado, que fica no log de auditoria
+         * @throws RegraDeNegocioException se o pedido não puder ir para "Em rota"
+         */
+        void marcar(int idPedido, int idQuemFaz);
+    }
+
     private final EntregaService entregas;
-    private final IntConsumer marcarEmRota;
+    private final MarcarEmRota marcarEmRota;
 
     /**
      * Cria a implementação.
@@ -31,18 +44,19 @@ public class EntregaRemotoImpl implements EntregaRemoto {
      * @param marcarEmRota quem passa o pedido para "Em rota" (lança {@link RegraDeNegocioException} se
      *                     o pedido não puder ir)
      */
-    public EntregaRemotoImpl(EntregaService entregas, IntConsumer marcarEmRota) {
+    public EntregaRemotoImpl(EntregaService entregas, MarcarEmRota marcarEmRota) {
         this.entregas = entregas;
         this.marcarEmRota = marcarEmRota;
     }
 
     @Override
-    public EntregaDTO registrarSaida(SaidaParaEntregaDTO saida) {
+    public EntregaDTO registrarSaida(long idQuemFaz, SaidaParaEntregaDTO saida) {
         if (saida == null) {
             throw new RegraDeNegocioException("A saída para entrega não foi informada.");
         }
+        int quem = idQuemFaz < 0 || idQuemFaz > Integer.MAX_VALUE ? 0 : (int) idQuemFaz;
         return paraDTO(entregas.registrarSaida(saida.idPedido(), saida.entregador(), saida.custoEntrega(),
-                saida.taxaCobradaCliente(), marcarEmRota));
+                saida.taxaCobradaCliente(), idPedido -> marcarEmRota.marcar(idPedido, quem)));
     }
 
     @Override

@@ -1,5 +1,6 @@
 package coreerp.cozinha;
 
+import coreerp.entrega.SaidaParaEntregaDTO;
 import coreerp.pedido.FormaEntrega;
 import coreerp.pedido.ItemPedidoDTO;
 import coreerp.pedido.PedidoDTO;
@@ -61,8 +62,9 @@ import java.util.function.Consumer;
  *       sem grande encomenda esperando o sinal mínimo (RN02). "Iniciar produção" confere o estoque
  *       (RN10), pede a confirmação se faltar insumo e libera o pedido, o que baixa o estoque (RN03).</li>
  *   <li><b>Em produção:</b> "Marcar pronto".</li>
- *   <li><b>Pronto:</b> na entrega, "Saiu para entrega"; na retirada, o pedido espera o cliente no
- *       balcão, onde é concluído pela tela de Pedidos.</li>
+ *   <li><b>Pronto:</b> na entrega, "Saiu para entrega" pergunta o entregador, o custo e a taxa
+ *       ({@link DialogoSaidaParaEntrega}, RF08); na retirada, o pedido espera o cliente no balcão, onde
+ *       é concluído pela tela de Pedidos.</li>
  * </ul>
  *
  * <p>A comanda mostra os itens, a observação de cada item em faixa forte e a observação do pedido
@@ -255,10 +257,14 @@ public class TelaCozinha extends JPanel implements Tela {
     }
 
     private void sairParaEntrega(PedidoDTO pedido) {
-        noServidor("Saiu para entrega", () -> {
-            pedidos.sairParaEntrega(pedido.id(), Sessao.idDoUsuario());
-            return null;
-        }, _ -> recarregar());
+        noServidor("Saiu para entrega", () -> ConexaoHost.entregas().buscarDoPedido(pedido.id()), combinada -> {
+            SaidaParaEntregaDTO saida = DialogoSaidaParaEntrega.perguntar(this, pedido.id(), pedido.cliente(), combinada);
+            if (saida == null) {
+                return;
+            }
+            noServidor("Saiu para entrega", () -> ConexaoHost.entregas().registrarSaida(Sessao.idDoUsuario(), saida),
+                    _ -> recarregar());
+        });
     }
 
     private void trocarAlerta(JComponent alerta) {

@@ -25,6 +25,7 @@
         <class>coreerp.usuario.model.TelefoneFuncionario</class>
         <class>coreerp.usuario.model.LogAuditoria</class>
         <class>coreerp.financeiro.model.ContaPagar</class>
+        <class>coreerp.entrega.model.Entrega</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>

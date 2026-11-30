@@ -1,6 +1,5 @@
 package coreerp.dashboard;
 
-import coreerp.comum.Rede;
 import coreerp.pedido.StatusExibicao;
 import coreerp.pedido.StatusPedido;
 import coreerp.pedido.TelaPedidos;
@@ -36,7 +35,6 @@ import java.awt.GridLayout;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
 import java.math.BigDecimal;
-import java.rmi.registry.LocateRegistry;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -84,7 +82,7 @@ public class TelaDashboard extends JPanel implements Tela {
      * Monta o painel buscando o {@link DashboardRemoto} no servidor configurado a cada carga.
      */
     public TelaDashboard() {
-        this(TelaDashboard::procurarNoServidor);
+        this(ConexaoHost::dashboard);
     }
 
     /**
@@ -376,11 +374,6 @@ public class TelaDashboard extends JPanel implements Tela {
                 }
             }
         }
-    }
-
-    private static DashboardRemoto procurarNoServidor() throws Exception {
-        return (DashboardRemoto) LocateRegistry.getRegistry(ConexaoHost.enderecoDoServidor(), Rede.portaDoServidor())
-                .lookup(Rede.nomeNoRegistro(DashboardRemoto.class));
     }
 
     /** Barra colorida com a proporção de pedidos em cada status. */

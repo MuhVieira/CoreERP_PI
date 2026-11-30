@@ -19,16 +19,19 @@ public interface EntregaRemoto extends Remote {
 
     /**
      * Registra a saída do pedido para entrega e passa o pedido para "Em rota". Se a entrega já tinha
-     * sido combinada (sem a saída), ela é completada; o pedido continua com uma entrega só.
+     * sido combinada (sem a saída), ela é completada; o pedido continua com uma entrega só. A mudança
+     * de status vai para o log de auditoria com quem fez (RF18).
      *
-     * @param saida o pedido, o entregador, o custo e a taxa
+     * @param idQuemFaz quem está logado ({@code UsuarioDTO.id()})
+     * @param saida     o pedido, o entregador, o custo e a taxa
      * @return a entrega gravada, com a data e hora da saída
-     * @throws RegraDeNegocioException se o pedido não existir, não for de entrega, não estiver pronto,
+     * @throws RegraDeNegocioException se quem faz não estiver cadastrado, se o pedido não existir, não
+     *                                 for de entrega, não estiver pronto,
      *                                 já tiver saído, ou se faltar o entregador ou algum valor for
      *                                 negativo (a mensagem diz qual)
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
-    EntregaDTO registrarSaida(SaidaParaEntregaDTO saida) throws RemoteException;
+    EntregaDTO registrarSaida(long idQuemFaz, SaidaParaEntregaDTO saida) throws RemoteException;
 
     /**
      * Busca a entrega de um pedido, para mostrar no detalhe ou preencher o diálogo da saída.

@@ -58,7 +58,10 @@ class EntregaPelaRedeTest {
         int porta = portaLivre();
         servidor = ServidorRmi.iniciar(porta);
         servidor.publicar(EntregaRemoto.class, new EntregaRemotoImpl(service,
-                id -> pedidos.get(id).avancarPara(StatusPedido.EM_ROTA)));
+                (id, quem) -> {
+                    assertEquals(7, quem);
+                    pedidos.get(id).avancarPara(StatusPedido.EM_ROTA);
+                }));
         remoto = (EntregaRemoto) LocateRegistry.getRegistry("localhost", porta)
                 .lookup(Rede.nomeNoRegistro(EntregaRemoto.class));
     }
@@ -72,7 +75,7 @@ class EntregaPelaRedeTest {
     void saidaPelaRedeGravaEPoeOPedidoEmRota() throws Exception {
         assertNull(remoto.buscarDoPedido(8));
 
-        EntregaDTO entrega = remoto.registrarSaida(new SaidaParaEntregaDTO(8, "Diego Martins Pereira",
+        EntregaDTO entrega = remoto.registrarSaida(7, new SaidaParaEntregaDTO(8, "Diego Martins Pereira",
                 new BigDecimal("9.00"), new BigDecimal("14.00")));
 
         assertTrue(entrega.id() > 0);
@@ -87,9 +90,9 @@ class EntregaPelaRedeTest {
     @Test
     void recusaChegaComAMensagem() {
         RegraDeNegocioException semEntregador = assertThrows(RegraDeNegocioException.class,
-                () -> remoto.registrarSaida(new SaidaParaEntregaDTO(8, "", null, null)));
+                () -> remoto.registrarSaida(7, new SaidaParaEntregaDTO(8, "", null, null)));
         assertEquals("Informe quem vai levar o pedido.", semEntregador.getMessage());
-        assertThrows(RegraDeNegocioException.class, () -> remoto.registrarSaida(null));
+        assertThrows(RegraDeNegocioException.class, () -> remoto.registrarSaida(7, null));
         assertEquals(StatusPedido.PRONTO, pedidos.get(8).getStatusPedido());
     }
 

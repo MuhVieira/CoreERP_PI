@@ -1,5 +1,7 @@
 package coreerp.pedido;
 
+import coreerp.cozinha.DialogoSaidaParaEntrega;
+import coreerp.entrega.SaidaParaEntregaDTO;
 import coreerp.pagamento.FormaPagamento;
 import coreerp.pagamento.NovoPagamentoDTO;
 import coreerp.pagamento.PagamentoDTO;
@@ -396,10 +398,14 @@ public class TelaDetalhePedido extends JPanel {
             }, _ -> recarregar());
             case PRONTO -> {
                 if (pedido.formaEntrega() == FormaEntrega.ENTREGA) {
-                    noServidor("Saiu para entrega", () -> {
-                        pedidos.sairParaEntrega(id, Sessao.idDoUsuario());
-                        return null;
-                    }, _ -> recarregar());
+                    noServidor("Saiu para entrega", () -> ConexaoHost.entregas().buscarDoPedido(id), combinada -> {
+                        SaidaParaEntregaDTO saida = DialogoSaidaParaEntrega.perguntar(this, id, pedido.cliente(),
+                                combinada);
+                        if (saida != null) {
+                            noServidor("Saiu para entrega", () -> ConexaoHost.entregas().registrarSaida(
+                                    Sessao.idDoUsuario(), saida), _ -> recarregar());
+                        }
+                    });
                 } else {
                     concluir();
                 }

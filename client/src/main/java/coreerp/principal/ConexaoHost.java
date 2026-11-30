@@ -1,6 +1,8 @@
 package coreerp.principal;
 
 import coreerp.cliente.ClienteRemoto;
+import coreerp.dashboard.DashboardRemoto;
+import coreerp.entrega.EntregaRemoto;
 import coreerp.comum.Rede;
 import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.pagamento.PagamentoRemoto;
@@ -111,6 +113,24 @@ public final class ConexaoHost {
      */
     public static ClienteRemoto clientes() {
         return remoto(ClienteRemoto.class);
+    }
+
+    /**
+     * As entregas (RF08): a saída do pedido com o entregador, o custo e a taxa.
+     *
+     * @return o contrato das entregas no servidor
+     */
+    public static EntregaRemoto entregas() {
+        return remoto(EntregaRemoto.class);
+    }
+
+    /**
+     * O painel (RF16): faturamento, lucro e saldos a receber calculados pelo servidor.
+     *
+     * @return o contrato do painel no servidor
+     */
+    public static DashboardRemoto dashboard() {
+        return remoto(DashboardRemoto.class);
     }
 
     /**
