@@ -1,5 +1,7 @@
 package coreerp.produto.remoto;
 
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.produto.ItemDaFichaDTO;
 import coreerp.produto.ProdutoDTO;
 import coreerp.produto.ProdutoRemoto;
 import coreerp.produto.model.Produto;
@@ -38,6 +40,20 @@ public class ProdutoRemotoImpl implements ProdutoRemoto {
         return produtos.listarTodos().stream()
                 .map(ProdutoRemotoImpl::paraDTO)
                 .sorted(Comparator.comparing(ProdutoDTO::nome, ALFABETICA).thenComparingInt(ProdutoDTO::id))
+                .toList();
+    }
+
+    @Override
+    public List<ItemDaFichaDTO> fichaTecnica(int idProduto) {
+        Produto produto = produtos.buscarPorId(idProduto);
+        if (produto == null) {
+            throw new RegraDeNegocioException("O produto #" + idProduto + " não foi encontrado.");
+        }
+        return produto.getItensReceita().stream()
+                .map(i -> new ItemDaFichaDTO(i.getInsumo().getNome(), i.getInsumo().getUnidadeMedida(),
+                        i.getQuantidadeUtilizada(), i.getInsumo().getCustoUnitario(),
+                        i.calcularCusto().setScale(2, RoundingMode.HALF_UP)))
+                .sorted(Comparator.comparing(ItemDaFichaDTO::custo).reversed().thenComparing(ItemDaFichaDTO::insumo))
                 .toList();
     }
 

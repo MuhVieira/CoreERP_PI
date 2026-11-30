@@ -475,7 +475,7 @@ public class TelaEstoque extends JPanel implements Tela {
      * @param unidade a unidade
      * @return ex.: {@code "R$ 0,0045/g"} ou {@code "R$ 3,50/un"}
      */
-    static String custoPorUnidade(BigDecimal custo, String unidade) {
+    public static String custoPorUnidade(BigDecimal custo, String unidade) {
         DecimalFormat f = new DecimalFormat("#,##0.00##", DecimalFormatSymbols.getInstance(Locale.of("pt", "BR")));
         return "R$ " + f.format(custo) + "/" + unidade;
     }

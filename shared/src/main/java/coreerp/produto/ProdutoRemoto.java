@@ -20,4 +20,14 @@ public interface ProdutoRemoto extends Remote {
      * @throws RemoteException se a estação não conseguir falar com o servidor (rede)
      */
     List<ProdutoDTO> listarProdutos() throws RemoteException;
+
+    /**
+     * A ficha técnica de um produto, do insumo que mais pesa no custo para o que menos pesa.
+     *
+     * @param idProduto o produto
+     * @return os insumos da ficha
+     * @throws RemoteException se a rede falhar; uma {@link coreerp.comum.RegraDeNegocioException}
+     *                         avisa se o produto não existir
+     */
+    List<ItemDaFichaDTO> fichaTecnica(int idProduto) throws RemoteException;
 }

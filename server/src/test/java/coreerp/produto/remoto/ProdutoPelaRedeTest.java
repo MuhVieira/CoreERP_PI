@@ -2,6 +2,8 @@ package coreerp.produto.remoto;
 
 import coreerp.comum.Rede;
 import coreerp.insumo.model.Insumo;
+import coreerp.comum.RegraDeNegocioException;
+import coreerp.produto.ItemDaFichaDTO;
 import coreerp.produto.ProdutoDTO;
 import coreerp.produto.ProdutoRemoto;
 import coreerp.produto.dao.ProdutoEmMemoriaDAO;
@@ -20,6 +22,7 @@ import java.rmi.registry.LocateRegistry;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Os produtos lidos pela rede, com RMI de verdade numa porta livre: confere que o catálogo chega
@@ -78,6 +81,27 @@ class ProdutoPelaRedeTest {
 
         assertEquals(List.of("brigadeiro", "Doce de leite", "Éclair"),
                 remoto.listarProdutos().stream().map(ProdutoDTO::nome).toList());
+    }
+
+    @Test
+    void aFichaTecnicaChegaDoInsumoQueMaisPesaParaOQueMenosPesa() throws Exception {
+        Insumo farinha = new Insumo("Farinha de trigo", "g", new BigDecimal("1000"), new BigDecimal("0.0065"));
+        Insumo ovo = new Insumo("Ovo", "un", new BigDecimal("12"), new BigDecimal("0.8500"));
+        Produto bolo = new Produto(0, "Bolo de pote", new BigDecimal("14.00"));
+        bolo.adicionarItemReceita(new ItemReceita(ovo, new BigDecimal("2")));
+        bolo.adicionarItemReceita(new ItemReceita(farinha, new BigDecimal("300")));
+        dao.salvar(bolo);
+
+        assertEquals(List.of(
+                new ItemDaFichaDTO("Farinha de trigo", "g", new BigDecimal("300"), new BigDecimal("0.0065"), new BigDecimal("1.95")),
+                new ItemDaFichaDTO("Ovo", "un", new BigDecimal("2"), new BigDecimal("0.8500"), new BigDecimal("1.70"))),
+                remoto.fichaTecnica(bolo.getIdProduto()));
+    }
+
+    @Test
+    void fichaDeProdutoQueNaoExisteAvisaComMensagem() {
+        assertEquals("O produto #99 não foi encontrado.",
+                assertThrows(RegraDeNegocioException.class, () -> remoto.fichaTecnica(99)).getMessage());
     }
 
     private static int portaLivre() throws IOException {
