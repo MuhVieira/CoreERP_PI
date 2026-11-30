@@ -410,12 +410,12 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: `DocumentosTest` (4: CPF pelos verificadores, tamanho do celular e do fixo, começo de telefone e as mensagens), `UsuarioServiceTest` (+3: CPF com verificador errado, telefones fora da regra e edição que mantém um CPF antigo), `FormularioDeFuncionarioTest` (+2) e `DigitacaoTest` (+4: CPF colado com mais de 11 dígitos, celular e fixo parando no máximo, DDD com zero e número que não existe, apagar no telefone). O `CenarioDeUsuarios` passa a gerar CPFs válidos. 499 testes, todos verdes.
 ---
 
-## 30/11/26: Murilo Vieira — [Não lançado]
+## 30/11/26: Murilo Vieira — v14.2.0
 
 >- refactor: pacote `cliente` do servidor refeito conforme a revisão do M04. `Cliente`, `ClienteDAO` e `ClienteHibernateDAO` com o Javadoc reescrito: o que cada método grava e devolve, o que lança (`@throws`), o CPF/CNPJ só com os dígitos, a ordem da lista e os endereços e telefones gravados, apagados e carregados junto com o cliente. As mensagens de recusa do banco viram constantes no `ClienteHibernateDAO`, e o `toString` do cliente passa a mostrar quantos endereços e telefones ele tem. O mapeamento, as regras e as consultas continuam iguais aos da main, então nenhum comportamento muda. `Endereco`, `TelefoneCliente`, `ClienteService` e `ClienteEmMemoriaDAO` voltaram sem mudança.
 ---
 
-## 30/11/26: Lucas Neves — [Não lançado]
+## 30/11/26: Lucas Neves — v14.2.0
 
 >- chore: o merge da `develop-MuriloVieira` traz também o commit de 29/11 que esvaziou o pacote `cliente` para o M04 ser refeito. Como o pacote voltou a ter código, saem os `.gitkeep` que seguravam as pastas vazias.
 >- docs: bloco do Murilo de 30/11 escrito pelo integrador. Conferido no merge: 499 testes verdes, também contra o PostgreSQL 18 com o `01_schema` e o `03_dados` (`-Dcoreerp.banco.testar=true`).
