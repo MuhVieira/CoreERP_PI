@@ -463,7 +463,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: loja e capacidade (+8), produtos (+6), insumos (+5) e clientes (+5). Conferido pelo jar da distribuição num PostgreSQL 18 carregado com o `01_schema` e o `03_dados`: a loja gravada e recusada para o Operacional, a segunda encomenda do mesmo dia recusada com limite 1 e aceita no dia seguinte, produto cadastrado e alterado com a ficha, nome e insumo repetidos recusados, preço novo sem mudar os itens já vendidos, insumo cadastrado com saldo zero e alterado sem mexer no saldo, cliente alterado com o endereço removido, endereço de pedido e exclusão de cliente com pedidos recusados, e o log de cada ação. 674 testes, todos verdes.
 ---
 
-## 30/11/26: Lucas Neves — [Não lançado]
+## 30/11/26: Lucas Neves — v15.3.0
 
 >- feat: alterar e excluir fornecedor pela ficha da `TelaFornecedores` do Thiago. Na ficha, o Administrativo e o Super Admin alteram o nome, o CPF/CNPJ, o e-mail e os telefones (os que saem da lista são apagados) e excluem o fornecedor que ainda não tem compra registrada no estoque (com compras, a exclusão é recusada, porque o histórico aponta para ele). "Cadastrar fornecedor" e "Alterar" usam o mesmo formulário. O `FornecedorRemoto` ganha `alterarFornecedor` e `excluirFornecedor`, e o `FornecedorRemotoImpl` recebe a auditoria: as duas ações vão para o log.
 >- feat: excluir produto que nunca foi vendido pela ficha técnica da `TelaProdutos` do Jefferson ("Excluir produto", só para a gestão). O produto que aparece em algum pedido, cancelado ou não, fica, porque o pedido guarda o item vendido e o preço da época (RN14). A ficha técnica sai junto. O `ProdutoRemoto` ganha `excluirProduto`, com o log, e o `ProdutoRemotoImpl` recebe os pedidos gravados.
