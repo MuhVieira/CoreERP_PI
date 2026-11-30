@@ -1,16 +1,24 @@
 package coreerp.comum;
 
 /**
- * Regras do CPF, as mesmas na estação (antes de enviar) e no servidor (antes de gravar).
+ * Regras do CPF e do telefone brasileiro, as mesmas na estação (enquanto a pessoa digita e antes
+ * de enviar) e no servidor (antes de gravar).
  *
  * <ul>
  *   <li><b>CPF</b>: 11 dígitos, sem todos iguais, com os 2 dígitos verificadores certos.</li>
+ *   <li><b>Telefone</b>: DDD de 2 dígitos sem zero (11 a 99). Depois dele, o celular começa com 9
+ *       e tem 11 dígitos ao todo, ex.: {@code (19) 98111-0003}; o fixo começa com 2, 3, 4 ou 5 e
+ *       tem 10, ex.: {@code (19) 3887-0001}.</li>
  * </ul>
  */
 public final class Documentos {
 
     /** Dígitos do CPF. */
     public static final int DIGITOS_DO_CPF = 11;
+    /** Dígitos do celular com o DDD. */
+    public static final int DIGITOS_DO_CELULAR = 11;
+    /** Dígitos do telefone fixo com o DDD. */
+    public static final int DIGITOS_DO_FIXO = 10;
 
     private Documentos() {
     }
@@ -45,5 +53,85 @@ public final class Documentos {
             soma += (d.charAt(i) - '0') * (quantos + 1 - i);
         }
         return soma * 10 % 11 % 10;
+    }
+
+    /**
+     * Diz se os dígitos já digitados ainda podem virar um telefone válido. Serve para a estação
+     * recusar na hora o dígito que não cabe: DDD com zero, número que não começa com 9 nem com
+     * 2 a 5, o 12º dígito do celular ou o 11º do fixo.
+     *
+     * @param digitos os algarismos digitados até agora
+     * @return {@code true} se dá para continuar digitando (ou se já está completo)
+     */
+    public static boolean comecoDeTelefone(String digitos) {
+        if (digitos.length() >= 1 && digitos.charAt(0) == '0') {
+            return false;
+        }
+        if (digitos.length() >= 2 && digitos.charAt(1) == '0') {
+            return false;
+        }
+        if (digitos.length() < 3) {
+            return true;
+        }
+        int maximo = maximoDoTelefone(digitos);
+        return maximo > 0 && digitos.length() <= maximo;
+    }
+
+    /**
+     * Quantos dígitos o telefone precisa ter, pelo primeiro dígito depois do DDD.
+     *
+     * @param digitos os algarismos, com o DDD
+     * @return 11 (celular), 10 (fixo), ou 0 se ainda não dá para saber ou se o número não existe
+     */
+    public static int maximoDoTelefone(String digitos) {
+        if (digitos.length() < 3) {
+            return 0;
+        }
+        char depoisDoDdd = digitos.charAt(2);
+        if (depoisDoDdd == '9') {
+            return DIGITOS_DO_CELULAR;
+        }
+        return depoisDoDdd >= '2' && depoisDoDdd <= '5' ? DIGITOS_DO_FIXO : 0;
+    }
+
+    /**
+     * Confere o telefone completo e diz o que está errado.
+     *
+     * @param telefone o telefone como foi digitado, ex.: {@code "(19) 98111-0003"}
+     * @return a mensagem para mostrar, ou {@code null} se o telefone está certo
+     */
+    public static String problemaNoTelefone(String telefone) {
+        String texto = telefone == null ? "" : telefone.trim();
+        String d = digitos(texto);
+        if (d.isEmpty()) {
+            return "Digite o telefone com o DDD, por exemplo (19) 98111-0003.";
+        }
+        if (pareceSemDdd(d)) {
+            return "O telefone " + texto + " está sem o DDD: digite os 2 dígitos da cidade antes, por exemplo "
+                    + "(19) 98111-0003.";
+        }
+        if (d.charAt(0) == '0' || (d.length() >= 2 && d.charAt(1) == '0')) {
+            return "O telefone " + texto + " tem o DDD errado: o DDD tem 2 dígitos, de 11 a 99, sem zero.";
+        }
+        if (d.length() < 3) {
+            return "O telefone " + texto + " está incompleto: com o DDD, o celular tem 11 dígitos e o fixo 10.";
+        }
+        int esperado = maximoDoTelefone(d);
+        if (esperado == 0) {
+            return "O telefone " + texto + " não existe: depois do DDD, o celular começa com 9 e o fixo "
+                    + "com 2, 3, 4 ou 5.";
+        }
+        if (d.length() != esperado) {
+            return esperado == DIGITOS_DO_CELULAR
+                    ? "O celular " + texto + " precisa ter 11 dígitos com o DDD, por exemplo (19) 98111-0003."
+                    : "O telefone fixo " + texto + " precisa ter 10 dígitos com o DDD, por exemplo (19) 3887-0001.";
+        }
+        return null;
+    }
+
+    private static boolean pareceSemDdd(String d) {
+        char primeiro = d.charAt(0);
+        return (d.length() == DIGITOS_DO_CELULAR - 2 && primeiro == '9')
+                || (d.length() == DIGITOS_DO_FIXO - 2 && primeiro >= '2' && primeiro <= '5');
     }
 }

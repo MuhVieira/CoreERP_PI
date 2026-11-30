@@ -77,6 +77,41 @@ class DigitacaoTest {
     }
 
     @Test
+    void celularParaNoDecimoPrimeiroDigitoEFixoNoDecimo() throws BadLocationException {
+        JTextField celular = Digitacao.telefone(new JTextField());
+        JTextField fixo = Digitacao.telefone(new JTextField());
+
+        digitar(celular, "199811100031234");
+        digitar(fixo, "19388700019999");
+
+        assertEquals("(19) 98111-0003", celular.getText());
+        assertEquals("(19) 3887-0001", fixo.getText());
+    }
+
+    @Test
+    void telefoneRecusaDddComZeroENumeroQueNaoExiste() throws BadLocationException {
+        JTextField comZero = Digitacao.telefone(new JTextField());
+        JTextField naoExiste = Digitacao.telefone(new JTextField());
+
+        digitar(comZero, "019");
+        digitar(naoExiste, "1978");
+
+        assertEquals("(19", comZero.getText());
+        assertEquals("(19", naoExiste.getText());
+        assertEquals("(19) 98111", Digitacao.telefoneFormatado("1998111"));
+    }
+
+    @Test
+    void apagarNoTelefoneNuncaEBloqueado() throws BadLocationException {
+        JTextField fixo = Digitacao.telefone(new JTextField("1938870001"));
+        assertEquals("(19) 3887-0001", fixo.getText());
+
+        fixo.getDocument().remove(5, 1);
+
+        assertEquals("(19) 887-0001", fixo.getText());
+    }
+
+    @Test
     void valorAceitaUmaVirgulaComDuasCasasETrocaOPontoFinal() {
         assertEquals("240,50", Digitacao.valorDigitado("240,50"));
         assertEquals("1.234,50", Digitacao.valorDigitado("1.234,50"));
@@ -116,11 +151,11 @@ class DigitacaoTest {
     }
 
     @Test
-    void variosTelefonesLimitamCadaUmAOnzeDigitos() throws BadLocationException {
+    void variosTelefonesSeguemAsRegrasDeCadaTelefone() throws BadLocationException {
         JTextField telefones = Digitacao.telefones(new JTextField());
 
-        digitar(telefones, "(19) 98111-00031, 19 3887-0001x");
+        digitar(telefones, "(19) 98111-00031, 19 3887-00012x, 0");
 
-        assertEquals("(19) 98111-0003, 19 3887-0001", telefones.getText());
+        assertEquals("(19) 98111-0003, 19 3887-0001, ", telefones.getText());
     }
 }

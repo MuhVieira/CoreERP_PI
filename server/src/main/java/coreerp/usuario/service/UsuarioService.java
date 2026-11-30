@@ -108,8 +108,8 @@ public class UsuarioService {
     /**
      * Cadastra um usuário novo (UC03), com o papel dele (UC04).
      *
-     * <p>Confere cada campo que o banco exige (o CPF pelos dígitos verificadores), deixa o CPF e os
-     * telefones só com os dígitos e o
+     * <p>Confere cada campo que o banco exige (o CPF pelos dígitos verificadores e os telefones
+     * pelas regras do {@link Documentos}), deixa o CPF e os telefones só com os dígitos e o
      * login e o e-mail em minúsculas, guarda só o hash da senha e grava o funcionário junto com a
      * linha do log. Os dependentes e os telefones (RF20) são opcionais.</p>
      *
@@ -375,19 +375,20 @@ public class UsuarioService {
     }
 
     /**
-     * Deixa cada telefone só com os dígitos e confere o tamanho que o banco aceita: 10 (fixo) ou
-     * 11 (celular), sempre com o DDD. Números repetidos entram uma vez só.
+     * Deixa cada telefone só com os dígitos e confere cada um pelas regras do
+     * {@link Documentos#problemaNoTelefone}: DDD sem zero, celular com 11 dígitos começando com 9
+     * e fixo com 10 começando com 2 a 5. Números repetidos entram uma vez só.
      */
     private static List<String> validarTelefones(List<String> telefones) {
         List<String> limpos = new ArrayList<>();
         for (String telefone : telefones == null ? List.<String>of() : telefones) {
-            String digitos = telefone == null ? "" : telefone.replaceAll("\\D", "");
+            String digitos = Documentos.digitos(telefone);
             if (digitos.isEmpty()) {
                 continue;
             }
-            if (digitos.length() < 10 || digitos.length() > 11) {
-                throw new RegraDeNegocioException("O telefone " + telefone.trim() + " precisa ter o DDD e "
-                        + "10 dígitos (fixo) ou 11 (celular), por exemplo (19) 98111-0003.");
+            String problema = Documentos.problemaNoTelefone(telefone);
+            if (problema != null) {
+                throw new RegraDeNegocioException(problema);
             }
             if (!limpos.contains(digitos)) {
                 limpos.add(digitos);

@@ -173,6 +173,23 @@ class UsuarioServiceTest {
     }
 
     @Test
+    void recusaCelularIncompletoFixoLongoENumeroQueNaoExiste() {
+        Funcionario celularCurto = leonor();
+        celularCurto.trocarTelefones(List.of("(19) 9811-1000"));
+        Funcionario fixoLongo = leonor();
+        fixoLongo.trocarTelefones(List.of("(19) 38870-0011"));
+        Funcionario dddComZero = leonor();
+        dddComZero.trocarTelefones(List.of("(01) 98111-0003"));
+        Funcionario naoExiste = leonor();
+        naoExiste.trocarTelefones(List.of("(19) 78111-0003"));
+
+        assertTrue(recusa(() -> cadastrar(celularCurto)).startsWith("O celular (19) 9811-1000 precisa ter 11 dígitos"));
+        assertTrue(recusa(() -> cadastrar(fixoLongo)).startsWith("O telefone fixo (19) 38870-0011 precisa ter 10"));
+        assertTrue(recusa(() -> cadastrar(dddComZero)).contains("DDD errado"));
+        assertTrue(recusa(() -> cadastrar(naoExiste)).contains("não existe"));
+    }
+
+    @Test
     void recusaCpfQueNaoTemOnzeDigitosOuQueJaExiste() {
         Funcionario cpfCurto = leonor();
         cpfCurto.setCpf("123.456.789");
@@ -374,7 +391,7 @@ class UsuarioServiceTest {
         Funcionario demais = leonor();
         demais.setDependentes(100);
 
-        assertTrue(recusa(() -> cadastrar(semDdd)).startsWith("O telefone 98111-0003 precisa ter o DDD"));
+        assertTrue(recusa(() -> cadastrar(semDdd)).startsWith("O telefone 98111-0003 está sem o DDD"));
         recusa(() -> cadastrar(longo));
         assertEquals("O número de dependentes vai de 0 a 99.", recusa(() -> cadastrar(negativo)));
         recusa(() -> cadastrar(demais));

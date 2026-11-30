@@ -167,9 +167,9 @@ public final class FormularioDeFuncionario {
 
     /**
      * Confere na estação, na ordem do formulário, os campos obrigatórios e o formato de cada um
-     * (CPF com 11 dígitos e dígitos verificadores certos, e-mail com @, telefones com DDD, datas,
-     * senha com pelo menos 8 caracteres e igual à confirmação). O campo com problema fica com a
-     * borda vermelha. O que
+     * (CPF com 11 dígitos e dígitos verificadores certos, e-mail com @, telefones pelas regras do
+     * {@link Documentos}, datas, senha com pelo menos 8 caracteres e igual à confirmação). O campo
+     * com problema fica com a borda vermelha. O que
      * depende do banco (CPF, e-mail ou login repetido) o servidor confere.
      *
      * @return a mensagem do problema, ou {@code null} se dá para enviar
@@ -190,10 +190,9 @@ public final class FormularioDeFuncionario {
             return erro(email, "Digite um e-mail válido, por exemplo leonor@saboremagia.com.br.");
         }
         for (String telefone : separarTelefones(telefones.getText())) {
-            int tamanho = Digitacao.digitos(telefone).length();
-            if (tamanho < 10 || tamanho > 11) {
-                return erro(telefones, "O telefone " + telefone + " precisa ter o DDD e 10 dígitos (fixo) ou 11 "
-                        + "(celular), por exemplo (19) 98111-0003.");
+            String problema = Documentos.problemaNoTelefone(telefone);
+            if (problema != null) {
+                return erro(telefones, problema);
             }
         }
         LocalDate dataNascimento = lerData(nascimento.getText());

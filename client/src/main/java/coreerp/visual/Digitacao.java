@@ -1,5 +1,7 @@
 package coreerp.visual;
 
+import coreerp.comum.Documentos;
+
 import javax.swing.JComponent;
 import javax.swing.UIManager;
 import javax.swing.text.AbstractDocument;
@@ -96,8 +98,11 @@ public final class Digitacao {
     }
 
     /**
-     * Telefone com DDD: até 11 algarismos, mostrados como {@code (19) 3887-0001} (fixo) ou
-     * {@code (19) 98111-0003} (celular).
+     * Telefone com DDD, mostrado como {@code (19) 3887-0001} (fixo) ou {@code (19) 98111-0003}
+     * (celular). Recusa na hora o dígito que não cabe (regras do {@link Documentos}): zero no DDD,
+     * número que não começa com 9 (celular) nem com 2 a 5 (fixo), o 12º dígito do celular e o 11º
+     * do fixo. O mínimo (telefone incompleto) é conferido ao salvar, com
+     * {@link Documentos#problemaNoTelefone}.
      *
      * @param campo o campo
      * @param <T>   o tipo do campo
@@ -109,7 +114,8 @@ public final class Digitacao {
 
     /**
      * Vários telefones separados por vírgula: só algarismos, espaço, parênteses e traço, e cada
-     * telefone com no máximo 11 algarismos.
+     * telefone com as mesmas regras do {@link #telefone} (no máximo 11 dígitos no celular e 10 no
+     * fixo).
      *
      * @param campo o campo
      * @param <T>   o tipo do campo
@@ -121,7 +127,7 @@ public final class Digitacao {
                 return null;
             }
             for (String parte : s.split("[,;]", -1)) {
-                if (parte.replaceAll("\\D", "").length() > 11) {
+                if (!Documentos.comecoDeTelefone(digitos(parte))) {
                     return null;
                 }
             }
@@ -235,18 +241,18 @@ public final class Digitacao {
     }
 
     /**
-     * Formata o telefone enquanto ele é digitado: {@code (19}, {@code (19) 9811},
-     * {@code (19) 9811-1000}, {@code (19) 98111-0003}.
+     * Formata o telefone enquanto ele é digitado: {@code (19}, {@code (19) 98111},
+     * {@code (19) 98111-0003} (celular) ou {@code (19) 3887-0001} (fixo).
      *
      * @param texto o texto digitado
-     * @return o telefone formatado, ou {@code null} se há letras ou mais de 11 algarismos
+     * @return o telefone formatado, ou {@code null} se há letras ou o dígito não cabe
      */
     static String telefoneFormatado(String texto) {
         if (!texto.matches("[0-9 ()\\-]*")) {
             return null;
         }
         String d = digitos(texto);
-        if (d.length() > 11) {
+        if (!Documentos.comecoDeTelefone(d)) {
             return null;
         }
         if (d.isEmpty()) {
@@ -257,7 +263,7 @@ public final class Digitacao {
         }
         String ddd = "(" + d.substring(0, 2) + ") ";
         String resto = d.substring(2);
-        int prefixo = d.length() == 11 ? 5 : 4;
+        int prefixo = Documentos.maximoDoTelefone(d) == Documentos.DIGITOS_DO_CELULAR ? 5 : 4;
         if (resto.length() <= prefixo) {
             return ddd + resto;
         }
@@ -338,6 +344,10 @@ public final class Digitacao {
             String inserido = texto == null ? "" : texto;
             String proposto = atual.substring(0, posicao) + inserido + atual.substring(posicao + tamanho);
             String resultado = regra.apply(proposto);
+            if (resultado == null && inserido.isEmpty()) {
+                super.replace(fb, posicao, tamanho, inserido, atributos);
+                return;
+            }
             if (resultado == null) {
                 UIManager.getLookAndFeel().provideErrorFeedback(campo);
                 return;

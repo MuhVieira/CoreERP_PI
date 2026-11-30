@@ -1,5 +1,6 @@
 package coreerp.pedido;
 
+import coreerp.comum.Documentos;
 import coreerp.pagamento.FormaPagamento;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.parametro.ParametrosDoPedidoDTO;
@@ -454,9 +455,10 @@ public class TelaNovoPedido extends JPanel {
                 nome.requestFocusInWindow();
                 return;
             }
-            if (Digitacao.digitos(fone.getText()).length() < 10) {
+            String problemaNoFone = Documentos.problemaNoTelefone(fone.getText());
+            if (problemaNoFone != null) {
                 fone.putClientProperty("JComponent.outline", "error");
-                erro.setText("Telefone com DDD, ex.: (11) 98421-3307.");
+                erro.setText(problemaNoFone);
                 fone.requestFocusInWindow();
                 return;
             }

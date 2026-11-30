@@ -101,6 +101,19 @@ class FormularioDeFuncionarioTest {
         assertNull(formulario.conferir());
     }
 
+    @Test
+    void recusaCelularIncompletoComAMensagemDoTamanho() throws Exception {
+        FormularioDeFuncionario formulario = new FormularioDeFuncionario(leonor());
+        formulario.atualizarOpcoes(SETORES, CARGOS);
+        JTextField telefones = campo(formulario, "telefones");
+
+        telefones.setText("(19) 9811-1000");
+        assertEquals("O celular (19) 9811-1000 precisa ter 11 dígitos com o DDD, por exemplo (19) 98111-0003.",
+                formulario.conferir());
+        telefones.setText("(19) 98111-0003, (19) 3887-0001");
+        assertNull(formulario.conferir());
+    }
+
     private static JTextField campo(FormularioDeFuncionario formulario, String nome) throws Exception {
         Field f = FormularioDeFuncionario.class.getDeclaredField(nome);
         f.setAccessible(true);
