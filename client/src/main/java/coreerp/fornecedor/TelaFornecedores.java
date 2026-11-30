@@ -5,6 +5,7 @@ import coreerp.pedido.TelaPedidos;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Sessao;
 import coreerp.principal.Tela;
+import coreerp.usuario.Papel;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
 import coreerp.visual.Campos;
@@ -33,7 +34,8 @@ import java.util.concurrent.ExecutionException;
 /**
  * Fornecedores (Dupla 2): quem vende os insumos e as embalagens da loja, com o que já foi comprado
  * de cada um. As compras vêm das entradas registradas no Estoque, que guardam o fornecedor e o custo
- * pago.
+ * pago. Na ficha, o Administrativo e o Super Admin alteram o cadastro e excluem o fornecedor que ainda
+ * não tem compra; o servidor confere o papel e grava no log de auditoria.
  */
 public class TelaFornecedores extends JPanel implements Tela {
 
@@ -222,16 +224,67 @@ public class TelaFornecedores extends JPanel implements Tela {
                 .append('\n');
         texto.append("Compras no mês: ").append(Formatos.moeda(f.comprasNoMes())).append('\n');
         texto.append("Última compra: ").append(f.ultimaCompra() == null ? "nenhuma" : Formatos.dataHora(f.ultimaCompra()));
-        JOptionPane.showMessageDialog(this, texto.toString(), f.nome(), JOptionPane.INFORMATION_MESSAGE);
+        if (!Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN)) {
+            JOptionPane.showMessageDialog(this, texto.toString(), f.nome(), JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        String[] opcoes = {"Fechar", "Alterar", "Excluir"};
+        int escolha = JOptionPane.showOptionDialog(this, texto.toString(), f.nome(), JOptionPane.DEFAULT_OPTION,
+                JOptionPane.INFORMATION_MESSAGE, null, opcoes, opcoes[0]);
+        switch (escolha) {
+            case 1 -> editar(f);
+            case 2 -> excluir(f);
+            default -> { }
+        }
+    }
+
+    private void excluir(FornecedorDTO f) {
+        if (f.ultimaCompra() != null) {
+            JOptionPane.showMessageDialog(this, f.nome() + " tem compras registradas no estoque e não pode ser "
+                    + "excluído:\no histórico das compras aponta para ele.", "Excluir fornecedor",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        int confirmacao = JOptionPane.showConfirmDialog(this, "Excluir " + f.nome() + "?\n\nO cadastro e os "
+                        + "telefones são apagados. Não dá para desfazer, e a ação fica no log de auditoria.",
+                "Excluir fornecedor", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
+        if (confirmacao != JOptionPane.YES_OPTION) {
+            return;
+        }
+        try {
+            remoto.excluirFornecedor(Sessao.idDoUsuario(), f.idFornecedor());
+            JOptionPane.showMessageDialog(this, f.nome() + " excluído.", "Excluir fornecedor",
+                    JOptionPane.INFORMATION_MESSAGE);
+            recarregar();
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Excluir fornecedor",
+                    JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     /** Botão "Cadastrar fornecedor" do cabeçalho. */
     @Override
     public void acaoPrincipal() {
+        editar(null);
+    }
+
+    /**
+     * Abre o formulário do fornecedor e manda ao servidor até gravar ou desistir.
+     *
+     * @param atual o fornecedor a alterar, ou {@code null} para cadastrar um novo
+     */
+    private void editar(FornecedorDTO atual) {
         JTextField nome = Digitacao.limitar(Campos.estilizar(new JTextField(), "Razão social ou nome"), TAMANHO_DO_NOME);
         JTextField documento = Digitacao.cpfOuCnpj(Campos.estilizar(new JTextField(), "00.000.000/0000-00"));
         JTextField email = Digitacao.limitar(Campos.estilizar(new JTextField(), "vendas@fornecedor.com.br"), TAMANHO_DO_EMAIL);
         JTextField telefones = Digitacao.telefones(Campos.estilizar(new JTextField(), "(19) 3333-4444, (19) 98888-7777"));
+        if (atual != null) {
+            nome.setText(atual.nome());
+            documento.setText(atual.cpfCnpj());
+            email.setText(atual.email() == null ? "" : atual.email());
+            telefones.setText(String.join(", ", atual.telefones().stream().map(Documentos::telefoneFormatado).toList()));
+        }
+        String titulo = atual == null ? "Cadastrar fornecedor" : "Alterar · " + atual.nome();
         JPanel formulario = new JPanel(new GridLayout(0, 1, 0, Tema.SP_2));
         formulario.add(new JLabel("Nome:"));
         formulario.add(nome);
@@ -242,7 +295,7 @@ public class TelaFornecedores extends JPanel implements Tela {
         formulario.add(new JLabel("Telefones (opcional, separados por vírgula):"));
         formulario.add(telefones);
         while (true) {
-            int resposta = JOptionPane.showConfirmDialog(this, formulario, "Cadastrar fornecedor",
+            int resposta = JOptionPane.showConfirmDialog(this, formulario, titulo,
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
             if (resposta != JOptionPane.OK_OPTION) {
                 return;
@@ -253,13 +306,15 @@ public class TelaFornecedores extends JPanel implements Tela {
                 continue;
             }
             try {
-                FornecedorDTO gravado = remoto.cadastrarFornecedor(Sessao.idDoUsuario(), leitura.novo());
-                JOptionPane.showMessageDialog(this, gravado.nome() + " cadastrado.", "Cadastrar fornecedor",
-                        JOptionPane.INFORMATION_MESSAGE);
+                FornecedorDTO gravado = atual == null
+                        ? remoto.cadastrarFornecedor(Sessao.idDoUsuario(), leitura.novo())
+                        : remoto.alterarFornecedor(Sessao.idDoUsuario(), atual.idFornecedor(), leitura.novo());
+                JOptionPane.showMessageDialog(this, gravado.nome() + (atual == null ? " cadastrado." : " alterado."),
+                        titulo, JOptionPane.INFORMATION_MESSAGE);
                 recarregar();
                 return;
             } catch (Exception e) {
-                JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Cadastrar fornecedor",
+                JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), titulo,
                         JOptionPane.WARNING_MESSAGE);
             }
         }
