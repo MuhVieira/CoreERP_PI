@@ -2,12 +2,13 @@ package coreerp.configuracao;
 
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.parametro.ParametroRemoto;
+import coreerp.pagamento.FormaPagamento;
 import coreerp.parametro.ParametrosDoPedidoDTO;
+import coreerp.parametro.TaxaDePagamentoDTO;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Sessao;
 import coreerp.principal.Tela;
 import coreerp.usuario.Papel;
-import coreerp.usuario.UsuarioDTO;
 import coreerp.visual.Alerta;
 import coreerp.visual.Blocos;
 import coreerp.visual.Botao;
@@ -17,7 +18,6 @@ import coreerp.visual.Cartao;
 import coreerp.visual.Formatos;
 import coreerp.visual.Icone;
 import coreerp.visual.Segmentado;
-import coreerp.visual.SeloStatus;
 import coreerp.visual.Tabela;
 import coreerp.visual.Tema;
 
@@ -59,11 +59,11 @@ import java.util.concurrent.ExecutionException;
  *   <li><b>Loja</b>: dados da empresa.</li>
  * </ul>
  *
- * <p>Só Administrativo e Super Admin alteram as regras (RN01). O sinal mínimo vem do servidor
- * ({@link ParametroRemoto}) toda vez que a tela abre, e "Salvar regras" grava o percentual novo
- * lá: quem confere o papel e o valor (0 a 100, até 2 casas) é o {@code ParametroService}. O
- * critério de grande encomenda e o momento da baixa de estoque ainda não são configuráveis: a
- * aba mostra o que o servidor usa, e os outros critérios ficam como melhoria.</p>
+ * <p>Só Administrativo e Super Admin alteram as regras (RN01). O sinal mínimo, o valor da grande
+ * encomenda e as taxas vêm do servidor ({@link ParametroRemoto}) toda vez que a tela abre;
+ * "Salvar regras" e "Editar" gravam o valor novo lá, e quem confere o papel e o valor é o
+ * {@code ParametroService}. O momento da baixa de estoque (ao entrar em produção) e os critérios de
+ * grande encomenda por quantidade e por tipo ficam fixos: a aba mostra o que o servidor usa.</p>
  */
 public class TelaConfiguracoes extends JPanel implements Tela {
 
@@ -82,6 +82,10 @@ public class TelaConfiguracoes extends JPanel implements Tela {
 
     private final ParametroRemoto parametros;
     private BigDecimal percentualSinal = new BigDecimal("50");
+    private BigDecimal valorGrandeDoServidor;
+    private final Tabela tabelaTaxas = new Tabela("Forma de pagamento", "Taxa", "Ações");
+    private final JPanel areaAlertaTaxas = new JPanel(new BorderLayout());
+    private List<TaxaDePagamentoDTO> taxas = List.of();
     private boolean regrasCarregadas;
     private final Segmentado atalhosSinal = new Segmentado(
             t -> mudarSinal(t.equals("Integral") ? CEM : new BigDecimal(t.replace("%", ""))),
@@ -148,10 +152,12 @@ public class TelaConfiguracoes extends JPanel implements Tela {
             c.addActionListener(e -> atualizarExemplos());
             c.setEnabled(false);
         }
+        campoValor.setToolTipText("A encomenda a partir deste valor exige sinal antes de ir para a cozinha.");
         campoValor.setPreferredSize(new Dimension(110, Tema.ALTURA_CONTROLE));
         campoQuantidade.setPreferredSize(new Dimension(80, Tema.ALTURA_CONTROLE));
+        campoQuantidade.setEnabled(false);
+        campoValor.setEnabled(false);
         for (JTextField f : new JTextField[]{campoValor, campoQuantidade}) {
-            f.setEnabled(false);
             f.getDocument().addDocumentListener(new DocumentListener() {
                 @Override public void insertUpdate(DocumentEvent e) { atualizarExemplos(); }
                 @Override public void removeUpdate(DocumentEvent e) { atualizarExemplos(); }
@@ -162,10 +168,10 @@ public class TelaConfiguracoes extends JPanel implements Tela {
                 Blocos.linha(Tema.SP_3, porValor, Blocos.texto("R$", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2), campoValor),
                 Blocos.linha(Tema.SP_3, porQuantidade, campoQuantidade, Blocos.texto("unidades", Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2)),
                 Blocos.linha(Tema.SP_3, porTipo, tipoFesta, tipoCasamento),
-                Blocos.paragrafo("No MVP vale o critério do servidor: encomenda a partir deste valor exige sinal, "
-                        + "e pedido de balcão não. Os critérios por quantidade e por tipo ficam como melhoria.", 420, Tema.TEXTO_2));
+                Blocos.paragrafo("Vale o valor: a encomenda a partir dele exige sinal, e o pedido de balcão não. "
+                        + "Os critérios por quantidade e por tipo ficam fixos, desligados.", 420, Tema.TEXTO_2));
         JComponent grande = secao(Icone.PARTY_POPPER, "O que é grande encomenda",
-                "Pedidos que exigem sinal antes da produção. Escolha um ou mais critérios.", criterios, exemplosGrande);
+                "Pedidos que exigem sinal antes da produção. Mude o valor e salve as regras.", criterios, exemplosGrande);
 
         // Baixa de estoque (RN03)
         JRadioButton aoAprovar = new JRadioButton("Ao aprovar o pedido");
@@ -189,7 +195,7 @@ public class TelaConfiguracoes extends JPanel implements Tela {
 
         // Salvar
         salvarRegras.setEnabled(false);
-        salvarRegras.addActionListener(e -> salvarSinal());
+        salvarRegras.addActionListener(e -> salvarRegras());
         JPanel rodape = Blocos.esquerdaDireita(rodapeRegras, salvarRegras);
 
         areaAlertaRegras.setOpaque(false);
@@ -274,13 +280,15 @@ public class TelaConfiguracoes extends JPanel implements Tela {
     private void mostrarRegras(ParametrosDoPedidoDTO atuais) {
         regrasCarregadas = true;
         trocarAlertaDasRegras(null);
-        campoValor.setText(textoDoValor(atuais.valorMinimoGrandeEncomenda()));
+        valorGrandeDoServidor = atuais.valorMinimoGrandeEncomenda();
+        campoValor.setText(textoDoValor(valorGrandeDoServidor));
         mudarSinal(atuais.percentualSinal());
         boolean podeAlterar = Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN);
         salvarRegras.setEnabled(podeAlterar);
+        campoValor.setEnabled(podeAlterar);
         rodapeRegras.setText(podeAlterar
-                ? "Só Administrativo e Super Admin alteram o sinal mínimo (RN01). O valor novo vale a partir do "
-                + "próximo pedido liberado para a cozinha."
+                ? "Só Administrativo e Super Admin alteram as regras (RN01). O valor novo vale a partir do "
+                + "próximo pedido."
                 : "Seu papel não pode alterar as regras (RN01).");
     }
 
@@ -296,25 +304,40 @@ public class TelaConfiguracoes extends JPanel implements Tela {
     }
 
     private void trocarAlertaDasRegras(JComponent alerta) {
-        areaAlertaRegras.removeAll();
-        if (alerta != null) {
-            areaAlertaRegras.add(alerta, BorderLayout.CENTER);
-        }
-        areaAlertaRegras.revalidate();
-        areaAlertaRegras.repaint();
+        trocarAlerta(areaAlertaRegras, alerta);
     }
 
-    private void salvarSinal() {
+    private static void trocarAlerta(JPanel area, JComponent alerta) {
+        area.removeAll();
+        if (alerta != null) {
+            area.add(alerta, BorderLayout.CENTER);
+        }
+        area.revalidate();
+        area.repaint();
+    }
+
+    private void salvarRegras() {
         if (!regrasCarregadas) {
             return;
         }
         BigDecimal novo = percentualSinal;
-        long quemPede = idDeQuemPede();
+        BigDecimal valorGrande = lerValorDigitado(campoValor.getText());
+        if (valorGrande == null || valorGrande.signum() < 0) {
+            JOptionPane.showMessageDialog(this, "Digite o valor da grande encomenda, por exemplo 300,00 "
+                            + "(0,00 faz toda encomenda pedir sinal).",
+                    "Salvar regras", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        boolean mudouValor = valorGrandeDoServidor == null || valorGrande.compareTo(valorGrandeDoServidor) != 0;
+        long quemPede = Sessao.idDoUsuario();
         salvarRegras.setEnabled(false);
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() throws Exception {
                 parametros.alterarPercentualSinal(quemPede, novo);
+                if (mudouValor) {
+                    parametros.alterarValorMinimoGrandeEncomenda(quemPede, valorGrande);
+                }
                 return null;
             }
 
@@ -322,8 +345,9 @@ public class TelaConfiguracoes extends JPanel implements Tela {
             protected void done() {
                 try {
                     get();
-                    JOptionPane.showMessageDialog(TelaConfiguracoes.this, "Sinal mínimo salvo no servidor: "
-                                    + textoDoPercentual(novo) + ".\nVale a partir do próximo pedido liberado para a cozinha.",
+                    JOptionPane.showMessageDialog(TelaConfiguracoes.this, "Regras salvas no servidor: sinal mínimo de "
+                                    + textoDoPercentual(novo) + " para encomendas a partir de "
+                                    + Formatos.moeda(valorGrande) + ".\nValem a partir do próximo pedido.",
                             "Regras salvas", JOptionPane.INFORMATION_MESSAGE);
                 } catch (ExecutionException e) {
                     JOptionPane.showMessageDialog(TelaConfiguracoes.this, mensagemDeFalha(e.getCause()),
@@ -347,9 +371,22 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         return "Erro inesperado: " + causa.getMessage();
     }
 
-    private static long idDeQuemPede() {
-        UsuarioDTO logado = Sessao.usuario();
-        return logado == null ? 0 : logado.id();
+    /**
+     * Lê um valor digitado como a loja escreve: {@code 1.500,00}, {@code 300} ou {@code 3,15}.
+     *
+     * @param texto o texto do campo
+     * @return o valor, ou {@code null} se o texto estiver vazio ou não for número
+     */
+    static BigDecimal lerValorDigitado(String texto) {
+        String limpo = texto == null ? "" : texto.replace("R$", "").replace("%", "").trim();
+        if (limpo.isEmpty()) {
+            return null;
+        }
+        try {
+            return new BigDecimal(limpo.replace(".", "").replace(',', '.'));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /**
@@ -474,32 +511,114 @@ public class TelaConfiguracoes extends JPanel implements Tela {
     // ------------------------------------------------------------------
 
     private JComponent criarPagamentos() {
-        Tabela t = new Tabela("Forma de pagamento", "Taxa", "Recebimento", "Situação", "Ações");
-        t.colunaDireita(1, 4);
-        t.largura(4, 120, true);
-        t.minimo(0, 250);
-        Object[][] formas = {
-                {Icone.QR_CODE, "Pix", "0,99%", "na hora"},
-                {Icone.CREDIT_CARD, "Cartão de débito", "1,37%", "1 dia útil"},
-                {Icone.CREDIT_CARD, "Cartão de crédito (maquininha)", "3,15%", "30 dias"},
-                {Icone.BANKNOTE, "Dinheiro", "0,00%", "na hora"},
-                {Icone.SMARTPHONE, "Link de pagamento", "4,99%", "2 dias úteis"}};
-        for (Object[] f : formas) {
-            JLabel nome = Blocos.texto((String) f[1], Tema.Peso.MEDIO, Tema.FS_CORPO, Tema.TEXTO_1);
-            nome.setIcon(((Icone) f[0]).icone(18, Tema.TEXTO_2));
-            nome.setIconTextGap(Tema.SP_3);
-            t.linha(nome, Tabela.Texto.valor((String) f[2]), Tabela.Texto.suave((String) f[3]),
-                    new Tabela.Selo("Ativa", SeloStatus.Tom.VERDE), new Tabela.Acao("Editar", Icone.PENCIL));
-        }
+        tabelaTaxas.colunaDireita(1, 2);
+        tabelaTaxas.largura(2, 120, true);
+        tabelaTaxas.minimo(0, 250);
+        tabelaTaxas.aoClicar(2, linha -> editarTaxa(taxas.get(linha)));
+        areaAlertaTaxas.setOpaque(false);
         JPanel p = new JPanel(new BorderLayout(0, Tema.SP_5));
         p.setOpaque(false);
         p.setBorder(BorderFactory.createEmptyBorder(Tema.SP_5, 0, 0, 0));
-        p.add(Blocos.coluna(Tema.SP_4, Alerta.dadosDeExemplo("As taxas abaixo são fixas. A taxa que vale é a do "
-                        + "servidor, mostrada ao registrar cada pagamento."),
-                new Alerta(Alerta.Tipo.INFORMACAO, "A taxa de cada forma entra no lucro real do pedido (D3).",
-                "O sistema não guarda dados de cartão e não se integra à maquininha.", null)), BorderLayout.NORTH);
-        p.add(t.emCartao(null, null), BorderLayout.CENTER);
+        p.add(Blocos.coluna(Tema.SP_4, areaAlertaTaxas,
+                new Alerta(Alerta.Tipo.INFORMACAO, "A taxa de cada forma é descontada no valor líquido do pagamento.",
+                        "A taxa nova vale a partir do próximo pagamento; os já registrados mantêm a da época. "
+                                + "O sistema não guarda dados de cartão e não se integra à maquininha.", null)),
+                BorderLayout.NORTH);
+        p.add(tabelaTaxas.emCartao(null, null), BorderLayout.CENTER);
         return p;
+    }
+
+    /** Busca no servidor a taxa de cada forma de pagamento que vale agora. */
+    private void recarregarTaxas() {
+        new SwingWorker<List<TaxaDePagamentoDTO>, Void>() {
+            @Override
+            protected List<TaxaDePagamentoDTO> doInBackground() throws Exception {
+                return parametros.buscarTaxasDePagamento();
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    mostrarTaxas(get());
+                } catch (ExecutionException e) {
+                    Alerta alerta = new Alerta(Alerta.Tipo.PERIGO, "Não foi possível carregar as taxas do servidor",
+                            mensagemDeFalha(e.getCause()), "Tentar de novo");
+                    alerta.getBotao().addActionListener(clique -> {
+                        alerta.getBotao().setEnabled(false);
+                        recarregarTaxas();
+                    });
+                    trocarAlerta(areaAlertaTaxas, alerta);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }.execute();
+    }
+
+    private void mostrarTaxas(List<TaxaDePagamentoDTO> atuais) {
+        taxas = atuais;
+        trocarAlerta(areaAlertaTaxas, null);
+        tabelaTaxas.limpar();
+        for (TaxaDePagamentoDTO taxa : atuais) {
+            JLabel nome = Blocos.texto(taxa.forma().getNomeExibicao(), Tema.Peso.MEDIO, Tema.FS_CORPO, Tema.TEXTO_1);
+            nome.setIcon(iconeDaForma(taxa.forma()).icone(18, Tema.TEXTO_2));
+            nome.setIconTextGap(Tema.SP_3);
+            tabelaTaxas.linha(nome, Tabela.Texto.valor(textoDoPercentual(taxa.percentual())),
+                    new Tabela.Acao("Editar", Icone.PENCIL));
+        }
+    }
+
+    private void editarTaxa(TaxaDePagamentoDTO taxa) {
+        if (!Sessao.temPapel(Papel.ADMINISTRATIVO, Papel.SUPER_ADMIN)) {
+            JOptionPane.showMessageDialog(this, "Seu papel não pode alterar as taxas (RN01).", "Editar taxa",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Object digitado = JOptionPane.showInputDialog(this, "Taxa de " + taxa.forma().getNomeExibicao()
+                        + " em %, de 0 a 100 (ex.: 3,15):", "Editar taxa", JOptionPane.QUESTION_MESSAGE, null, null,
+                textoDoPercentual(taxa.percentual()).replace("%", ""));
+        if (digitado == null) {
+            return;
+        }
+        BigDecimal nova = lerValorDigitado(digitado.toString());
+        if (nova == null) {
+            JOptionPane.showMessageDialog(this, "Digite a taxa em %, por exemplo 3,15.", "Editar taxa",
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        long quemPede = Sessao.idDoUsuario();
+        new SwingWorker<Void, Void>() {
+            @Override
+            protected Void doInBackground() throws Exception {
+                parametros.alterarTaxaDePagamento(quemPede, taxa.forma(), nova);
+                return null;
+            }
+
+            @Override
+            protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(TelaConfiguracoes.this, "Taxa de " + taxa.forma().getNomeExibicao()
+                                    + " salva no servidor: " + textoDoPercentual(nova) + ".", "Taxa salva",
+                            JOptionPane.INFORMATION_MESSAGE);
+                } catch (ExecutionException e) {
+                    JOptionPane.showMessageDialog(TelaConfiguracoes.this, mensagemDeFalha(e.getCause()),
+                            "Editar taxa", JOptionPane.WARNING_MESSAGE);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                recarregarTaxas();
+            }
+        }.execute();
+    }
+
+    private static Icone iconeDaForma(FormaPagamento forma) {
+        return switch (forma) {
+            case PIX -> Icone.QR_CODE;
+            case DINHEIRO -> Icone.BANKNOTE;
+            case CARTAO_CREDITO, CARTAO_DEBITO -> Icone.CREDIT_CARD;
+            case BOLETO -> Icone.FILE_TEXT;
+        };
     }
 
     // ------------------------------------------------------------------
@@ -561,10 +680,11 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         return abaUsuarios != null;
     }
 
-    /** Toda vez que a tela abre, as regras e a lista de usuários são buscadas de novo no servidor. */
+    /** Toda vez que a tela abre, as regras, as taxas e os usuários são buscados de novo no servidor. */
     @Override
     public void aoAbrir() {
         recarregarRegras();
+        recarregarTaxas();
         if (abaUsuarios != null) {
             abaUsuarios.recarregar();
         }

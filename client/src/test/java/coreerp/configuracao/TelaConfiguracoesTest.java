@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class TelaConfiguracoesTest {
 
@@ -34,5 +35,14 @@ class TelaConfiguracoesTest {
     void oValorDaGrandeEncomendaApareceComoNoCampo() {
         assertEquals("0,00", TelaConfiguracoes.textoDoValor(new BigDecimal("0.00")));
         assertEquals("1.500,00", TelaConfiguracoes.textoDoValor(new BigDecimal("1500")));
+    }
+
+    @Test
+    void valorETaxaDigitadosComoALojaEscreve() {
+        assertEquals(new BigDecimal("1500.00"), TelaConfiguracoes.lerValorDigitado("1.500,00"));
+        assertEquals(new BigDecimal("3.15"), TelaConfiguracoes.lerValorDigitado(" 3,15% "));
+        assertEquals(new BigDecimal("300"), TelaConfiguracoes.lerValorDigitado("R$ 300"));
+        assertNull(TelaConfiguracoes.lerValorDigitado(""));
+        assertNull(TelaConfiguracoes.lerValorDigitado("três"));
     }
 }

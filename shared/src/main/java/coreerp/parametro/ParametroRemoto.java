@@ -1,17 +1,21 @@
 package coreerp.parametro;
 
 import coreerp.comum.RegraDeNegocioException;
+import coreerp.pagamento.FormaPagamento;
 
 import java.math.BigDecimal;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
+import java.util.List;
 
 /**
  * Contrato dos parâmetros que o usuário Administrativo muda sem alterar o código (M12, RF14),
  * usado pela tela de parâmetros e implementado no servidor.
  *
- * <p>Por enquanto só o percentual do sinal da grande encomenda (RN02) é configurável. O valor
- * novo vale no próximo pedido liberado, sem reiniciar o servidor.</p>
+ * <p>São configuráveis o percentual do sinal e o valor a partir do qual a encomenda é grande
+ * (RN02), e a taxa de cada forma de pagamento (D3). O valor novo vale no próximo pedido ou
+ * pagamento, sem reiniciar o servidor. O momento da baixa de estoque e os acessos de cada papel
+ * ficam fixos no código.</p>
  */
 public interface ParametroRemoto extends Remote {
 
@@ -38,4 +42,39 @@ public interface ParametroRemoto extends Remote {
      * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
      */
     void alterarPercentualSinal(long idQuemPede, BigDecimal percentual) throws RemoteException;
+
+    /**
+     * Muda o valor a partir do qual a encomenda é grande e pede sinal antes da produção (RN02, RF14).
+     *
+     * @param idQuemPede o identificador do usuário logado, que precisa ser Administrativo ou Super Admin
+     * @param valor      o valor novo em reais, com até 2 casas (ex.: {@code 300.00}); {@code 0} faz toda
+     *                   encomenda pedir sinal
+     * @throws RegraDeNegocioException se quem pede não for Administrativo nem Super Admin, ou se o valor
+     *                                 faltar, for negativo ou tiver mais de 2 casas
+     * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
+     */
+    void alterarValorMinimoGrandeEncomenda(long idQuemPede, BigDecimal valor) throws RemoteException;
+
+    /**
+     * Busca a taxa de cada forma de pagamento que vale agora (D3), na ordem das formas.
+     *
+     * @return uma taxa por forma de pagamento
+     * @throws RegraDeNegocioException se o servidor não conseguir ler as taxas gravadas
+     * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
+     */
+    List<TaxaDePagamentoDTO> buscarTaxasDePagamento() throws RemoteException;
+
+    /**
+     * Muda a taxa de uma forma de pagamento (D3, RF14). Os pagamentos já gravados mantêm a taxa da
+     * época.
+     *
+     * @param idQuemPede o identificador do usuário logado, que precisa ser Administrativo ou Super Admin
+     * @param forma      a forma de pagamento
+     * @param percentual a taxa nova, de 0 a 100, com até 2 casas (ex.: {@code 3.15})
+     * @throws RegraDeNegocioException se quem pede não for Administrativo nem Super Admin, se faltar a
+     *                                 forma ou a taxa, ou se a taxa estiver fora de 0 a 100 ou tiver
+     *                                 mais de 2 casas
+     * @throws RemoteException         se a estação não conseguir falar com o servidor (rede)
+     */
+    void alterarTaxaDePagamento(long idQuemPede, FormaPagamento forma, BigDecimal percentual) throws RemoteException;
 }

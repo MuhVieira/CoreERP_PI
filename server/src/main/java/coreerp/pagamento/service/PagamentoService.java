@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 
 /**
  * Regras dos pagamentos dos pedidos (M06): registrar o que o cliente pagou (RF06, RN11) e somar o
@@ -36,7 +37,7 @@ public class PagamentoService implements PagamentosDoPedido {
 
     private final PagamentoDAO dao;
     private final PedidoDAO pedidos;
-    private final TaxasDePagamento taxas;
+    private final Supplier<TaxasDePagamento> taxas;
     private final Clock relogio;
 
     /**
@@ -44,10 +45,23 @@ public class PagamentoService implements PagamentosDoPedido {
      *
      * @param dao     onde os pagamentos são gravados
      * @param pedidos onde os pedidos são lidos, para conferir o status e o saldo
-     * @param taxas   o percentual da taxa de cada forma de pagamento
+     * @param taxas   o percentual da taxa de cada forma de pagamento, sempre o mesmo
      * @param relogio o relógio usado quando o pagamento é registrado sem data e hora
      */
     public PagamentoService(PagamentoDAO dao, PedidoDAO pedidos, TaxasDePagamento taxas, Clock relogio) {
+        this(dao, pedidos, () -> taxas, relogio);
+    }
+
+    /**
+     * Cria o service de pagamentos com as taxas configuráveis (M12): elas são lidas a cada
+     * pagamento, então a taxa nova vale no próximo pagamento registrado.
+     *
+     * @param dao     onde os pagamentos são gravados
+     * @param pedidos onde os pedidos são lidos, para conferir o status e o saldo
+     * @param taxas   de onde vem o percentual da taxa de cada forma de pagamento
+     * @param relogio o relógio usado quando o pagamento é registrado sem data e hora
+     */
+    public PagamentoService(PagamentoDAO dao, PedidoDAO pedidos, Supplier<TaxasDePagamento> taxas, Clock relogio) {
         this.dao = dao;
         this.pedidos = pedidos;
         this.taxas = taxas;
@@ -75,7 +89,7 @@ public class PagamentoService implements PagamentosDoPedido {
         if (quando.isAfter(agora)) {
             throw new RegraDeNegocioException("A data e a hora do pagamento não podem ser depois de agora.");
         }
-        Pagamento pagamento = new Pagamento(idPedido, valor, forma, tipo, taxas.percentualDe(forma), quando);
+        Pagamento pagamento = new Pagamento(idPedido, valor, forma, tipo, taxas.get().percentualDe(forma), quando);
 
         Pedido pedido = pedidos.buscarPorId(idPedido);
         if (pedido == null) {

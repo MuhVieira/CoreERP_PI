@@ -23,9 +23,6 @@ import java.util.Properties;
  */
 public class ParametrosEmArquivoDAO implements ParametrosDAO {
 
-    /** Nome da linha do percentual do sinal no arquivo. */
-    public static final String PERCENTUAL_SINAL = "pedido.percentualSinal";
-
     private final Path arquivo;
 
     /**
@@ -44,30 +41,23 @@ public class ParametrosEmArquivoDAO implements ParametrosDAO {
      *         número
      */
     @Override
-    public synchronized BigDecimal buscarPercentualSinal() {
-        String valor = ler().getProperty(PERCENTUAL_SINAL);
+    public synchronized BigDecimal buscarNumero(String nome) {
+        String valor = ler().getProperty(nome);
         if (valor == null || valor.isBlank()) {
             return null;
         }
         try {
             return new BigDecimal(valor.trim());
         } catch (NumberFormatException e) {
-            throw new RegraDeNegocioException("O arquivo de parâmetros " + arquivo
-                    + " tem um percentual de sinal que não é número: " + valor + ".");
+            throw new RegraDeNegocioException("O arquivo de parâmetros " + arquivo + " tem um valor que não é "
+                    + "número em " + nome + ": " + valor + ".");
         }
     }
 
-    /**
-     * {@inheritDoc}
-     *
-     * <p>As outras linhas do arquivo são mantidas.</p>
-     *
-     * @throws RegraDeNegocioException se o arquivo não puder ser gravado
-     */
     @Override
-    public synchronized void salvarPercentualSinal(BigDecimal percentual) {
+    public synchronized void salvarNumero(String nome, BigDecimal valor) {
         Properties parametros = ler();
-        parametros.setProperty(PERCENTUAL_SINAL, percentual.toPlainString());
+        parametros.setProperty(nome, valor.toPlainString());
         try {
             Path pasta = arquivo.toAbsolutePath().getParent();
             Files.createDirectories(pasta);

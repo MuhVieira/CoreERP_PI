@@ -1,18 +1,24 @@
 package coreerp.parametro.remoto;
 
+import coreerp.pagamento.FormaPagamento;
+import coreerp.pagamento.service.TaxasDePagamento;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.parametro.ParametrosDoPedidoDTO;
+import coreerp.parametro.TaxaDePagamentoDTO;
 import coreerp.parametro.service.ParametroService;
 import coreerp.pedido.service.ParametrosDoPedido;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Os parâmetros que a tela de parâmetros chama pela rede (implementa o {@link ParametroRemoto} do
  * {@code shared}).
  *
  * <p>Não tem regra de negócio: passa a chamada para o {@link ParametroService}, que confere o
- * papel de quem pede e o percentual, e devolve os parâmetros como {@link ParametrosDoPedidoDTO}.</p>
+ * papel de quem pede e os valores, e devolve os parâmetros como {@link ParametrosDoPedidoDTO} e
+ * {@link TaxaDePagamentoDTO}.</p>
  */
 public class ParametroRemotoImpl implements ParametroRemoto {
 
@@ -36,6 +42,24 @@ public class ParametroRemotoImpl implements ParametroRemoto {
     @Override
     public void alterarPercentualSinal(long idQuemPede, BigDecimal percentual) {
         parametros.alterarPercentualSinal(paraId(idQuemPede), percentual);
+    }
+
+    @Override
+    public void alterarValorMinimoGrandeEncomenda(long idQuemPede, BigDecimal valor) {
+        parametros.alterarValorMinimoGrandeEncomenda(paraId(idQuemPede), valor);
+    }
+
+    @Override
+    public List<TaxaDePagamentoDTO> buscarTaxasDePagamento() {
+        TaxasDePagamento atuais = parametros.taxasDePagamento();
+        return Arrays.stream(FormaPagamento.values())
+                .map(forma -> new TaxaDePagamentoDTO(forma, atuais.percentualDe(forma)))
+                .toList();
+    }
+
+    @Override
+    public void alterarTaxaDePagamento(long idQuemPede, FormaPagamento forma, BigDecimal percentual) {
+        parametros.alterarTaxaDePagamento(paraId(idQuemPede), forma, percentual);
     }
 
     private static int paraId(long id) {

@@ -19,7 +19,6 @@ import coreerp.pagamento.PagamentoRemoto;
 import coreerp.pagamento.dao.PagamentoHibernateDAO;
 import coreerp.pagamento.remoto.PagamentoRemotoImpl;
 import coreerp.pagamento.service.PagamentoService;
-import coreerp.pagamento.service.TaxasDePagamento;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.parametro.dao.ParametrosEmArquivoDAO;
 import coreerp.parametro.remoto.ParametroRemotoImpl;
@@ -160,8 +159,8 @@ public class AppServidor {
             UsuarioService usuarios = criarUsuarios(banco.get(), relogio);
             servidor.publicar(UsuarioRemoto.class, new UsuarioRemotoImpl(usuarios));
             servidor.publicar(GestaoDeUsuariosRemoto.class, new GestaoDeUsuariosRemotoImpl(usuarios));
-            PagamentoService pagamentos = criarPagamentos(banco.get(), relogio);
             ParametroService parametros = criarParametros(banco.get(), arquivoDeParametros(System::getProperty));
+            PagamentoService pagamentos = criarPagamentos(banco.get(), parametros, relogio);
             servidor.publicar(PedidoRemoto.class, criarPedidos(banco.get(), pagamentos, parametros, relogio));
             servidor.publicar(PagamentoRemoto.class, new PagamentoRemotoImpl(pagamentos));
             servidor.publicar(ParametroRemoto.class, new ParametroRemotoImpl(parametros));
@@ -190,24 +189,26 @@ public class AppServidor {
     }
 
     /**
-     * Monta os pagamentos (M06) sobre o banco, com as taxas padrão de cada forma de pagamento.
+     * Monta os pagamentos (M06) sobre o banco, com a taxa de cada forma de pagamento lida dos
+     * parâmetros (M12) a cada pagamento.
      *
-     * @param banco   a persistência do servidor
-     * @param relogio de onde vem a data e a hora do pagamento registrado sem data
+     * @param banco      a persistência do servidor
+     * @param parametros de onde vêm as taxas que o gerente configurou
+     * @param relogio    de onde vem a data e a hora do pagamento registrado sem data
      * @return o service, usado pelos pagamentos e pelos pedidos (sinal e saldo)
      */
-    static PagamentoService criarPagamentos(Persistencia banco, Clock relogio) {
+    static PagamentoService criarPagamentos(Persistencia banco, ParametroService parametros, Clock relogio) {
         EntityManagerFactory fabrica = banco.fabrica();
         return new PagamentoService(new PagamentoHibernateDAO(fabrica), new PedidoHibernateDAO(fabrica),
-                TaxasDePagamento.padrao(), relogio);
+                parametros::taxasDePagamento, relogio);
     }
 
     /**
-     * Monta os parâmetros (M12): o arquivo com o percentual do sinal e o banco, para conferir o papel
+     * Monta os parâmetros (M12): o arquivo com o sinal, a grande encomenda e as taxas, e o banco, para conferir o papel
      * de quem muda.
      *
      * @param banco               a persistência do servidor
-     * @param arquivoDeParametros onde fica o percentual do sinal que o gerente configurou
+     * @param arquivoDeParametros onde ficam os parâmetros que o gerente configurou
      * @return o service, usado pela tela de parâmetros e pelos pedidos a cada regra do sinal
      */
     static ParametroService criarParametros(Persistencia banco, Path arquivoDeParametros) {

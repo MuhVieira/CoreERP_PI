@@ -1,5 +1,13 @@
 package coreerp.parametro.service;
 
+import coreerp.pagamento.FormaPagamento;
+import coreerp.pagamento.TipoPagamento;
+import coreerp.pagamento.dao.PagamentoEmMemoriaDAO;
+import coreerp.pagamento.model.Pagamento;
+import coreerp.pagamento.service.PagamentoService;
+import coreerp.pagamento.service.TaxasDePagamento;
+import java.time.Instant;
+import java.time.ZoneId;
 import coreerp.cliente.model.Cliente;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.parametro.dao.ParametrosEmMemoriaDAO;
@@ -121,5 +129,60 @@ class ParametroServiceTest {
         pedido.setDataHoraEntrega(LocalDateTime.of(2030, 1, 10, 14, 0));
         pedido.adicionarItem(new ItemPedido(1, 1, new BigDecimal(preco)));
         return pedido;
+    }
+
+    @Test
+    void gerenteMudaOValorDaGrandeEncomendaEOPedidoPassaAUsarONovo() {
+        service.alterarValorMinimoGrandeEncomenda(gerente.getIdFuncionario(), new BigDecimal("300"));
+
+        assertEquals(new BigDecimal("300.00"), service.parametrosDoPedido().valorMinimoGrandeEncomenda());
+        assertEquals(0, new BigDecimal("50").compareTo(service.parametrosDoPedido().percentualSinal()));
+        assertEquals("Só um usuário Administrativo pode alterar o valor da grande encomenda.",
+                assertThrows(RegraDeNegocioException.class, () -> service.alterarValorMinimoGrandeEncomenda(
+                        atendente.getIdFuncionario(), BigDecimal.TEN)).getMessage());
+        assertThrows(RegraDeNegocioException.class,
+                () -> service.alterarValorMinimoGrandeEncomenda(gerente.getIdFuncionario(), new BigDecimal("-1")));
+        assertThrows(RegraDeNegocioException.class,
+                () -> service.alterarValorMinimoGrandeEncomenda(gerente.getIdFuncionario(), new BigDecimal("1.001")));
+        assertThrows(RegraDeNegocioException.class,
+                () -> service.alterarValorMinimoGrandeEncomenda(gerente.getIdFuncionario(), null));
+        assertEquals(new BigDecimal("300.00"), service.parametrosDoPedido().valorMinimoGrandeEncomenda());
+    }
+
+    @Test
+    void taxasComecamNoPadraoEOGerenteMudaUmaForma() {
+        assertEquals(TaxasDePagamento.padrao(), service.taxasDePagamento());
+
+        service.alterarTaxaDePagamento(gerente.getIdFuncionario(), FormaPagamento.PIX, new BigDecimal("0.99"));
+
+        assertEquals(new BigDecimal("0.99"), service.taxasDePagamento().percentualDe(FormaPagamento.PIX));
+        assertEquals(new BigDecimal("3.5"), service.taxasDePagamento().percentualDe(FormaPagamento.CARTAO_CREDITO));
+        assertEquals("A taxa de Pix deve ficar entre 0 e 100%.", assertThrows(RegraDeNegocioException.class,
+                () -> service.alterarTaxaDePagamento(gerente.getIdFuncionario(), FormaPagamento.PIX,
+                        new BigDecimal("101"))).getMessage());
+        assertThrows(RegraDeNegocioException.class, () -> service.alterarTaxaDePagamento(
+                atendente.getIdFuncionario(), FormaPagamento.PIX, BigDecimal.ONE));
+        assertThrows(RegraDeNegocioException.class, () -> service.alterarTaxaDePagamento(
+                gerente.getIdFuncionario(), null, BigDecimal.ONE));
+    }
+
+    @Test
+    void pagamentoUsaATaxaNovaSemReiniciar() {
+        PedidoEmMemoriaDAO pedidos = new PedidoEmMemoriaDAO();
+        PagamentoService pagamentos = new PagamentoService(new PagamentoEmMemoriaDAO(), pedidos,
+                service::taxasDePagamento, Clock.fixed(Instant.parse("2026-11-30T15:00:00Z"), ZoneId.of("America/Sao_Paulo")));
+        Pedido pedido = new Pedido();
+        pedido.setCliente(new Cliente("Ana Paula Ribeiro", "32165498791", null));
+        pedido.setTipoPedido(TipoPedido.BALCAO);
+        pedido.setFormaEntrega(FormaEntrega.RETIRADA);
+        pedido.setDataHoraPedido(LocalDateTime.of(2026, 11, 30, 11, 0));
+        pedido.adicionarItem(new ItemPedido(1, 1, new BigDecimal("200.00")));
+        pedidos.salvar(pedido);
+
+        service.alterarTaxaDePagamento(gerente.getIdFuncionario(), FormaPagamento.PIX, new BigDecimal("1"));
+        Pagamento pago = pagamentos.registrar(pedido.getIdPedido(), new BigDecimal("100.00"), FormaPagamento.PIX,
+                TipoPagamento.SINAL, null);
+
+        assertEquals(new BigDecimal("99.00"), pago.getValorLiquido());
     }
 }

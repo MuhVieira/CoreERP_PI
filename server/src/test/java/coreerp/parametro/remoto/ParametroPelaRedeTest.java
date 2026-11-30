@@ -1,5 +1,8 @@
 package coreerp.parametro.remoto;
 
+import java.util.List;
+import coreerp.parametro.TaxaDePagamentoDTO;
+import coreerp.pagamento.FormaPagamento;
 import coreerp.comum.Rede;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.parametro.ParametroRemoto;
@@ -112,5 +115,20 @@ class ParametroPelaRedeTest {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();
         }
+    }
+
+    @Test
+    void valorDaGrandeEncomendaETaxasPelaRede() throws Exception {
+        remoto.alterarValorMinimoGrandeEncomenda(gerente.getIdFuncionario(), new BigDecimal("300"));
+        remoto.alterarTaxaDePagamento(gerente.getIdFuncionario(), FormaPagamento.CARTAO_CREDITO, new BigDecimal("3.15"));
+
+        assertEquals(new BigDecimal("300.00"), remoto.buscarParametrosDoPedido().valorMinimoGrandeEncomenda());
+        List<TaxaDePagamentoDTO> taxas = remoto.buscarTaxasDePagamento();
+        assertEquals(List.of(FormaPagamento.values()), taxas.stream().map(TaxaDePagamentoDTO::forma).toList());
+        assertEquals(new TaxaDePagamentoDTO(FormaPagamento.CARTAO_CREDITO, new BigDecimal("3.15")),
+                taxas.stream().filter(t -> t.forma() == FormaPagamento.CARTAO_CREDITO).findFirst().orElseThrow());
+        assertEquals("Só um usuário Administrativo pode alterar as taxas de pagamento.",
+                assertThrows(RegraDeNegocioException.class, () -> remoto.alterarTaxaDePagamento(
+                        atendente.getIdFuncionario(), FormaPagamento.PIX, BigDecimal.ONE)).getMessage());
     }
 }

@@ -1,26 +1,27 @@
 package coreerp.parametro.dao;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
- * {@link ParametrosDAO} que guarda os parâmetros só na memória, para os testes e para rodar
- * sem arquivo. Tudo se perde quando o programa fecha.
+ * Parâmetros guardados só na memória, para os testes: somem quando o programa fecha.
  */
 public class ParametrosEmMemoriaDAO implements ParametrosDAO {
 
-    private BigDecimal percentualSinal;
+    private final Map<String, BigDecimal> valores = new HashMap<>();
 
-    /** Cria o DAO sem nenhum parâmetro gravado. */
+    /** Cria o DAO sem nenhum parâmetro gravado: tudo vale o padrão. */
     public ParametrosEmMemoriaDAO() {
     }
 
     @Override
-    public BigDecimal buscarPercentualSinal() {
-        return percentualSinal;
+    public BigDecimal buscarNumero(String nome) {
+        return valores.get(nome);
     }
 
     @Override
-    public void salvarPercentualSinal(BigDecimal percentual) {
-        this.percentualSinal = percentual;
+    public void salvarNumero(String nome, BigDecimal valor) {
+        valores.put(nome, valor);
     }
 }
