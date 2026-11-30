@@ -70,13 +70,13 @@ class ServidorRmiTest {
     }
 
     @Test
-    void comBancoPublicaOLoginAGestaoDeUsuariosOsPedidosOsPagamentosOsParametrosEOsProdutos() throws Exception {
+    void comBancoPublicaOLoginAGestaoDeUsuariosOsPedidosOsPagamentosOsParametrosOsProdutosEOsClientes() throws Exception {
         try (Persistencia banco = new Persistencia(bancoH2())) {
             AppServidor.publicarModulos(servidor, Optional.of(banco));
 
             assertEquals(List.of("UsuarioRemoto", "GestaoDeUsuariosRemoto", "PedidoRemoto", "PagamentoRemoto",
-                    "ParametroRemoto", "ProdutoRemoto", "FinanceiroRemoto"), servidor.nomesPublicados());
-            assertEquals(List.of("FinanceiroRemoto", "GestaoDeUsuariosRemoto", "PagamentoRemoto", "ParametroRemoto",
+                    "ParametroRemoto", "ProdutoRemoto", "ClienteRemoto", "FinanceiroRemoto"), servidor.nomesPublicados());
+            assertEquals(List.of("ClienteRemoto", "FinanceiroRemoto", "GestaoDeUsuariosRemoto", "PagamentoRemoto", "ParametroRemoto",
                     "PedidoRemoto", "ProdutoRemoto", "UsuarioRemoto"),
                     Arrays.stream(LocateRegistry.getRegistry("localhost", porta).list()).sorted().toList());
         }

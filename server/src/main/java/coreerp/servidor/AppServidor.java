@@ -1,6 +1,9 @@
 package coreerp.servidor;
 
+import coreerp.cliente.ClienteRemoto;
 import coreerp.cliente.dao.ClienteHibernateDAO;
+import coreerp.cliente.remoto.ClienteRemotoImpl;
+import coreerp.cliente.service.ClienteService;
 import coreerp.comum.Rede;
 import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.financeiro.dao.ContaPagarDAO;
@@ -158,12 +161,13 @@ public class AppServidor {
             servidor.publicar(PagamentoRemoto.class, new PagamentoRemotoImpl(pagamentos));
             servidor.publicar(ParametroRemoto.class, new ParametroRemotoImpl(parametros));
             servidor.publicar(ProdutoRemoto.class, criarProdutos(banco.get()));
+            servidor.publicar(ClienteRemoto.class, criarClientes(banco.get(), relogio));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros e os produtos não foram publicados: "
+            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos e os clientes não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
         servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(relogio));
@@ -236,6 +240,20 @@ public class AppServidor {
      */
     static ProdutoRemotoImpl criarProdutos(Persistencia banco) {
         return new ProdutoRemotoImpl(new ProdutoService(new ProdutoHibernateDAO(banco.fabrica())));
+    }
+
+    /**
+     * Monta os clientes (M04) sobre o banco, para a tela de clientes e o novo pedido. O resumo de
+     * cada cliente vem dos pedidos gravados (M05).
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem a data de hoje, para contar os pedidos dos últimos 12 meses
+     * @return a implementação pronta para publicar
+     */
+    static ClienteRemotoImpl criarClientes(Persistencia banco, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        return new ClienteRemotoImpl(new ClienteService(new ClienteHibernateDAO(fabrica)),
+                new PedidoHibernateDAO(fabrica)::listarPedidos, relogio);
     }
 
     /**
