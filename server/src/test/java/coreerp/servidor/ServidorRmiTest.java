@@ -75,9 +75,10 @@ class ServidorRmiTest {
             AppServidor.publicarModulos(servidor, Optional.of(banco));
 
             assertEquals(List.of("UsuarioRemoto", "GestaoDeUsuariosRemoto", "PedidoRemoto", "PagamentoRemoto",
-                    "ParametroRemoto", "ProdutoRemoto", "ClienteRemoto", "FinanceiroRemoto", "EntregaRemoto", "DashboardRemoto"),
+                    "ParametroRemoto", "ProdutoRemoto", "ClienteRemoto", "FinanceiroRemoto", "EntregaRemoto", "DashboardRemoto",
+                    "FornecedorRemoto"),
                     servidor.nomesPublicados());
-            assertEquals(List.of("ClienteRemoto", "DashboardRemoto", "EntregaRemoto", "FinanceiroRemoto",
+            assertEquals(List.of("ClienteRemoto", "DashboardRemoto", "EntregaRemoto", "FinanceiroRemoto", "FornecedorRemoto",
                     "GestaoDeUsuariosRemoto", "PagamentoRemoto", "ParametroRemoto", "PedidoRemoto", "ProdutoRemoto",
                     "UsuarioRemoto"),
                     Arrays.stream(LocateRegistry.getRegistry("localhost", porta).list()).sorted().toList());

@@ -6,6 +6,7 @@ import coreerp.insumo.model.MovimentacaoEstoque;
 import coreerp.insumo.enums.TipoMovimentacao;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -139,4 +140,13 @@ public interface EstoqueInsumoService {
      * @return as movimentações, da mais recente para a mais antiga
      */
     List<MovimentacaoEstoque> listarMovimentacoes(int idInsumo);
+
+    /**
+     * Lista as movimentações de todos os insumos a partir de um momento, da mais recente para a
+     * mais antiga, com o insumo de cada uma já carregado.
+     *
+     * @param inicio o primeiro momento que entra
+     * @return as movimentações do período
+     */
+    List<MovimentacaoEstoque> listarMovimentacoesDesde(LocalDateTime inicio);
 }

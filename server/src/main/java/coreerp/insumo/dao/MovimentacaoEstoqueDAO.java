@@ -2,6 +2,7 @@ package coreerp.insumo.dao;
 
 import coreerp.insumo.model.MovimentacaoEstoque;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -24,6 +25,15 @@ public interface MovimentacaoEstoqueDAO {
      * @return as movimentações do insumo
      */
     List<MovimentacaoEstoque> listarPorInsumo(int idInsumo);
+
+    /**
+     * Lista as movimentações de todos os insumos a partir de um momento, da mais recente para a
+     * mais antiga.
+     *
+     * @param inicio o primeiro momento que entra
+     * @return as movimentações do período
+     */
+    List<MovimentacaoEstoque> listarDesde(LocalDateTime inicio);
 
     /**
      * Lista as saídas (produção ou perda) de um pedido, na ordem em que foram registradas.

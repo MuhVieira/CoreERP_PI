@@ -13,6 +13,7 @@ import coreerp.insumo.enums.TipoMovimentacao;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -188,6 +189,11 @@ public class EstoqueInsumoServiceImpl implements EstoqueInsumoService {
     @Override
     public List<MovimentacaoEstoque> listarMovimentacoes(int idInsumo) {
         return consultar(em -> new MovimentacaoEstoqueHibernateDAO(em).listarPorInsumo(idInsumo));
+    }
+
+    @Override
+    public List<MovimentacaoEstoque> listarMovimentacoesDesde(LocalDateTime inicio) {
+        return consultar(em -> new MovimentacaoEstoqueHibernateDAO(em).listarDesde(inicio));
     }
 
     // ------------------------------------------------------------------

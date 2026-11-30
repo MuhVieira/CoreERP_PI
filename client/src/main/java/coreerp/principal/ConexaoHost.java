@@ -4,6 +4,7 @@ import coreerp.cliente.ClienteRemoto;
 import coreerp.dashboard.DashboardRemoto;
 import coreerp.entrega.EntregaRemoto;
 import coreerp.comum.Rede;
+import coreerp.fornecedor.FornecedorRemoto;
 import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.pagamento.PagamentoRemoto;
 import coreerp.parametro.ParametroRemoto;
@@ -131,6 +132,15 @@ public final class ConexaoHost {
      */
     public static DashboardRemoto dashboard() {
         return remoto(DashboardRemoto.class);
+    }
+
+    /**
+     * Os fornecedores: a lista com as compras de cada um e o cadastro.
+     *
+     * @return o contrato dos fornecedores no servidor
+     */
+    public static FornecedorRemoto fornecedores() {
+        return remoto(FornecedorRemoto.class);
     }
 
     /**

@@ -21,6 +21,10 @@ import coreerp.financeiro.remoto.FinanceiroRemotoImpl;
 import coreerp.financeiro.service.ContaPagarService;
 import coreerp.financeiro.service.ContaReceberService;
 import coreerp.financeiro.service.FluxoDeCaixaService;
+import coreerp.fornecedor.FornecedorRemoto;
+import coreerp.fornecedor.dao.FornecedorHibernateDAO;
+import coreerp.fornecedor.remoto.FornecedorRemotoImpl;
+import coreerp.fornecedor.service.FornecedorService;
 import coreerp.insumo.service.EstoqueInsumoServiceImpl;
 import coreerp.pagamento.PagamentoRemoto;
 import coreerp.pagamento.dao.PagamentoHibernateDAO;
@@ -45,6 +49,7 @@ import coreerp.usuario.UsuarioRemoto;
 import coreerp.usuario.dao.FuncionarioHibernateDAO;
 import coreerp.usuario.remoto.GestaoDeUsuariosRemotoImpl;
 import coreerp.usuario.remoto.UsuarioRemotoImpl;
+import coreerp.usuario.service.ConferenciaDePapel;
 import coreerp.usuario.service.HashDeSenha;
 import coreerp.usuario.service.UsuarioService;
 import jakarta.persistence.EntityManagerFactory;
@@ -177,12 +182,13 @@ public class AppServidor {
             servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(banco.get(), pagamentos, relogio));
             servidor.publicar(EntregaRemoto.class, criarEntregas(banco.get(), pedidos, relogio));
             servidor.publicar(DashboardRemoto.class, criarDashboard(banco.get(), relogio));
+            servidor.publicar(FornecedorRemoto.class, criarFornecedores(banco.get(), relogio));
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
             }
         } else {
-            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas e o painel não foram publicados: "
+            System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas, o painel e os fornecedores não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
     }
@@ -290,6 +296,20 @@ public class AppServidor {
                 new PagamentoHibernateDAO(fabrica)::listarPorPedido, new EntregaHibernateDAO(fabrica)::listarTodas,
                 new ProdutoHibernateDAO(fabrica)::listarTodos, despesas::pagoNoPeriodo);
         return new DashboardRemotoImpl(resultados, relogio);
+    }
+
+    /**
+     * Monta os fornecedores sobre o banco: o cadastro e as compras de cada um pelas entradas do estoque.
+     *
+     * @param banco   a persistência do servidor
+     * @param relogio de onde vem o mês corrente das compras
+     * @return a implementação pronta para publicar
+     */
+    static FornecedorRemotoImpl criarFornecedores(Persistencia banco, Clock relogio) {
+        EntityManagerFactory fabrica = banco.fabrica();
+        return new FornecedorRemotoImpl(new FornecedorService(new FornecedorHibernateDAO(fabrica)),
+                new EstoqueInsumoServiceImpl(fabrica)::listarMovimentacoesDesde,
+                new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), relogio);
     }
 
     /**

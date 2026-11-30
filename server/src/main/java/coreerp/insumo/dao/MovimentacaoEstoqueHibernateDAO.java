@@ -4,6 +4,7 @@ import jakarta.persistence.EntityManager;
 import coreerp.insumo.model.MovimentacaoEstoque;
 import coreerp.insumo.enums.TipoMovimentacao;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -33,6 +34,15 @@ public class MovimentacaoEstoqueHibernateDAO implements MovimentacaoEstoqueDAO {
                 .createQuery("SELECT m FROM MovimentacaoEstoque m WHERE m.insumo.idInsumo = :idInsumo "
                         + "ORDER BY m.dataHora DESC, m.idMovimentacao DESC", MovimentacaoEstoque.class)
                 .setParameter("idInsumo", idInsumo)
+                .getResultList();
+    }
+
+    @Override
+    public List<MovimentacaoEstoque> listarDesde(LocalDateTime inicio) {
+        return entityManager
+                .createQuery("SELECT m FROM MovimentacaoEstoque m JOIN FETCH m.insumo WHERE m.dataHora >= :inicio "
+                        + "ORDER BY m.dataHora DESC, m.idMovimentacao DESC", MovimentacaoEstoque.class)
+                .setParameter("inicio", inicio)
                 .getResultList();
     }
 
