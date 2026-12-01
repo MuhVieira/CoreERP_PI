@@ -33,6 +33,7 @@ class TelaCozinhaTest {
         assertEquals(TelaCozinha.Etapa.A_PRODUZIR, TelaCozinha.etapa(pedido(1, StatusPedido.AGUARDANDO_PAGAMENTO)));
         assertEquals(TelaCozinha.Etapa.EM_PRODUCAO, TelaCozinha.etapa(pedido(1, StatusPedido.EM_PRODUCAO)));
         assertEquals(TelaCozinha.Etapa.PRONTO, TelaCozinha.etapa(pedido(1, StatusPedido.PRONTO)));
+        assertEquals(TelaCozinha.Etapa.EM_ENTREGA, TelaCozinha.etapa(pedido(1, StatusPedido.EM_ROTA)));
     }
 
     @Test
@@ -43,8 +44,7 @@ class TelaCozinhaTest {
     }
 
     @Test
-    void pedidoEmRotaConcluidoOuCanceladoSaiDoQuadro() {
-        assertNull(TelaCozinha.etapa(pedido(1, StatusPedido.EM_ROTA)));
+    void pedidoConcluidoOuCanceladoSaiDoQuadro() {
         assertNull(TelaCozinha.etapa(pedido(1, StatusPedido.CONCLUIDO)));
         assertNull(TelaCozinha.etapa(pedido(1, StatusPedido.CANCELADO)));
     }

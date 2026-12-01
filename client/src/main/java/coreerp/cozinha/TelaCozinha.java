@@ -88,12 +88,12 @@ public class TelaCozinha extends JPanel implements Tela {
     private static final DateTimeFormatter HORA_COM_SEGUNDOS = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     /** As colunas do quadro. */
-    enum Etapa { A_PRODUZIR, EM_PRODUCAO, PRONTO }
+    enum Etapa { A_PRODUZIR, EM_PRODUCAO, PRONTO, EM_ENTREGA }
 
     private final PedidoRemoto pedidos;
     private final ImpressoraDeComanda impressora = ImpressoraDeComanda.daEstacao();
     private final List<PedidoDTO> comandas = new ArrayList<>();
-    private final JPanel quadro = new JPanel(new GridLayout(1, 3, Tema.SP_4, 0));
+    private final JPanel quadro = new JPanel(new GridLayout(1, 4, Tema.SP_4, 0));
     private final JPanel areaAlerta = new JPanel(new BorderLayout());
     private final SeloStatus data = new SeloStatus(Formatos.diaDaSemana(LocalDate.now()), SeloStatus.Tom.CINZA,
             Icone.CALENDAR);
@@ -273,6 +273,13 @@ public class TelaCozinha extends JPanel implements Tela {
         });
     }
 
+    private void concluirEntrega(PedidoDTO pedido) {
+        noServidor("Concluir entrega", () -> {
+            pedidos.concluir(pedido.id(), Sessao.idDoUsuario());
+            return null;
+        }, _ -> recarregar());
+    }
+
     private void trocarAlerta(JComponent alerta) {
         areaAlerta.removeAll();
         if (alerta != null) {
@@ -287,6 +294,7 @@ public class TelaCozinha extends JPanel implements Tela {
         quadro.add(coluna("A produzir", Etapa.A_PRODUZIR, new Color(0xFFF8EB), new Color(0x8A3B0A), new Color(0xD97706)));
         quadro.add(coluna("Em produção", Etapa.EM_PRODUCAO, new Color(0xEEF4FF), new Color(0x1E3F9E), new Color(0x2563EB)));
         quadro.add(coluna("Pronto", Etapa.PRONTO, new Color(0xF4F0FF), new Color(0x5B21B6), new Color(0x7C3AED)));
+        quadro.add(coluna("Em entrega", Etapa.EM_ENTREGA, new Color(0xECFDF5), new Color(0x065F46), new Color(0x059669)));
         quadro.revalidate();
         quadro.repaint();
     }
@@ -337,13 +345,14 @@ public class TelaCozinha extends JPanel implements Tela {
      *
      * @param pedido o pedido do servidor
      * @return a coluna, ou {@code null} se o pedido não é da cozinha agora (esperando o sinal mínimo,
-     *         em rota, concluído ou cancelado)
+     *         concluído ou cancelado)
      */
     static Etapa etapa(PedidoDTO pedido) {
         return switch (pedido.status()) {
             case AGUARDANDO_PAGAMENTO -> TelaPedidos.faltaSinal(pedido) ? null : Etapa.A_PRODUZIR;
             case EM_PRODUCAO -> Etapa.EM_PRODUCAO;
             case PRONTO -> Etapa.PRONTO;
+            case EM_ROTA -> Etapa.EM_ENTREGA;
             default -> null;
         };
     }
@@ -465,6 +474,15 @@ public class TelaCozinha extends JPanel implements Tela {
             corpo.setLayout(new BoxLayout(corpo, BoxLayout.Y_AXIS));
             corpo.setBorder(BorderFactory.createEmptyBorder(12, 16, 16, 16));
             corpo.add(Blocos.texto(pedido.cliente(), Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2));
+            if (etapa == Etapa.EM_ENTREGA && (pedido.endereco() != null || pedido.bairro() != null)) {
+                String destino = pedido.endereco() != null && !pedido.endereco().isBlank()
+                        ? (pedido.bairro() != null && !pedido.bairro().isBlank()
+                                ? pedido.endereco() + " · " + pedido.bairro()
+                                : pedido.endereco())
+                        : pedido.bairro();
+                corpo.add(Box.createVerticalStrut(4));
+                corpo.add(Blocos.texto(destino, Tema.Peso.MEDIO, Tema.FS_PEQUENO, new Color(0x065F46)));
+            }
             for (ItemPedidoDTO item : pedido.itens()) {
                 corpo.add(Box.createVerticalStrut(6));
                 corpo.add(Blocos.texto(linhaDoItem(item), Tema.Peso.SEMINEGRITO, 19f, Tema.TEXTO_1));
@@ -514,6 +532,19 @@ public class TelaCozinha extends JPanel implements Tela {
                             Tema.TEXTO_2);
                     b.setEnabled(false);
                     b.setToolTipText("O pedido de retirada é concluído no balcão, pela tela de Pedidos.");
+                    yield b;
+                }
+                case EM_ENTREGA -> {
+                    if (pedido.saldoDevedor().signum() <= 0) {
+                        JButton b = new BotaoCozinha("Concluir entrega", Icone.CHECK, new Color(0x059669), Color.WHITE);
+                        b.addActionListener(_ -> concluirEntrega(pedido));
+                        yield b;
+                    }
+                    JButton b = new BotaoCozinha("Aguardando quitação", Icone.BIKE, new Color(0xD1FAE5),
+                            new Color(0x065F46));
+                    b.setEnabled(false);
+                    b.setToolTipText("Saldo devedor de " + Formatos.moeda(pedido.saldoDevedor())
+                            + ": quite ou conclua com exceção pela tela de Pedidos.");
                     yield b;
                 }
             };
