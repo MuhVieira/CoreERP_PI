@@ -25,7 +25,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -104,6 +106,29 @@ class ContaReceberPelosPedidosDAOTest {
         assertEquals(FormaPagamento.CARTAO_DEBITO, doPedido.get(1).getFormaPagamento());
         assertEquals(SituacaoConta.PAGA, quitada.getSituacao());
         assertEquals(SituacaoConta.PAGA, dao.buscarPorId(bolo.getIdPedido()).getSituacao());
+    }
+
+    @Test
+    void contaDoPedidoDeEntregaSomaATaxaDeEntregaCobrada() {
+        Map<Integer, BigDecimal> taxas = new HashMap<>();
+        Clock relogio = Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO);
+        PagamentoService comEntregas = new PagamentoService(pagamentosDAO, pedidos, TaxasDePagamento::padrao,
+                taxas::get, relogio);
+        ContaReceberPelosPedidosDAO comTaxa = new ContaReceberPelosPedidosDAO(pedidos::listarPedidos,
+                pagamentosDAO::listarTodos,
+                (idPedido, valor, forma, tipo) -> comEntregas.registrar(idPedido, valor, forma, tipo, null),
+                taxas::get);
+        Pedido bolo = pedido("Ana Paula Ribeiro", "180.00", AGORA.plusDays(2), null);
+        Pedido torta = pedido("Carlos Menezes", "95.00", AGORA.plusDays(1), null);
+        taxas.put(bolo.getIdPedido(), new BigDecimal("15.00"));
+
+        assertEquals(new BigDecimal("195.00"), comTaxa.buscarPorPedido(bolo.getIdPedido()).getSaldo());
+        assertEquals(new BigDecimal("95.00"), comTaxa.buscarPorPedido(torta.getIdPedido()).getSaldo());
+
+        ContaReceber quitada = new ContaReceberService(comTaxa, relogio)
+                .registrarRecebimento(bolo.getIdPedido(), new BigDecimal("195.00"), "Pix");
+        assertEquals(SituacaoConta.PAGA, quitada.getSituacao());
+        assertEquals(TipoPagamento.INTEGRAL, pagamentosDAO.listarPorPedido(bolo.getIdPedido()).get(0).getTipoPagamento());
     }
 
     @Test

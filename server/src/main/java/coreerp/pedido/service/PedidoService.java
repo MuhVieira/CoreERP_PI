@@ -50,6 +50,7 @@ public class PedidoService {
     private final ProducaoDoPedido producao;
     private final Supplier<ParametrosDoPedido> parametros;
     private final IntSupplier capacidadeDiaria;
+    private final TaxaDeEntregaDoPedido taxaDeEntrega;
     private final FuncionarioDAO funcionarios;
     private final Clock relogio;
 
@@ -99,11 +100,32 @@ public class PedidoService {
     public PedidoService(PedidoDAO dao, PagamentosDoPedido pagamentos, ProducaoDoPedido producao,
                          Supplier<ParametrosDoPedido> parametros, IntSupplier capacidadeDiaria,
                          FuncionarioDAO funcionarios, Clock relogio) {
+        this(dao, pagamentos, producao, parametros, capacidadeDiaria, TaxaDeEntregaDoPedido.NENHUMA, funcionarios,
+                relogio);
+    }
+
+    /**
+     * Cria o service de pedidos com os parâmetros, a capacidade diária da cozinha e a taxa de entrega
+     * cobrada de cada pedido, que entra no saldo devedor (RN04).
+     *
+     * @param dao              onde os pedidos são gravados
+     * @param pagamentos       a consulta dos pagamentos de cada pedido
+     * @param producao         a baixa e a perda de estoque dos pedidos
+     * @param parametros       de onde vêm os parâmetros atuais
+     * @param capacidadeDiaria quantas encomendas a cozinha aceita para o mesmo dia; {@code 0} é sem limite
+     * @param taxaDeEntrega    a taxa de entrega cobrada de cada pedido (M07)
+     * @param funcionarios     de onde vem o papel de quem autoriza a exceção de saldo
+     * @param relogio          o relógio usado na data e hora do pedido e da exceção de saldo
+     */
+    public PedidoService(PedidoDAO dao, PagamentosDoPedido pagamentos, ProducaoDoPedido producao,
+                         Supplier<ParametrosDoPedido> parametros, IntSupplier capacidadeDiaria,
+                         TaxaDeEntregaDoPedido taxaDeEntrega, FuncionarioDAO funcionarios, Clock relogio) {
         this.dao = dao;
         this.pagamentos = pagamentos;
         this.producao = producao;
         this.parametros = parametros;
         this.capacidadeDiaria = capacidadeDiaria;
+        this.taxaDeEntrega = taxaDeEntrega;
         this.funcionarios = funcionarios;
         this.relogio = relogio;
     }
@@ -253,7 +275,8 @@ public class PedidoService {
     }
 
     /**
-     * Calcula o saldo devedor do pedido: o total menos os pagamentos registrados (RN04, RF07).
+     * Calcula o saldo devedor do pedido (RN04, RF07): o total dos itens mais a taxa de entrega
+     * cobrada do cliente (RF08), menos os pagamentos registrados.
      *
      * @param idPedido o identificador do pedido
      * @return o saldo, com 2 casas; {@code 0.00} se o pedido estiver quitado ou cancelado (o pedido
@@ -273,6 +296,17 @@ public class PedidoService {
      */
     public BigDecimal calcularSaldoDevedor(Pedido pedido) {
         return saldoDe(pedido);
+    }
+
+    /**
+     * Devolve a taxa de entrega cobrada do cliente no pedido (RF08), registrada na saída para entrega.
+     *
+     * @param pedido o pedido
+     * @return a taxa, com 2 casas; {@code 0.00} antes da saída e nos pedidos de retirada
+     */
+    public BigDecimal calcularTaxaDeEntrega(Pedido pedido) {
+        BigDecimal taxa = taxaDeEntrega.taxaDe(pedido.getIdPedido());
+        return taxa == null ? ZERO : taxa.setScale(2, RoundingMode.HALF_UP);
     }
 
     /**
@@ -493,6 +527,7 @@ public class PedidoService {
             return ZERO;
         }
         BigDecimal saldo = pedido.calcularTotal()
+                .add(calcularTaxaDeEntrega(pedido))
                 .subtract(pagamentos.totalPago(pedido.getIdPedido()))
                 .setScale(2, RoundingMode.HALF_UP);
         return saldo.signum() > 0 ? saldo : ZERO;

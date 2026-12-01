@@ -10,6 +10,7 @@ import coreerp.pedido.FormaEntrega;
 import coreerp.pedido.StatusPedido;
 import coreerp.pedido.TipoPedido;
 import coreerp.pedido.model.Pedido;
+import coreerp.pedido.service.TaxaDeEntregaDoPedido;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -22,7 +23,8 @@ import java.util.stream.Collectors;
 
 /**
  * As contas a receber montadas a partir dos pedidos e dos pagamentos gravados (RF04): cada pedido é
- * uma conta, com o número do pedido, o total dos itens e os pagamentos registrados.
+ * uma conta, com o número do pedido, o total dos itens mais a taxa de entrega cobrada do cliente
+ * (RF08) e os pagamentos registrados.
  *
  * <p>Não há tabela própria: a conta nasce com o pedido e muda com os pagamentos, então nada fica
  * duplicado. Por isso {@link #salvar} recusa conta avulsa. Um valor recebido pela tela do Financeiro
@@ -49,6 +51,7 @@ public class ContaReceberPelosPedidosDAO implements ContaReceberDAO {
     private final Supplier<List<Pedido>> pedidos;
     private final Supplier<List<Pagamento>> pagamentos;
     private final RegistroDeRecebimento registro;
+    private final TaxaDeEntregaDoPedido taxaDeEntrega;
 
     /**
      * Cria o DAO sobre os pedidos e os pagamentos gravados.
@@ -59,9 +62,24 @@ public class ContaReceberPelosPedidosDAO implements ContaReceberDAO {
      */
     public ContaReceberPelosPedidosDAO(Supplier<List<Pedido>> pedidos, Supplier<List<Pagamento>> pagamentos,
                                        RegistroDeRecebimento registro) {
+        this(pedidos, pagamentos, registro, TaxaDeEntregaDoPedido.NENHUMA);
+    }
+
+    /**
+     * Cria o DAO sobre os pedidos e os pagamentos gravados, com a taxa de entrega de cada pedido
+     * somada ao valor da conta.
+     *
+     * @param pedidos       de onde vêm os pedidos, lidos a cada consulta
+     * @param pagamentos    de onde vêm os pagamentos, lidos a cada consulta
+     * @param registro      como gravar um valor recebido pela tela do Financeiro
+     * @param taxaDeEntrega a taxa de entrega cobrada de cada pedido (M07)
+     */
+    public ContaReceberPelosPedidosDAO(Supplier<List<Pedido>> pedidos, Supplier<List<Pagamento>> pagamentos,
+                                       RegistroDeRecebimento registro, TaxaDeEntregaDoPedido taxaDeEntrega) {
         this.pedidos = pedidos;
         this.pagamentos = pagamentos;
         this.registro = registro;
+        this.taxaDeEntrega = taxaDeEntrega;
     }
 
     /**
@@ -128,11 +146,16 @@ public class ContaReceberPelosPedidosDAO implements ContaReceberDAO {
                             p.getFormaPagamento().getNomeExibicao()))
                     .toList();
             contas.add(ContaReceber.doPedido(pedido.getIdPedido(), pedido.getCliente().getNome(), descricao(pedido),
-                    pedido.calcularTotal(), vencimento(pedido), recebidos,
+                    valorDaConta(pedido), vencimento(pedido), recebidos,
                     pedido.getStatusPedido() == StatusPedido.CANCELADO));
         }
         contas.sort(Comparator.comparing(ContaReceber::getVencimento).thenComparingLong(ContaReceber::getId));
         return contas;
+    }
+
+    private BigDecimal valorDaConta(Pedido pedido) {
+        BigDecimal taxa = taxaDeEntrega.taxaDe(pedido.getIdPedido());
+        return taxa == null ? pedido.calcularTotal() : pedido.calcularTotal().add(taxa);
     }
 
     /**

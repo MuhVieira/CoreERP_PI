@@ -5,6 +5,7 @@ import coreerp.dashboard.remoto.DashboardRemotoImpl;
 import coreerp.dashboard.service.ResultadoService;
 import coreerp.entrega.EntregaRemoto;
 import coreerp.entrega.dao.EntregaHibernateDAO;
+import coreerp.entrega.model.Entrega;
 import coreerp.entrega.remoto.EntregaRemotoImpl;
 import coreerp.entrega.service.EntregaService;
 import coreerp.cliente.ClienteRemoto;
@@ -62,6 +63,7 @@ import coreerp.pedido.dao.PedidoHibernateDAO;
 import coreerp.pedido.remoto.PedidoRemotoImpl;
 import coreerp.pedido.service.PedidoService;
 import coreerp.pedido.service.ProducaoPelaFichaTecnica;
+import coreerp.pedido.service.TaxaDeEntregaDoPedido;
 import coreerp.producao.service.BaixaEstoqueService;
 import coreerp.produto.ProdutoRemoto;
 import coreerp.produto.dao.ProdutoHibernateDAO;
@@ -303,7 +305,22 @@ public class AppServidor {
     static PagamentoService criarPagamentos(Persistencia banco, ParametroService parametros, Clock relogio) {
         EntityManagerFactory fabrica = banco.fabrica();
         return new PagamentoService(new PagamentoHibernateDAO(fabrica), new PedidoHibernateDAO(fabrica),
-                parametros::taxasDePagamento, relogio);
+                parametros::taxasDePagamento, taxaDeEntrega(fabrica), relogio);
+    }
+
+    /**
+     * A taxa de entrega cobrada de cada pedido, lida da entrega gravada (M07), para o saldo devedor
+     * (RN04) e a conta a receber (RF04).
+     *
+     * @param fabrica a fábrica de {@code EntityManager} do banco
+     * @return a consulta da taxa; zero para o pedido sem entrega registrada
+     */
+    static TaxaDeEntregaDoPedido taxaDeEntrega(EntityManagerFactory fabrica) {
+        EntregaHibernateDAO entregas = new EntregaHibernateDAO(fabrica);
+        return idPedido -> {
+            Entrega entrega = entregas.buscarPorPedido(idPedido);
+            return entrega == null ? BigDecimal.ZERO : entrega.getTaxaCobradaCliente();
+        };
     }
 
     /**
@@ -336,8 +353,8 @@ public class AppServidor {
         ProducaoPelaFichaTecnica producao = new ProducaoPelaFichaTecnica(new ProdutoHibernateDAO(fabrica),
                 new BaixaEstoqueService(new EstoqueInsumoServiceImpl(fabrica)));
         return new PedidoService(new PedidoHibernateDAO(fabrica), pagamentos, producao,
-                parametros::parametrosDoPedido, parametros::capacidadeDiaria, new FuncionarioHibernateDAO(fabrica),
-                relogio);
+                parametros::parametrosDoPedido, parametros::capacidadeDiaria, taxaDeEntrega(fabrica),
+                new FuncionarioHibernateDAO(fabrica), relogio);
     }
 
     /**
@@ -641,7 +658,8 @@ public class AppServidor {
         ContaPagarDAO contasPagar = new ContaPagarHibernateDAO(fabrica);
         ContaReceberDAO contasReceber = new ContaReceberPelosPedidosDAO(new PedidoHibernateDAO(fabrica)::listarPedidos,
                 new PagamentoHibernateDAO(fabrica)::listarTodos,
-                (idPedido, valor, forma, tipo) -> pagamentos.registrar(idPedido, valor, forma, tipo, null));
+                (idPedido, valor, forma, tipo) -> pagamentos.registrar(idPedido, valor, forma, tipo, null),
+                taxaDeEntrega(fabrica));
         return new FinanceiroRemotoImpl(
                 new ContaPagarService(contasPagar, new FuncionarioHibernateDAO(fabrica), relogio),
                 new ContaReceberService(contasReceber, relogio),

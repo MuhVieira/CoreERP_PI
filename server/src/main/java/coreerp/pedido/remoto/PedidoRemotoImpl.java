@@ -190,7 +190,8 @@ public class PedidoRemotoImpl implements PedidoRemoto {
         return new PedidoDTO(pedido.getIdPedido(), cliente.getIdCliente(), cliente.getNome(), primeiroTelefone(cliente),
                 pedido.getDataHoraPedido(), pedido.getDataHoraEntrega(), pedido.getTipoPedido(), pedido.getFormaEntrega(), pedido.getStatusPedido(),
                 endereco == null ? null : porExtenso(endereco), endereco == null ? null : endereco.getBairro(),
-                pedido.getObservacoes(), itens, pedido.calcularTotal(), pagamentos.totalPago(pedido.getIdPedido()),
+                pedido.getObservacoes(), itens, pedido.calcularTotal(), pedidos.calcularTaxaDeEntrega(pedido),
+                pagamentos.totalPago(pedido.getIdPedido()),
                 pedidos.calcularSaldoDevedor(pedido), pedidos.calcularSinalMinimo(pedido));
     }
 

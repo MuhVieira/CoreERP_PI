@@ -312,6 +312,10 @@ public class TelaDetalhePedido extends JPanel {
         c.add(Blocos.tituloCartao("Pagamentos"));
         c.add(Box.createVerticalStrut(Tema.SP_4));
         c.add(Blocos.linhaValor("Total do pedido", Formatos.moeda(pedido.total()), false));
+        if (pedido.taxaDeEntrega().signum() > 0) {
+            c.add(Box.createVerticalStrut(Tema.SP_2));
+            c.add(Blocos.linhaValor("Taxa de entrega", Formatos.moeda(pedido.taxaDeEntrega()), false));
+        }
         if (!pagamentosCarregados) {
             c.add(Box.createVerticalStrut(Tema.SP_3));
             c.add(Blocos.texto(falha == null ? "Buscando os pagamentos..." : "Pagamentos indisponíveis sem o servidor.",

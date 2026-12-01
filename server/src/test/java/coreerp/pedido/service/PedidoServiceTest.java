@@ -22,7 +22,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -342,6 +344,31 @@ class PedidoServiceTest {
         assertEquals(StatusPedido.EM_ROTA, pedido.getStatusPedido());
 
         service.concluir(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario());
+        assertEquals(StatusPedido.CONCLUIDO, pedido.getStatusPedido());
+    }
+
+    @Test
+    void taxaDeEntregaEntraNoSaldoEPrecisaSerPagaParaConcluir() {
+        Map<Integer, BigDecimal> taxas = new HashMap<>();
+        PedidoService comEntregas = new PedidoService(dao, pagamentos, producao,
+                () -> new ParametrosDoPedido(new BigDecimal("50"), new BigDecimal("500.00")), () -> 0,
+                id -> taxas.getOrDefault(id, BigDecimal.ZERO), usuarios.dao,
+                Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO));
+        Pedido pedido = registradoPronto(FormaEntrega.ENTREGA);
+        pagamentos.pagar(pedido.getIdPedido(), "80.00");
+        assertEquals(new BigDecimal("0.00"), comEntregas.calcularSaldoDevedor(pedido.getIdPedido()));
+
+        comEntregas.sairParaEntrega(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario());
+        taxas.put(pedido.getIdPedido(), new BigDecimal("12.5"));
+
+        assertEquals(new BigDecimal("12.50"), comEntregas.calcularTaxaDeEntrega(pedido));
+        assertEquals(new BigDecimal("12.50"), comEntregas.calcularSaldoDevedor(pedido.getIdPedido()));
+        assertThrows(RegraDeNegocioException.class,
+                () -> comEntregas.concluir(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario()));
+        assertEquals(StatusPedido.EM_ROTA, pedido.getStatusPedido());
+
+        pagamentos.pagar(pedido.getIdPedido(), "12.50");
+        comEntregas.concluir(pedido.getIdPedido(), usuarios.lucas.getIdFuncionario());
         assertEquals(StatusPedido.CONCLUIDO, pedido.getStatusPedido());
     }
 

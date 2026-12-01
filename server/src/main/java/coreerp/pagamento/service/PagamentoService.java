@@ -9,6 +9,7 @@ import coreerp.pedido.dao.PedidoDAO;
 import coreerp.pedido.StatusPedido;
 import coreerp.pedido.model.Pedido;
 import coreerp.pedido.service.PagamentosDoPedido;
+import coreerp.pedido.service.TaxaDeEntregaDoPedido;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -23,8 +24,9 @@ import java.util.function.Supplier;
  * total pago de cada pedido, que o {@code PedidoService} usa no sinal (RN02) e no saldo (RN04).
  *
  * <p>É a implementação de verdade do {@link PagamentosDoPedido}. O saldo devedor é o total dos
- * itens do pedido menos os valores pagos, sem descontar as taxas: a taxa é custo da loja, não
- * dívida do cliente (RN04, RN05).</p>
+ * itens do pedido mais a taxa de entrega cobrada do cliente (RF08), menos os valores pagos, sem
+ * descontar as taxas da forma de pagamento: essa taxa é custo da loja, não dívida do cliente
+ * (RN04, RN05).</p>
  *
  * <p>O tipo do pagamento precisa combinar com o valor: {@link TipoPagamento#INTEGRAL} paga o total
  * de uma vez, sem pagamento anterior; {@link TipoPagamento#QUITACAO} paga o que falta depois de um
@@ -38,6 +40,7 @@ public class PagamentoService implements PagamentosDoPedido {
     private final PagamentoDAO dao;
     private final PedidoDAO pedidos;
     private final Supplier<TaxasDePagamento> taxas;
+    private final TaxaDeEntregaDoPedido taxaDeEntrega;
     private final Clock relogio;
 
     /**
@@ -62,9 +65,25 @@ public class PagamentoService implements PagamentosDoPedido {
      * @param relogio o relógio usado quando o pagamento é registrado sem data e hora
      */
     public PagamentoService(PagamentoDAO dao, PedidoDAO pedidos, Supplier<TaxasDePagamento> taxas, Clock relogio) {
+        this(dao, pedidos, taxas, TaxaDeEntregaDoPedido.NENHUMA, relogio);
+    }
+
+    /**
+     * Cria o service de pagamentos com as taxas configuráveis e a taxa de entrega cobrada de cada
+     * pedido, que entra no saldo devedor (RN04).
+     *
+     * @param dao           onde os pagamentos são gravados
+     * @param pedidos       onde os pedidos são lidos, para conferir o status e o saldo
+     * @param taxas         de onde vem o percentual da taxa de cada forma de pagamento
+     * @param taxaDeEntrega a taxa de entrega cobrada de cada pedido (M07)
+     * @param relogio       o relógio usado quando o pagamento é registrado sem data e hora
+     */
+    public PagamentoService(PagamentoDAO dao, PedidoDAO pedidos, Supplier<TaxasDePagamento> taxas,
+                            TaxaDeEntregaDoPedido taxaDeEntrega, Clock relogio) {
         this.dao = dao;
         this.pedidos = pedidos;
         this.taxas = taxas;
+        this.taxaDeEntrega = taxaDeEntrega;
         this.relogio = relogio;
     }
 
@@ -181,8 +200,12 @@ public class PagamentoService implements PagamentosDoPedido {
         return total;
     }
 
-    private static BigDecimal saldoDe(Pedido pedido, BigDecimal pago) {
-        BigDecimal saldo = pedido.calcularTotal().subtract(pago).setScale(2, RoundingMode.HALF_UP);
+    private BigDecimal saldoDe(Pedido pedido, BigDecimal pago) {
+        BigDecimal taxa = taxaDeEntrega.taxaDe(pedido.getIdPedido());
+        BigDecimal saldo = pedido.calcularTotal()
+                .add(taxa == null ? ZERO : taxa)
+                .subtract(pago)
+                .setScale(2, RoundingMode.HALF_UP);
         return saldo.signum() > 0 ? saldo : ZERO;
     }
 

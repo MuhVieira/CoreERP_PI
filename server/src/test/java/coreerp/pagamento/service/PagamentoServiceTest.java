@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -46,6 +47,8 @@ class PagamentoServiceTest {
     private PagamentoEmMemoriaDAO dao;
     private PagamentoService service;
     private PedidoService pedidos;
+    private PedidoEmMemoriaDAO pedidoDAO;
+    private Clock relogio;
     private final CenarioDeUsuarios usuarios = new CenarioDeUsuarios();
 
     private static final ProducaoDoPedido PRODUCAO_SEM_FALTAS = new ProducaoDoPedido() {
@@ -68,8 +71,8 @@ class PagamentoServiceTest {
     void prepararDados() {
         Map<FormaPagamento, BigDecimal> percentuais = new EnumMap<>(TaxasDePagamento.padrao().percentuais());
         percentuais.put(FormaPagamento.CARTAO_DEBITO, new BigDecimal("2"));
-        Clock relogio = Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO);
-        PedidoEmMemoriaDAO pedidoDAO = new PedidoEmMemoriaDAO();
+        relogio = Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO);
+        pedidoDAO = new PedidoEmMemoriaDAO();
         dao = new PagamentoEmMemoriaDAO();
         service = new PagamentoService(dao, pedidoDAO, new TaxasDePagamento(percentuais), relogio);
         pedidos = new PedidoService(pedidoDAO, service, PRODUCAO_SEM_FALTAS,
@@ -151,6 +154,24 @@ class PagamentoServiceTest {
                 TipoPagamento.INTEGRAL, ontem);
 
         assertEquals(ontem, pagamento.getDataHoraPagamento());
+    }
+
+    @Test
+    void taxaDeEntregaEntraNoSaldoEQuitaComOPagamentoDela() {
+        Map<Integer, BigDecimal> taxas = new HashMap<>();
+        PagamentoService comEntregas = new PagamentoService(dao, pedidoDAO, () -> TaxasDePagamento.padrao(),
+                id -> taxas.getOrDefault(id, BigDecimal.ZERO), relogio);
+        int id = pedidoDe(TipoPedido.BALCAO, "89.90");
+        comEntregas.registrar(id, new BigDecimal("89.90"), FormaPagamento.PIX, TipoPagamento.INTEGRAL, null);
+        taxas.put(id, new BigDecimal("10.00"));
+
+        assertThrows(RegraDeNegocioException.class, () -> comEntregas.registrar(id, new BigDecimal("10.01"),
+                FormaPagamento.PIX, TipoPagamento.QUITACAO, null));
+        comEntregas.registrar(id, new BigDecimal("10.00"), FormaPagamento.DINHEIRO, TipoPagamento.QUITACAO, null);
+
+        assertEquals(new BigDecimal("99.90"), comEntregas.totalPago(id));
+        assertThrows(RegraDeNegocioException.class, () -> comEntregas.registrar(id, new BigDecimal("1.00"),
+                FormaPagamento.PIX, TipoPagamento.QUITACAO, null));
     }
 
     @Test
