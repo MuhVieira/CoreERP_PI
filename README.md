@@ -151,7 +151,7 @@ O banco de referência é o `server/src/main/resources/banco/01_schema.sql`, que
    ```
    O `PersistenciaPostgresTest` falha com `Schema-validation: missing column [...] in table [...]` se o mapeamento não bater com o banco. Sem o `-Dcoreerp.banco.testar=true`, esses testes são pulados (`Skipped`), para quem não tem o PostgreSQL instalado.
 
-Entidades no `persistence.xml` hoje: `Insumo`, `MovimentacaoEstoque`, `Produto`, `ItemReceita`, `Fornecedor`, `TelefoneFornecedor`, `Cliente`, `Endereco`, `TelefoneCliente`, `Pedido`, `ItemPedido`, `Pagamento`, `Setor`, `Cargo`, `Funcionario`, `LogAuditoria`, `ContaPagar` (tabela `despesa`) e `Entrega`. A `Personalizacao` não é entidade: o `01_schema.sql` não tem tabela para ela, e ela entra no `item_pedido` como preço (`preco_venda`) e texto (`observacao_restricao`).
+Classes no `persistence.xml` hoje: `Insumo`, `MovimentacaoEstoque`, `Produto`, `ItemReceita` (tabela `receita`), `Adicional`, `Fornecedor`, `TelefoneFornecedor`, `Cliente`, `Endereco`, `TelefoneCliente`, `Pedido`, `ItemPedido`, `Personalizacao` (tabela `personalizacao_item`), `Pagamento`, `Setor`, `Cargo`, `Funcionario`, `TelefoneFuncionario`, `LogAuditoria`, `ContaPagar` (tabela `despesa`) e `Entrega`. A `ItemReceita` e a `Personalizacao` não são entidades com identificador próprio: são gravadas junto com o produto e com o item do pedido. A personalização (RN07) guarda o ingrediente acrescentado, com o preço da época já somado no `preco_venda`, ou o tirado da ficha, sem custo; o `adicional` é o cardápio de onde vem a porção e o preço do que é acrescentado.
 
 ---
 
@@ -329,7 +329,7 @@ CREATE DATABASE sabor_magia OWNER erpcore_user;
 psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 -f server/src/main/resources/banco/01_schema.sql && psql -h localhost -U erpcore_user -d sabor_magia -v ON_ERROR_STOP=1 -f server/src/main/resources/banco/03_dados.sql
 ```
 
-No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\18\bin` (troque o 18 pela sua versão): coloque essa pasta no `PATH` ou rode o comando pelo **Git Bash** com o caminho completo. Para começar do zero, rode antes o `server/src/main/resources/banco/00_reset.sql` do mesmo jeito. Conferir: `psql -h localhost -U erpcore_user -d sabor_magia -c '\dt'` precisa listar 20 tabelas.
+No Windows, o `psql` fica em `C:\Program Files\PostgreSQL\18\bin` (troque o 18 pela sua versão): coloque essa pasta no `PATH` ou rode o comando pelo **Git Bash** com o caminho completo. Para começar do zero, rode antes o `server/src/main/resources/banco/00_reset.sql` do mesmo jeito. Conferir: `psql -h localhost -U erpcore_user -d sabor_magia -c '\dt'` precisa listar 22 tabelas.
 
 ### Primeiro Super Admin
 
@@ -361,6 +361,8 @@ Funcionários novos entram pelo menu **RH › Cadastrar funcionário** (ou por *
 Num banco antigo, carregado antes da v13.4.1, os funcionários vêm com papéis antigos (`PRODUCAO`, `GERENTE`...) e aparecem como **Sem papel válido**. Recarregue o banco do zero (`00_reset.sql`, `01_schema.sql` e `03_dados.sql`, como acima) e defina a senha do Lucas de novo.
 
 **Na v15.0.0 o schema mudou** (`pedido.data_hora_entrega` e as colunas novas da `despesa`): um banco carregado antes dela não abre o servidor (`Schema-validation: missing column`). Recarregue do zero, como acima, e defina as senhas de novo.
+
+**Na v15.5.0 entraram as tabelas `adicional` e `personalizacao_item`** (RN07): um banco carregado antes dela não abre o servidor (`Schema-validation: missing table`). Recarregue do zero, como acima, ou, para manter os dados, rode no `psql` só os dois `CREATE TABLE` delas e o índice `idx_personalizacao_insumo`, copiados do `01_schema.sql`, e o `INSERT INTO adicional` do `03_dados.sql`.
 
 ### Cópia de segurança
 
