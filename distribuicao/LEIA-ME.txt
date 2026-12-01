@@ -32,10 +32,17 @@ confira se o PostgreSQL está ligado, o nome do banco e a senha.
 3. Estações (balcão e cozinha)
 ------------------------------
 
-1. Abra o rodar-estacao.bat (Windows) ou rode "bash rodar-estacao.sh" (Linux).
-2. Digite o IP do servidor anotado no item 2. Na mesma máquina do servidor, só Enter.
+1. Libere a porta 1100 no firewall (só na primeira vez). É por ela que o servidor avisa a
+   estação quando outra estação grava algo, e a tela se atualiza sozinha.
+   Windows, no PowerShell como administrador:
+     netsh advfirewall firewall add rule name="CoreERP estacao" dir=in action=allow protocol=TCP localport=1100
+   Linux com ufw:
+     sudo ufw allow 1100/tcp
+   Sem isso a estação funciona, mas só atualiza a tela ao trocar de módulo.
+2. Abra o rodar-estacao.bat (Windows) ou rode "bash rodar-estacao.sh" (Linux).
+3. Digite o IP do servidor anotado no item 2. Na mesma máquina do servidor, só Enter.
    Também dá para passar o IP direto: rodar-estacao.bat 192.168.0.10
-3. Entre com o usuário e a senha do funcionário.
+4. Entre com o usuário e a senha do funcionário.
 
 
 4. Banco de dados (primeira vez, no computador do servidor)
@@ -68,4 +75,7 @@ Para passar opções do Java aos scripts, defina a variável COREERP_OPCOES ante
 Exemplos (no cmd do Windows):
   set COREERP_OPCOES=-Dcoreerp.zoom=2              estação com as telas em 2x
   set COREERP_OPCOES=-Dcoreerp.porta=1199          trocar a porta (a mesma nos dois lados)
+  set COREERP_OPCOES=-Djava.rmi.server.hostname=192.168.0.11
+                                                   IP certo da estação, se ela não atualizar
+                                                   sozinha e tiver VPN ou máquina virtual
 A lista completa está no README.md do projeto, seção 4.

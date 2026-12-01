@@ -104,6 +104,10 @@ Onde fica cada peça:
 | `XxxRemotoImpl` | `server/.../<módulo>/remoto/` | Recebe a chamada, converte DTO ↔ entidade e chama o service do módulo |
 | `ConexaoHost` | `client/.../principal/` | Um método por módulo: é aqui que as telas pegam os contratos |
 | `RemotoSobDemanda` | `client/.../principal/` | Procura o servidor na hora da chamada e reconecta se ele for reiniciado |
+| `TipoMudanca`, `OuvinteDeMudancas`, `NotificacaoRemoto` | `shared/.../comum/` | Os avisos de mudança: a área que mudou, o callback que cada estação exporta e a inscrição no servidor |
+| `CentralDeNotificacoes` | `server/.../servidor/` | Guarda as estações inscritas e avisa cada uma numa thread separada; a estação que não responde sai da lista |
+| `NotificadorDeMudancas` | `server/.../servidor/` | Envolve os contratos publicados e avisa depois de cada gravação que deu certo (`listar*`, `buscar*`, `verificar*` e `conferir*` são leitura e não avisam) |
+| `AssinaturaDeMudancas` | `client/.../principal/` | Exporta o callback da estação na porta 1100, se inscreve no servidor e renova a inscrição a cada 30 segundos (volta sozinha se o servidor reiniciar) |
 
 Andamento da base técnica:
 
@@ -111,8 +115,8 @@ Andamento da base técnica:
 | :--- | :--- | :--- |
 | 1 | Login pela rede (ainda sem banco) | ✅ |
 | 2 | Banco no servidor: um `EntityManagerFactory` e uma transação por chamada | ✅ |
-| 3 | Avisos do servidor para as estações (callback) | a fazer; enquanto isso, a Cozinha busca os pedidos de novo a cada 10 segundos |
-| 4 | Contratos dos módulos do MVP | em andamento: pedidos, pagamentos, parâmetros, produtos (leitura), funcionários (RH), clientes, financeiro, entregas e painel ✅; falta insumos |
+| 3 | Avisos do servidor para as estações (callback) | ✅ a tela aberta recarrega sozinha quando outra estação grava algo daquela área (`AreaLogada.moduloInteressado`); o Novo pedido não é interrompido, e a Cozinha continua buscando a cada 10 segundos se o aviso não chegar |
+| 4 | Contratos dos módulos do MVP | ✅ |
 | 5 | `.jar` e scripts para rodar sem o IntelliJ | ✅ ([Rodar sem o IntelliJ](#rodar-sem-o-intellij)) |
 
 ### Ligar o seu módulo na rede
@@ -232,7 +236,7 @@ Servidor do CoreERP no ar.
   Banco:  PostgreSQL 18.6 em jdbc:postgresql://localhost:5432/sabor_magia (usuário erpcore_user, senha do arquivo de senhas)
   Parâmetros: /home/loja/.coreerp/parametros.properties
   Cópias: /home/loja/CoreERP/copias, todo dia às 02:00 (a próxima em 6 h 12 min)
-  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, PedidoRemoto, PagamentoRemoto, ParametroRemoto, ProdutoRemoto, ClienteRemoto, FinanceiroRemoto, EntregaRemoto, DashboardRemoto, FornecedorRemoto, InsumoRemoto, ComprasRemoto, ImportacaoRemoto, RelatorioRemoto, FiscalRemoto, LgpdRemoto, BackupRemoto
+  Módulos: UsuarioRemoto, GestaoDeUsuariosRemoto, PedidoRemoto, PagamentoRemoto, ParametroRemoto, ProdutoRemoto, ClienteRemoto, FinanceiroRemoto, EntregaRemoto, DashboardRemoto, FornecedorRemoto, InsumoRemoto, ComprasRemoto, ImportacaoRemoto, RelatorioRemoto, FiscalRemoto, LgpdRemoto, BackupRemoto, NotificacaoRemoto
 Nas estações: -Dcoreerp.servidor=192.168.0.10
 ```
 
@@ -245,6 +249,7 @@ O login confere os funcionários da tabela `funcionario`. O `03_dados.sql` traz 
 1. Na máquina do servidor, libere a porta **1099** (TCP, entrada) no firewall:
    - Windows (PowerShell como administrador): `netsh advfirewall firewall add rule name="CoreERP servidor" dir=in action=allow protocol=TCP localport=1099`
    - Linux com ufw: `sudo ufw allow 1099/tcp`
+   - Em cada estação, libere a porta **1100** do mesmo jeito (`localport=1100`, `sudo ufw allow 1100/tcp`): é por ela que o servidor avisa a estação de que algo mudou. Sem ela, a estação funciona, mas só atualiza a tela ao trocar de módulo (a Cozinha, a cada 10 segundos)
 2. Rode o `AppServidor` e anote o IP que aparece no console.
 3. Na estação, no IntelliJ: **Run > Edit Configurations > AppCliente > Modify options > Add VM options** e coloque `-Dcoreerp.servidor=IP_DO_SERVIDOR`.
 4. Rode o `AppCliente` e faça o login.
@@ -255,8 +260,9 @@ As opções aceitas:
 | :--- | :--- | :--- |
 | `-Dcoreerp.servidor=192.168.0.10` | estação | IP do servidor (padrão: `localhost`) |
 | `-Dcoreerp.porta=1099` | os dois | Trocar a porta (tem que ser a mesma nos dois lados) |
+| `-Dcoreerp.porta.estacao=1100` | estação | Porta em que a estação recebe os avisos do servidor. Com duas estações na mesma máquina, a segunda usa uma porta livre sozinha |
 | `-Dcoreerp.zoom=2` | estação | Escala das telas (1 a 4). Sem ela, a estação escolhe sozinha pela resolução: amplia em 2× (ou mais) quando a tela tem pelo menos o dobro de 1440 × 900 e o sistema não amplia (ex.: Linux com tela 4K). `1` desliga |
-| `-Djava.rmi.server.hostname=192.168.0.10` | servidor | Forçar o IP anunciado, se o descoberto sozinho estiver errado |
+| `-Djava.rmi.server.hostname=192.168.0.10` | os dois | Forçar o IP anunciado, se o descoberto sozinho estiver errado (na estação, é o IP para onde o servidor manda os avisos) |
 | `-Dcoreerp.banco.url=jdbc:postgresql://localhost:5432/sabor_magia` | servidor | Endereço do banco (esse é o padrão) |
 | `-Dcoreerp.banco.usuario=erpcore_user` | servidor | Usuário do banco (esse é o padrão) |
 | `-Dcoreerp.banco.senha=...` | servidor | Senha do banco. Prefira o arquivo de senhas (abaixo), para a senha não ficar na configuração do IntelliJ |
@@ -544,6 +550,8 @@ git fetch origin --tags --force
 **`Tests run: 0` no `mvn clean test`.** Confira se você rodou o comando na pasta raiz (a do pom pai) e se os testes estão em `server/src/test/java` ou `client/src/test/java`, com o nome terminando em `Test`.
 
 **A tela de login diz "Não foi possível falar com o servidor".** Confira, nesta ordem: o `AppServidor` está rodando? O `-Dcoreerp.servidor` da estação tem o IP que o servidor mostrou no console? As duas máquinas estão na mesma rede (`ping IP_DO_SERVIDOR`)? A porta 1099 está liberada no firewall do servidor ([seção 4](#4-rodar-o-projeto))?
+
+**Uma estação não atualiza sozinha quando a outra grava.** Confira se a porta 1100 está liberada no firewall da estação ([seção 4](#4-rodar-o-projeto)). Se a estação tem mais de uma placa de rede (VPN, Docker, VirtualBox), abra-a com `-Djava.rmi.server.hostname=IP_DA_ESTACAO` (nos scripts, em `COREERP_OPCOES`).
 
 **O `AppServidor` não abre: `Port already in use: 1099`.** Já tem um servidor aberto. Pare o anterior no IntelliJ (botão ■ vermelho) e rode de novo.
 
