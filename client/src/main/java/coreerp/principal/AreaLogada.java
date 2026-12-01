@@ -99,8 +99,9 @@ public class AreaLogada extends JPanel {
             case PEDIDOS -> modulo == Modulo.PEDIDOS || modulo == Modulo.COZINHA || modulo == Modulo.DASHBOARD
                     || modulo == Modulo.FINANCEIRO || modulo == Modulo.ESTOQUE || modulo == Modulo.CLIENTES;
             case CLIENTES -> modulo == Modulo.CLIENTES || modulo == Modulo.PEDIDOS;
-            case PRODUTOS -> modulo == Modulo.PRODUTOS || modulo == Modulo.DASHBOARD;
-            case ESTOQUE -> modulo == Modulo.ESTOQUE || modulo == Modulo.PRODUTOS || modulo == Modulo.DASHBOARD;
+            case PRODUTOS -> modulo == Modulo.PRODUTOS || modulo == Modulo.DASHBOARD || modulo == Modulo.CONFIGURACOES;
+            case ESTOQUE -> modulo == Modulo.ESTOQUE || modulo == Modulo.PRODUTOS || modulo == Modulo.DASHBOARD
+                    || modulo == Modulo.CONFIGURACOES;
             case FORNECEDORES -> modulo == Modulo.FORNECEDORES;
             case FINANCEIRO -> modulo == Modulo.FINANCEIRO || modulo == Modulo.DASHBOARD || modulo == Modulo.PEDIDOS;
             case USUARIOS -> modulo == Modulo.RH || modulo == Modulo.CONFIGURACOES;

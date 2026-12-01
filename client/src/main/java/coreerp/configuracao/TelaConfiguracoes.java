@@ -57,7 +57,9 @@ import java.util.concurrent.ExecutionException;
  *       Fica na {@link AbaUsuarios} e só aparece para o Super Admin;</li>
  *   <li><b>Pagamentos e taxas</b>: a taxa de cada forma de pagamento (usada no lucro real);</li>
  *   <li><b>Loja</b>: dados da empresa, o imposto estimado, a margem mínima e a capacidade da cozinha
- *   ({@link AbaLoja}).</li>
+ *   ({@link AbaLoja});</li>
+ *   <li><b>Adicionais</b>: o cardápio de adicionais da personalização do pedido (RN07), com a porção e
+ *   o preço de cada insumo ({@link AbaAdicionais}).</li>
  * </ul>
  *
  * <p>Só Administrativo e Super Admin alteram as regras (RN01). O sinal mínimo, o valor da grande
@@ -112,6 +114,7 @@ public class TelaConfiguracoes extends JPanel implements Tela {
     private final AbaUsuarios abaUsuarios;
     private final AbaCopiaDeSeguranca abaCopias;
     private final AbaLoja abaLoja;
+    private final AbaAdicionais abaAdicionais;
 
     /**
      * Monta a tela. As abas de usuários e de cópia de segurança só são criadas para o Super Admin
@@ -124,6 +127,7 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         abaUsuarios = Sessao.temPapel(Papel.SUPER_ADMIN) ? new AbaUsuarios(ConexaoHost.gestaoDeUsuarios()) : null;
         abaCopias = Sessao.temPapel(Papel.SUPER_ADMIN) ? new AbaCopiaDeSeguranca(ConexaoHost.backup()) : null;
         abaLoja = new AbaLoja(parametros);
+        abaAdicionais = new AbaAdicionais(ConexaoHost.produtos(), ConexaoHost.estoque());
         abas.addTab("Regras de negócio", Icone.SCALE.icone(16), criarRegras());
         if (abaUsuarios != null) {
             abas.addTab("Usuários e papéis", Icone.SHIELD.icone(16), abaUsuarios);
@@ -133,6 +137,7 @@ public class TelaConfiguracoes extends JPanel implements Tela {
             abas.addTab("Cópia de segurança", Icone.DOWNLOAD.icone(16), abaCopias);
         }
         abas.addTab("Loja", Icone.STORE.icone(16), abaLoja);
+        abas.addTab("Adicionais", Icone.CIRCLE_PLUS.icone(16), abaAdicionais);
         add(abas, BorderLayout.CENTER);
         atualizarExemplos();
     }
@@ -651,12 +656,16 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         return abaUsuarios != null;
     }
 
-    /** Toda vez que a tela abre, as regras, as taxas, a loja e os usuários são buscados de novo no servidor. */
+    /**
+     * Toda vez que a tela abre, as regras, as taxas, a loja, os adicionais e os usuários são buscados de
+     * novo no servidor.
+     */
     @Override
     public void aoAbrir() {
         recarregarRegras();
         recarregarTaxas();
         abaLoja.recarregar();
+        abaAdicionais.recarregar();
         if (abaUsuarios != null) {
             abaUsuarios.recarregar();
         }
@@ -671,6 +680,10 @@ public class TelaConfiguracoes extends JPanel implements Tela {
             if (abaUsuarios != null) {
                 abaUsuarios.recarregar();
             }
+            return;
+        }
+        if (tipo == TipoMudanca.PRODUTOS || tipo == TipoMudanca.ESTOQUE) {
+            abaAdicionais.recarregar();
             return;
         }
         recarregarRegras();

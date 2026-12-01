@@ -39,6 +39,14 @@ class AreaLogadaMudancaTest {
     }
 
     @Test
+    void produtosEEstoqueAvisamConfiguracoesPorCausaDoCardapioDeAdicionais() {
+        assertTrue(AreaLogada.moduloInteressado(Modulo.CONFIGURACOES, TipoMudanca.PRODUTOS));
+        assertTrue(AreaLogada.moduloInteressado(Modulo.CONFIGURACOES, TipoMudanca.ESTOQUE));
+        assertTrue(AreaLogada.moduloInteressado(Modulo.PRODUTOS, TipoMudanca.PRODUTOS));
+        assertFalse(AreaLogada.moduloInteressado(Modulo.RH, TipoMudanca.PRODUTOS));
+    }
+
+    @Test
     void assinaturaSeInscreveRecebeAvisoESeDesinscreveAoFechar() throws Exception {
         CopyOnWriteArrayList<OuvinteDeMudancas> inscritos = new CopyOnWriteArrayList<>();
         CountDownLatch inscreveu = new CountDownLatch(1);

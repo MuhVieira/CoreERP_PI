@@ -8,6 +8,7 @@ DROP TABLE IF EXISTS
     entrega,
     pagamento,
     producao_pedido,
+    adicional,
     receita,
     item_pedido,
     despesa,

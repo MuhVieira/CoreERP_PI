@@ -1,5 +1,6 @@
 package coreerp.produto;
 
+import java.math.BigDecimal;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
 import java.util.List;
@@ -68,4 +69,36 @@ public interface ProdutoRemoto extends Remote {
      *                         quem faz não puder, se o produto não existir ou se ele aparecer em pedidos
      */
     void excluirProduto(long idQuemFaz, int idProduto) throws RemoteException;
+
+    /**
+     * Lista o cardápio de adicionais (RN07), que o novo pedido oferece em cada item.
+     *
+     * @return os adicionais em ordem alfabética do insumo
+     * @throws RemoteException se a comunicação com o servidor falhar
+     */
+    List<AdicionalDTO> listarAdicionais() throws RemoteException;
+
+    /**
+     * Inclui um insumo no cardápio de adicionais ou altera a porção e o preço dele, se já estiver lá.
+     * Só Administrativo e Super Admin (RN01); a mudança vai para o log de auditoria.
+     *
+     * @param idQuemFaz  o usuário logado
+     * @param idInsumo   o insumo acrescentado
+     * @param quantidade a porção por unidade do produto, maior que zero, com até 3 casas
+     * @param preco      o preço por unidade do produto, zero ou mais, com até 2 casas
+     * @return o adicional gravado
+     * @throws RemoteException se a comunicação com o servidor falhar
+     */
+    AdicionalDTO salvarAdicional(long idQuemFaz, int idInsumo, BigDecimal quantidade, BigDecimal preco)
+            throws RemoteException;
+
+    /**
+     * Tira um adicional do cardápio. Os pedidos já feitos guardam o preço que foi cobrado.
+     * Só Administrativo e Super Admin (RN01); a exclusão vai para o log de auditoria.
+     *
+     * @param idQuemFaz   o usuário logado
+     * @param idAdicional o adicional
+     * @throws RemoteException se a comunicação com o servidor falhar
+     */
+    void excluirAdicional(long idQuemFaz, int idAdicional) throws RemoteException;
 }

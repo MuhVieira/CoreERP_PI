@@ -11,6 +11,7 @@
         <class>coreerp.insumo.model.MovimentacaoEstoque</class>
         <class>coreerp.produto.model.Produto</class>
         <class>coreerp.produto.model.ItemReceita</class>
+        <class>coreerp.produto.model.Adicional</class>
         <class>coreerp.fornecedor.model.Fornecedor</class>
         <class>coreerp.fornecedor.model.TelefoneFornecedor</class>
         <class>coreerp.cliente.model.Cliente</class>

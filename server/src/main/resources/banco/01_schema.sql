@@ -301,6 +301,21 @@ CREATE TABLE receita (
     CONSTRAINT ck_receita_qtd CHECK (quantidade_utilizada > 0)
 );
 
+-- Cardápio de adicionais (RN07, RF14): o insumo que o cliente pode acrescentar a um
+-- produto, com a porção e o preço definidos pela gestão
+CREATE TABLE adicional (
+    id_adicional  INTEGER GENERATED ALWAYS AS IDENTITY,
+    id_insumo     INTEGER       NOT NULL,
+    quantidade    NUMERIC(12,3) NOT NULL,   -- porção, na unidade do insumo
+    preco         NUMERIC(12,2) NOT NULL,   -- por unidade do produto
+    CONSTRAINT pk_adicional PRIMARY KEY (id_adicional),
+    CONSTRAINT fk_adicional_insumo FOREIGN KEY (id_insumo)
+        REFERENCES insumo (id_insumo),
+    CONSTRAINT uq_adicional_insumo UNIQUE (id_insumo),
+    CONSTRAINT ck_adicional_qtd CHECK (quantidade > 0),
+    CONSTRAINT ck_adicional_preco CHECK (preco >= 0)
+);
+
 CREATE TABLE producao_pedido (
     id_pedido       INTEGER     NOT NULL,
     id_funcionario  INTEGER     NOT NULL,

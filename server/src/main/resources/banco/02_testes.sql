@@ -198,4 +198,30 @@ BEGIN
   RAISE NOTICE 'TESTE 14 OK: padrões do pedido corretos';
 END $$;
 
+-- TESTE 15: adicional com preço negativo deve ser recusado
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO adicional (id_insumo, quantidade, preco)
+    VALUES ((SELECT id_insumo FROM insumo WHERE nome = 'Farinha teste'), 50, -1);
+    RAISE EXCEPTION 'TESTE 15 FALHOU: aceitou adicional com preço negativo';
+  EXCEPTION WHEN check_violation THEN
+    RAISE NOTICE 'TESTE 15 OK: adicional com preço negativo recusado';
+  END;
+END $$;
+
+-- TESTE 16: o mesmo insumo duas vezes no cardápio de adicionais deve ser recusado
+DO $$
+BEGIN
+  INSERT INTO adicional (id_insumo, quantidade, preco)
+  VALUES ((SELECT id_insumo FROM insumo WHERE nome = 'Farinha teste'), 50, 2);
+  BEGIN
+    INSERT INTO adicional (id_insumo, quantidade, preco)
+    VALUES ((SELECT id_insumo FROM insumo WHERE nome = 'Farinha teste'), 80, 3);
+    RAISE EXCEPTION 'TESTE 16 FALHOU: aceitou o mesmo insumo duas vezes no cardápio';
+  EXCEPTION WHEN unique_violation THEN
+    RAISE NOTICE 'TESTE 16 OK: insumo repetido no cardápio recusado';
+  END;
+END $$;
+
 ROLLBACK;

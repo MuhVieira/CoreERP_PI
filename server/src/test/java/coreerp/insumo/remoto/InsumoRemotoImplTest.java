@@ -12,6 +12,7 @@ import coreerp.insumo.model.MovimentacaoEstoque;
 import coreerp.insumo.service.EstoqueInsumoServiceImpl;
 import coreerp.pedido.model.ItemPedido;
 import coreerp.pedido.model.Pedido;
+import coreerp.produto.model.Adicional;
 import coreerp.produto.model.ItemReceita;
 import coreerp.produto.model.Produto;
 import coreerp.usuario.Papel;
@@ -271,6 +272,27 @@ class InsumoRemotoImplTest {
 
         assertEquals(List.of("Ovos"), remoto.listarInsumos().stream().map(InsumoDTO::nome).toList());
         assertEquals("Excluiu o insumo Corante azul (sem movimentações)", log().getLast());
+    }
+
+    @Test
+    void insumoNoCardapioDeAdicionaisNaoSai() {
+        InsumoDTO granulado = remoto.cadastrarInsumo(lucas.getIdFuncionario(), new NovoInsumoDTO("Granulado", "g",
+                BigDecimal.ZERO, new BigDecimal("0.03"), null));
+        Insumo doCardapio = new Insumo("Granulado", "g", BigDecimal.ZERO, new BigDecimal("0.03"));
+        doCardapio.setIdInsumo(granulado.idInsumo());
+        List<Adicional> cardapio = new ArrayList<>(List.of(new Adicional(doCardapio, new BigDecimal("20"), BigDecimal.ONE)));
+        FuncionarioDAO funcionarios = new FuncionarioHibernateDAO(banco);
+        InsumoRemotoImpl comCardapio = new InsumoRemotoImpl(new EstoqueInsumoServiceImpl(banco, RELOGIO),
+                () -> pedidos, () -> produtos, () -> List.of(granja), funcionarios::listarTodos,
+                new ConferenciaDePapel(funcionarios), RELOGIO, () -> cardapio);
+
+        assertEquals("Granulado está no cardápio de adicionais e não pode ser excluído: tire-o de lá antes "
+                + "(Configurações › Adicionais).", assertThrows(RegraDeNegocioException.class,
+                () -> comCardapio.excluirInsumo(lucas.getIdFuncionario(), granulado.idInsumo())).getMessage());
+
+        cardapio.clear();
+        comCardapio.excluirInsumo(lucas.getIdFuncionario(), granulado.idInsumo());
+        assertEquals(List.of("Ovos"), remoto.listarInsumos().stream().map(InsumoDTO::nome).toList());
     }
 
     @Test

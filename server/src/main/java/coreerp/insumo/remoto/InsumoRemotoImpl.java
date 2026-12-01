@@ -13,6 +13,7 @@ import coreerp.insumo.model.MovimentacaoEstoque;
 import coreerp.insumo.service.ConsumoPrevisto;
 import coreerp.insumo.service.EstoqueInsumoService;
 import coreerp.pedido.model.Pedido;
+import coreerp.produto.model.Adicional;
 import coreerp.produto.model.Produto;
 import coreerp.usuario.model.Funcionario;
 import coreerp.usuario.service.ConferenciaDePapel;
@@ -52,6 +53,7 @@ public class InsumoRemotoImpl implements InsumoRemoto {
     private final Supplier<List<Funcionario>> funcionarios;
     private final ConferenciaDePapel papeis;
     private final Clock relogio;
+    private final Supplier<List<Adicional>> adicionais;
 
     /**
      * Monta o estoque pela rede.
@@ -67,6 +69,26 @@ public class InsumoRemotoImpl implements InsumoRemoto {
     public InsumoRemotoImpl(EstoqueInsumoService estoque, Supplier<List<Pedido>> pedidos,
                             Supplier<List<Produto>> produtos, Supplier<List<Fornecedor>> fornecedores,
                             Supplier<List<Funcionario>> funcionarios, ConferenciaDePapel papeis, Clock relogio) {
+        this(estoque, pedidos, produtos, fornecedores, funcionarios, papeis, relogio, List::of);
+    }
+
+    /**
+     * Monta o estoque pela rede, com o cardápio de adicionais (RN07): o insumo que está nele não
+     * pode ser excluído.
+     *
+     * @param estoque      os saldos e as movimentações
+     * @param pedidos      os pedidos do banco, para o consumo previsto
+     * @param produtos     os produtos com a ficha técnica
+     * @param fornecedores os fornecedores, para o nome nas compras
+     * @param funcionarios os funcionários, para o nome de quem registrou
+     * @param papeis       a conferência de quem está pedindo
+     * @param relogio      de onde vem a data de hoje
+     * @param adicionais   o cardápio de adicionais
+     */
+    public InsumoRemotoImpl(EstoqueInsumoService estoque, Supplier<List<Pedido>> pedidos,
+                            Supplier<List<Produto>> produtos, Supplier<List<Fornecedor>> fornecedores,
+                            Supplier<List<Funcionario>> funcionarios, ConferenciaDePapel papeis, Clock relogio,
+                            Supplier<List<Adicional>> adicionais) {
         this.estoque = estoque;
         this.pedidos = pedidos;
         this.produtos = produtos;
@@ -74,6 +96,7 @@ public class InsumoRemotoImpl implements InsumoRemoto {
         this.funcionarios = funcionarios;
         this.papeis = papeis;
         this.relogio = relogio;
+        this.adicionais = adicionais;
     }
 
     @Override
@@ -184,6 +207,10 @@ public class InsumoRemotoImpl implements InsumoRemoto {
             throw new RegraDeNegocioException(insumo.getNome() + " está na ficha técnica de " + String.join(", ", fichas)
                     + " e não pode ser excluído: tire-o " + (fichas.size() == 1 ? "dessa ficha" : "dessas fichas")
                     + " antes (Produtos › Ver ficha › Alterar produto).");
+        }
+        if (adicionais.get().stream().anyMatch(a -> a.getInsumo().getIdInsumo() == idInsumo)) {
+            throw new RegraDeNegocioException(insumo.getNome() + " está no cardápio de adicionais e não pode ser "
+                    + "excluído: tire-o de lá antes (Configurações › Adicionais).");
         }
         traduzir(() -> estoque.excluirInsumo(idInsumo, quem.getIdFuncionario()));
     }

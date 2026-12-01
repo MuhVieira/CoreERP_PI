@@ -5,6 +5,7 @@ import coreerp.insumo.model.Insumo;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.pedido.model.ItemPedido;
 import coreerp.pedido.model.Pedido;
+import coreerp.produto.AdicionalDTO;
 import coreerp.produto.ItemDaFichaDTO;
 import coreerp.produto.ItemDaReceitaDTO;
 import coreerp.produto.NovoProdutoDTO;
@@ -221,6 +222,64 @@ class ProdutoPelaRedeTest {
     private String recusa(NovoProdutoDTO novo) {
         return assertThrows(RegraDeNegocioException.class,
                 () -> remoto.cadastrarProduto(gerente.getIdFuncionario(), novo)).getMessage();
+    }
+
+    @Test
+    void gestaoMontaOCardapioDeAdicionaisQueChegaEmOrdemAlfabetica() throws Exception {
+        AdicionalDTO deOvo = remoto.salvarAdicional(gerente.getIdFuncionario(), ovo.getIdInsumo(), new BigDecimal("1"),
+                new BigDecimal("1.5"));
+        AdicionalDTO deFarinha = remoto.salvarAdicional(gerente.getIdFuncionario(), farinha.getIdInsumo(),
+                new BigDecimal("50"), new BigDecimal("2"));
+
+        assertEquals(List.of(
+                new AdicionalDTO(deFarinha.id(), 1, "Farinha de trigo", "g", new BigDecimal("50.000"), new BigDecimal("2.00")),
+                new AdicionalDTO(deOvo.id(), 2, "Ovo", "un", new BigDecimal("1.000"), new BigDecimal("1.50"))),
+                remoto.listarAdicionais());
+        assertEquals(gerente.getIdFuncionario() + ": Incluiu Farinha de trigo no cardápio de adicionais: 50 g por R$ 2,00",
+                log.getLast());
+    }
+
+    @Test
+    void oMesmoInsumoDeNovoAlteraOAdicionalEExcluirTiraDoCardapio() throws Exception {
+        AdicionalDTO primeiro = remoto.salvarAdicional(gerente.getIdFuncionario(), ovo.getIdInsumo(),
+                new BigDecimal("1"), new BigDecimal("1.50"));
+        AdicionalDTO alterado = remoto.salvarAdicional(gerente.getIdFuncionario(), ovo.getIdInsumo(),
+                new BigDecimal("2"), new BigDecimal("2.75"));
+
+        assertEquals(primeiro.id(), alterado.id());
+        assertEquals(List.of(alterado), remoto.listarAdicionais());
+        assertEquals(gerente.getIdFuncionario() + ": Alterou o adicional Ovo (antes 1 un por R$ 1,50): 2 un por R$ 2,75",
+                log.getLast());
+
+        remoto.excluirAdicional(gerente.getIdFuncionario(), alterado.id());
+
+        assertEquals(List.of(), remoto.listarAdicionais());
+        assertEquals(gerente.getIdFuncionario() + ": Tirou Ovo do cardápio de adicionais (2 un por R$ 2,75)", log.getLast());
+        assertEquals("O adicional #" + alterado.id() + " não foi encontrado.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.excluirAdicional(gerente.getIdFuncionario(), alterado.id())).getMessage());
+    }
+
+    @Test
+    void cardapioDeAdicionaisRecusaAtendenteEValoresInvalidos() throws Exception {
+        int id = gerente.getIdFuncionario();
+        assertEquals("Só um usuário Administrativo pode alterar o cardápio de adicionais.", assertThrows(
+                RegraDeNegocioException.class, () -> remoto.salvarAdicional(atendente.getIdFuncionario(),
+                        ovo.getIdInsumo(), BigDecimal.ONE, BigDecimal.ONE)).getMessage());
+        assertEquals("O insumo #99 não foi encontrado.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.salvarAdicional(id, 99, BigDecimal.ONE, BigDecimal.ONE)).getMessage());
+        assertEquals("A porção do adicional precisa ser maior que zero.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.salvarAdicional(id, ovo.getIdInsumo(), BigDecimal.ZERO, BigDecimal.ONE)).getMessage());
+        assertEquals("A porção deve ter no máximo 3 casas depois da vírgula.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.salvarAdicional(id, ovo.getIdInsumo(), new BigDecimal("0.0005"), BigDecimal.ONE)).getMessage());
+        assertEquals("O preço do adicional precisa ser zero ou mais.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.salvarAdicional(id, ovo.getIdInsumo(), BigDecimal.ONE, new BigDecimal("-1"))).getMessage());
+        assertEquals("O preço deve ter no máximo 2 casas depois da vírgula.", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.salvarAdicional(id, ovo.getIdInsumo(), BigDecimal.ONE, new BigDecimal("1.005"))).getMessage());
+        assertTrue(log.isEmpty());
+        assertEquals(List.of(), remoto.listarAdicionais());
+
+        AdicionalDTO cortesia = remoto.salvarAdicional(id, ovo.getIdInsumo(), BigDecimal.ONE, BigDecimal.ZERO);
+        assertEquals(new BigDecimal("0.00"), cortesia.preco());
     }
 
     private Insumo insumo(int id, String nome, String unidade, String custo) {

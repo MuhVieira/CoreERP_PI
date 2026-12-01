@@ -66,6 +66,7 @@ import coreerp.pedido.service.ProducaoPelaFichaTecnica;
 import coreerp.pedido.service.TaxaDeEntregaDoPedido;
 import coreerp.producao.service.BaixaEstoqueService;
 import coreerp.produto.ProdutoRemoto;
+import coreerp.produto.dao.AdicionalHibernateDAO;
 import coreerp.produto.dao.ProdutoHibernateDAO;
 import coreerp.produto.remoto.ProdutoRemotoImpl;
 import coreerp.relatorio.RelatorioRemoto;
@@ -471,7 +472,7 @@ public class AppServidor {
         return new InsumoRemotoImpl(new EstoqueInsumoServiceImpl(fabrica, relogio),
                 new PedidoHibernateDAO(fabrica)::listarPedidos, new ProdutoHibernateDAO(fabrica)::listarTodos,
                 new FornecedorHibernateDAO(fabrica)::listarTodos, funcionarios::listarTodos,
-                new ConferenciaDePapel(funcionarios), relogio);
+                new ConferenciaDePapel(funcionarios), relogio, new AdicionalHibernateDAO(fabrica)::listarTodos);
     }
 
     /**
@@ -522,7 +523,7 @@ public class AppServidor {
         return new ProdutoRemotoImpl(new ProdutoService(new ProdutoHibernateDAO(fabrica)),
                 new EstoqueInsumoServiceImpl(fabrica)::buscarInsumo,
                 new ConferenciaDePapel(new FuncionarioHibernateDAO(fabrica)), auditoria(banco, "produto", relogio),
-                new PedidoHibernateDAO(fabrica)::listarPedidos);
+                new PedidoHibernateDAO(fabrica)::listarPedidos, new AdicionalHibernateDAO(fabrica));
     }
 
     /**

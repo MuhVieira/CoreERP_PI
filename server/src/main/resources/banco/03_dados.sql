@@ -154,6 +154,13 @@ INSERT INTO receita (id_produto, id_insumo, quantidade_utilizada) VALUES
     (7, 12, 30),
     (7, 13, 1);
 
+-- Cardápio de adicionais (porção na unidade do insumo e preço por unidade do produto)
+INSERT INTO adicional (id_insumo, quantidade, preco) VALUES
+    (11, 100, 6.00),
+    (4, 80, 5.00),
+    (9, 100, 4.00),
+    (8, 100, 3.00);
+
 -- Pedidos (todos os status)
 INSERT INTO pedido (id_cliente, id_endereco, data_hora_pedido, data_hora_entrega, tipo_pedido, forma_entrega, descricao_pedido, status) VALUES
     (1, 1, '2026-10-20 10:15', '2026-10-22 15:00', 'ENCOMENDA', 'ENTREGA', 'Bolo de aniversário com a frase "Parabéns Ana"', 'CONCLUIDO'),
