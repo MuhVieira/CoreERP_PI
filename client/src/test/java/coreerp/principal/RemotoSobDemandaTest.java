@@ -107,6 +107,23 @@ class RemotoSobDemandaTest {
         if (registro != null) {
             desexportar(registro);
             registro = null;
+            aguardarPortaLivre(porta);
+        }
+    }
+
+    private static void aguardarPortaLivre(int porta) {
+        long limite = System.currentTimeMillis() + 2000;
+        while (System.currentTimeMillis() < limite) {
+            try (ServerSocket socket = new ServerSocket(porta)) {
+                return;
+            } catch (IOException ocupado) {
+                try {
+                    Thread.sleep(20);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
         }
     }
 
