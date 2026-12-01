@@ -136,7 +136,7 @@ public class AbaAdicionais extends JPanel {
      * @param unidade    a unidade do insumo
      * @return o texto da porção
      */
-    static String porcao(BigDecimal quantidade, String unidade) {
+    public static String porcao(BigDecimal quantidade, String unidade) {
         return quantidade.stripTrailingZeros().toPlainString().replace('.', ',') + " " + unidade;
     }
 

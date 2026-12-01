@@ -316,6 +316,27 @@ CREATE TABLE adicional (
     CONSTRAINT ck_adicional_preco CHECK (preco >= 0)
 );
 
+-- Personalização de um item do pedido (RN07): ingrediente acrescentado (com o preço
+-- da época, já somado no preco_venda do item) ou tirado da ficha técnica (sem custo)
+CREATE TABLE personalizacao_item (
+    id_pedido        INTEGER       NOT NULL,
+    id_produto       INTEGER       NOT NULL,
+    id_insumo        INTEGER       NOT NULL,
+    tipo             VARCHAR(10)   NOT NULL,   -- ADICIONAR ou REMOVER
+    quantidade       NUMERIC(12,3) NOT NULL,   -- por unidade do produto
+    preco_adicional  NUMERIC(12,2) NOT NULL DEFAULT 0,
+    CONSTRAINT pk_personalizacao_item PRIMARY KEY (id_pedido, id_produto, id_insumo),
+    CONSTRAINT fk_personalizacao_item FOREIGN KEY (id_pedido, id_produto)
+        REFERENCES item_pedido (id_pedido, id_produto) ON DELETE CASCADE,
+    CONSTRAINT fk_personalizacao_insumo FOREIGN KEY (id_insumo)
+        REFERENCES insumo (id_insumo),
+    CONSTRAINT ck_personalizacao_tipo CHECK (tipo IN ('ADICIONAR', 'REMOVER')),
+    CONSTRAINT ck_personalizacao_qtd CHECK (quantidade > 0),
+    CONSTRAINT ck_personalizacao_preco CHECK (preco_adicional >= 0),
+    CONSTRAINT ck_personalizacao_remover_sem_custo
+        CHECK (tipo = 'ADICIONAR' OR preco_adicional = 0)
+);
+
 CREATE TABLE producao_pedido (
     id_pedido       INTEGER     NOT NULL,
     id_funcionario  INTEGER     NOT NULL,
@@ -347,6 +368,7 @@ CREATE INDEX idx_mov_pedido           ON movimentacao_estoque (id_pedido);
 CREATE INDEX idx_mov_funcionario      ON movimentacao_estoque (id_funcionario);
 CREATE INDEX idx_item_pedido_produto  ON item_pedido (id_produto);
 CREATE INDEX idx_receita_insumo       ON receita (id_insumo);
+CREATE INDEX idx_personalizacao_insumo ON personalizacao_item (id_insumo);
 CREATE INDEX idx_producao_funcionario ON producao_pedido (id_funcionario);
 
 COMMIT;

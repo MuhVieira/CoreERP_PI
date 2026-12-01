@@ -368,7 +368,8 @@ public class AppServidor {
      */
     static PedidoRemotoImpl criarPedidos(Persistencia banco, PedidoService pedidos, PagamentoService pagamentos) {
         EntityManagerFactory fabrica = banco.fabrica();
-        return new PedidoRemotoImpl(pedidos, pagamentos, new ClienteHibernateDAO(fabrica), new ProdutoHibernateDAO(fabrica));
+        return new PedidoRemotoImpl(pedidos, pagamentos, new ClienteHibernateDAO(fabrica), new ProdutoHibernateDAO(fabrica),
+                new AdicionalHibernateDAO(fabrica), new EstoqueInsumoServiceImpl(fabrica)::buscarInsumo);
     }
 
     /**
@@ -409,7 +410,8 @@ public class AppServidor {
         EntityManagerFactory fabrica = banco.fabrica();
         return new ResultadoService(new PedidoHibernateDAO(fabrica)::listarPedidos,
                 new PagamentoHibernateDAO(fabrica)::listarPorPedido, new EntregaHibernateDAO(fabrica)::listarTodas,
-                new ProdutoHibernateDAO(fabrica)::listarTodos, criarDespesas(banco, relogio)::pagoNoPeriodo);
+                new ProdutoHibernateDAO(fabrica)::listarTodos, criarDespesas(banco, relogio)::pagoNoPeriodo,
+                new EstoqueInsumoServiceImpl(fabrica)::listarInsumos);
     }
 
     private static ContaPagarService criarDespesas(Persistencia banco, Clock relogio) {

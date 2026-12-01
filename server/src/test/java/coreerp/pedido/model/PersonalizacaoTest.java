@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 
 //------------------------------------------
 
@@ -29,6 +31,28 @@ class PersonalizacaoTest {
 
         assertEquals(TipoPersonalizacao.REMOVER, p.getTipo());
         assertEquals(0, p.getPrecoAdicional().signum());
+    }
+
+    @Test
+    void tirarUmIngredienteNaoTemCusto() {
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
+                () -> new Personalizacao(ID_CEBOLA, "Cebola", TipoPersonalizacao.REMOVER, new BigDecimal("1"),
+                        new BigDecimal("0.50")));
+
+        assertEquals("Tirar um ingrediente não tem custo para o cliente (RN07).", erro.getMessage());
+    }
+
+    @Test
+    void variacaoSomaOAcrescentadoEDescontaOTirado() {
+        Personalizacao maisCebola = new Personalizacao(ID_CEBOLA, "Cebola", TipoPersonalizacao.ADICIONAR,
+                new BigDecimal("0.050"), new BigDecimal("2.00"));
+        Personalizacao semOvo = new Personalizacao(7, "Ovo", TipoPersonalizacao.REMOVER, new BigDecimal("2"),
+                BigDecimal.ZERO);
+
+        assertEquals(new BigDecimal("0.050"), maisCebola.variacaoPorUnidade());
+        assertEquals(new BigDecimal("-2"), semOvo.variacaoPorUnidade());
+        assertEquals(Map.of(ID_CEBOLA, new BigDecimal("0.050"), 7, new BigDecimal("-2")),
+                Personalizacao.variacoesPorUnidade(List.of(maisCebola, semOvo)));
     }
 
     @Test

@@ -3,6 +3,7 @@ package coreerp.pedido.service;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.pedido.model.ItemPedido;
 import coreerp.pedido.model.Pedido;
+import coreerp.pedido.model.Personalizacao;
 import coreerp.producao.model.FaltaInsumo;
 import coreerp.producao.model.ItemProducao;
 import coreerp.producao.service.BaixaEstoqueService;
@@ -85,7 +86,8 @@ public class ProducaoPelaFichaTecnica implements ProducaoDoPedido {
                 throw new RegraDeNegocioException("O produto com ID " + item.getIdProduto() + " do pedido #"
                         + pedido.getIdPedido() + " não está cadastrado.");
             }
-            itens.add(new ItemProducao(produto, item.getQuantidade()));
+            itens.add(new ItemProducao(produto, item.getQuantidade(),
+                    Personalizacao.variacoesPorUnidade(item.getPersonalizacoes())));
         }
         return itens;
     }

@@ -38,6 +38,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import coreerp.pedido.enums.TipoPersonalizacao;
+import coreerp.pedido.model.Personalizacao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -293,6 +295,19 @@ class InsumoRemotoImplTest {
         cardapio.clear();
         comCardapio.excluirInsumo(lucas.getIdFuncionario(), granulado.idInsumo());
         assertEquals(List.of("Ovos"), remoto.listarInsumos().stream().map(InsumoDTO::nome).toList());
+    }
+
+    @Test
+    void insumoDaPersonalizacaoDeUmPedidoNaoSai() {
+        InsumoDTO granulado = remoto.cadastrarInsumo(lucas.getIdFuncionario(), new NovoInsumoDTO("Granulado", "g",
+                BigDecimal.ZERO, new BigDecimal("0.03"), null));
+        pedido(7, 1, LocalDateTime.of(2026, 12, 2, 10, 0));
+        pedidos.getLast().getItens().getFirst().adicionarPersonalizacao(new Personalizacao(granulado.idInsumo(),
+                "Granulado", TipoPersonalizacao.ADICIONAR, new BigDecimal("20"), BigDecimal.ONE));
+
+        assertEquals("Granulado foi acrescentado ou tirado em 1 pedido e não pode ser excluído: o pedido guarda a "
+                + "personalização (RN07).", assertThrows(RegraDeNegocioException.class,
+                () -> remoto.excluirInsumo(lucas.getIdFuncionario(), granulado.idInsumo())).getMessage());
     }
 
     @Test

@@ -13,6 +13,7 @@ import coreerp.pedido.NovoItemDTO;
 import coreerp.pedido.NovoPedidoDTO;
 import coreerp.pedido.PedidoDTO;
 import coreerp.pedido.PedidoRemoto;
+import coreerp.pedido.PersonalizacaoDTO;
 import coreerp.pedido.StatusPedido;
 import coreerp.pedido.TipoPedido;
 import coreerp.pedido.dao.PedidoEmMemoriaDAO;
@@ -21,7 +22,11 @@ import coreerp.pedido.service.ParametrosDoPedido;
 import coreerp.pedido.service.PedidoService;
 import coreerp.pedido.service.ProducaoDoPedido;
 import coreerp.producao.model.FaltaInsumo;
+import coreerp.insumo.model.Insumo;
+import coreerp.produto.dao.AdicionalEmMemoriaDAO;
 import coreerp.produto.dao.ProdutoEmMemoriaDAO;
+import coreerp.produto.model.Adicional;
+import coreerp.produto.model.ItemReceita;
 import coreerp.produto.model.Produto;
 import coreerp.servidor.ServidorRmi;
 import coreerp.usuario.Papel;
@@ -69,6 +74,11 @@ class PedidoPelaRedeTest {
     private Produto bolo;
     private Produto torta;
     private Funcionario gerente;
+    private final AdicionalEmMemoriaDAO cardapio = new AdicionalEmMemoriaDAO();
+    private final Map<Integer, Insumo> insumos = new HashMap<>();
+    private Insumo limao;
+    private Insumo merengue;
+    private Adicional chantilly;
 
     @BeforeEach
     void subirServidor() throws Exception {
@@ -87,7 +97,13 @@ class PedidoPelaRedeTest {
         bolo = new Produto(0, "Bolo de festa 2 kg", new BigDecimal("240.00"));
         produtos.salvar(bolo);
         torta = new Produto(0, "Torta de limão", new BigDecimal("95.00"));
+        limao = insumo(1, "Limão", "g");
+        merengue = insumo(2, "Merengue", "g");
+        torta.adicionarItemReceita(new ItemReceita(limao, new BigDecimal("200")));
+        torta.adicionarItemReceita(new ItemReceita(merengue, new BigDecimal("150")));
         produtos.salvar(torta);
+        chantilly = new Adicional(insumo(3, "Chantilly", "g"), new BigDecimal("50.000"), new BigDecimal("4.50"));
+        cardapio.salvar(chantilly);
 
         CenarioDeUsuarios usuarios = new CenarioDeUsuarios();
         lucas = usuarios.lucas.getIdFuncionario();
@@ -96,7 +112,8 @@ class PedidoPelaRedeTest {
         Clock relogio = Clock.fixed(ZonedDateTime.of(AGORA, FUSO).toInstant(), FUSO);
         PedidoService service = new PedidoService(new PedidoEmMemoriaDAO(), this::totalPago, new ProducaoFalsa(),
                 ParametrosDoPedido.padrao(), usuarios.dao, relogio);
-        PedidoRemotoImpl impl = new PedidoRemotoImpl(service, this::totalPago, clientes, produtos);
+        PedidoRemotoImpl impl = new PedidoRemotoImpl(service, this::totalPago, clientes, produtos, cardapio,
+                insumos::get);
 
         int porta = portaLivre();
         servidor = ServidorRmi.iniciar(porta);
@@ -285,6 +302,51 @@ class PedidoPelaRedeTest {
         RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> remoto.buscar(404));
 
         assertEquals("O pedido #404 não foi encontrado.", erro.getMessage());
+    }
+
+    @Test
+    void personalizacaoVemDoCardapioEDaFichaComOPrecoDoServidorParaTodasAsUnidades() throws Exception {
+        PedidoDTO pedido = remoto.registrar(new NovoPedidoDTO(beatriz.getIdCliente(), TipoPedido.BALCAO,
+                FormaEntrega.RETIRADA, 0, null, null, List.of(new NovoItemDTO(torta.getIdProduto(), 2, null,
+                        List.of(chantilly.getIdAdicional(), chantilly.getIdAdicional()), List.of(merengue.getIdInsumo())))));
+
+        ItemPedidoDTO item = pedido.itens().getFirst();
+        assertEquals(new BigDecimal("99.50"), item.precoUnitario());
+        assertEquals(new BigDecimal("199.00"), item.subtotal());
+        assertNull(item.observacao());
+        assertEquals(List.of(new PersonalizacaoDTO(true, "Chantilly", new BigDecimal("4.50")),
+                new PersonalizacaoDTO(false, "Merengue", BigDecimal.ZERO)), item.personalizacoes());
+        assertEquals("com Chantilly, sem Merengue", item.personalizacaoEmTexto());
+        assertEquals(new BigDecimal("199.00"), pedido.total());
+        assertEquals(pedido.itens(), remoto.buscar(pedido.id()).itens());
+    }
+
+    @Test
+    void personalizacaoRecusaAdicionalForaDoCardapioIngredienteForaDaFichaEOMesmoIngredienteDuasVezes()
+            throws Exception {
+        Adicional maisLimao = new Adicional(limao, new BigDecimal("30.000"), new BigDecimal("2.00"));
+        cardapio.salvar(maisLimao);
+
+        assertEquals("O adicional #99 não está mais no cardápio de adicionais. Atualize a tela e escolha de novo.",
+                assertThrows(RegraDeNegocioException.class, () -> registrarTorta(List.of(99), List.of())).getMessage());
+        assertEquals("O insumo #3 não está na ficha técnica de Torta de limão: só dá para tirar um ingrediente da ficha.",
+                assertThrows(RegraDeNegocioException.class, () -> registrarTorta(List.of(), List.of(3))).getMessage());
+        assertEquals("O ingrediente Limão já foi adicionado ou tirado deste item.",
+                assertThrows(RegraDeNegocioException.class, () -> registrarTorta(List.of(maisLimao.getIdAdicional()),
+                        List.of(limao.getIdInsumo()))).getMessage());
+        assertTrue(remoto.listarPedidos().isEmpty());
+    }
+
+    private PedidoDTO registrarTorta(List<Integer> adicionais, List<Integer> removidos) throws Exception {
+        return remoto.registrar(new NovoPedidoDTO(beatriz.getIdCliente(), TipoPedido.BALCAO, FormaEntrega.RETIRADA, 0,
+                null, null, List.of(new NovoItemDTO(torta.getIdProduto(), 1, null, adicionais, removidos))));
+    }
+
+    private Insumo insumo(int id, String nome, String unidade) {
+        Insumo insumo = new Insumo(nome, unidade, BigDecimal.ZERO, new BigDecimal("0.02"));
+        insumo.setIdInsumo(id);
+        insumos.put(id, insumo);
+        return insumo;
     }
 
     private PedidoDTO encomendaDaMariana() throws Exception {

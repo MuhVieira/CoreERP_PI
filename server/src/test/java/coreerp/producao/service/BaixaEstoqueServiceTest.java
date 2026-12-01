@@ -104,6 +104,16 @@ class BaixaEstoqueServiceTest {
     }
 
     @Test
+    void personalizacaoSomaOAcrescentadoETiraDaContaOIngredienteRemovido() {
+        Map<Integer, BigDecimal> consumo = service.calcularConsumo(List.of(new ItemProducao(bolo, 2,
+                Map.of(chocolate.getIdInsumo(), new BigDecimal("30"), ovo.getIdInsumo(), new BigDecimal("-3")))));
+
+        assertFalse(consumo.containsKey(ovo.getIdInsumo()));
+        assertValor("60", consumo.get(chocolate.getIdInsumo()));
+        assertValor("600", consumo.get(farinha.getIdInsumo()));
+    }
+
+    @Test
     void estoqueSuficienteNaoTemFaltas() {
         assertTrue(service.verificarFaltas(List.of(new ItemProducao(bolo, 1))).isEmpty());
     }

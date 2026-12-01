@@ -212,6 +212,15 @@ public class InsumoRemotoImpl implements InsumoRemoto {
             throw new RegraDeNegocioException(insumo.getNome() + " está no cardápio de adicionais e não pode ser "
                     + "excluído: tire-o de lá antes (Configurações › Adicionais).");
         }
+        long personalizados = pedidos.get().stream()
+                .filter(p -> p.getItens().stream().anyMatch(i -> i.getPersonalizacoes().stream()
+                        .anyMatch(pers -> pers.getIdInsumo() == idInsumo)))
+                .count();
+        if (personalizados > 0) {
+            throw new RegraDeNegocioException(insumo.getNome() + " foi acrescentado ou tirado em " + personalizados
+                    + (personalizados == 1 ? " pedido" : " pedidos") + " e não pode ser excluído: o pedido guarda a "
+                    + "personalização (RN07).");
+        }
         traduzir(() -> estoque.excluirInsumo(idInsumo, quem.getIdFuncionario()));
     }
 

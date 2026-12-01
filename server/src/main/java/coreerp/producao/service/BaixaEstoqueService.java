@@ -7,7 +7,6 @@ import coreerp.insumo.model.MovimentacaoEstoque;
 import coreerp.insumo.service.EstoqueInsumoService;
 import coreerp.producao.model.FaltaInsumo;
 import coreerp.producao.model.ItemProducao;
-import coreerp.produto.model.ItemReceita;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -41,8 +40,8 @@ public class BaixaEstoqueService {
 
     /**
      * Calcula quanto de cada insumo os itens consomem: para cada item, a
-     * quantidade da ficha técnica vezes a quantidade do produto, somando os
-     * insumos que aparecem em mais de um produto.
+     * quantidade da ficha técnica com as personalizações (RN07) vezes a
+     * quantidade do produto, somando os insumos que aparecem em mais de um produto.
      *
      * @param itens os produtos e as quantidades a produzir
      * @return a quantidade de cada insumo, pelo identificador do insumo
@@ -57,11 +56,7 @@ public class BaixaEstoqueService {
             if (item.quantidade() < 1) {
                 throw new RegraDeNegocioException("A quantidade de \"" + item.produto().getNome() + "\" deve ser pelo menos 1.");
             }
-            BigDecimal quantidadeProduto = BigDecimal.valueOf(item.quantidade());
-            for (ItemReceita itemReceita : item.produto().getItensReceita()) {
-                BigDecimal necessario = itemReceita.getQuantidadeUtilizada().multiply(quantidadeProduto);
-                consumo.merge(itemReceita.getInsumo().getIdInsumo(), necessario, BigDecimal::add);
-            }
+            item.consumoPorInsumo().forEach((idInsumo, necessario) -> consumo.merge(idInsumo, necessario, BigDecimal::add));
         }
         return consumo;
     }

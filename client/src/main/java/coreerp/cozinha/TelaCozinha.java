@@ -486,6 +486,10 @@ public class TelaCozinha extends JPanel implements Tela {
             for (ItemPedidoDTO item : pedido.itens()) {
                 corpo.add(Box.createVerticalStrut(6));
                 corpo.add(Blocos.texto(linhaDoItem(item), Tema.Peso.SEMINEGRITO, 19f, Tema.TEXTO_1));
+                if (item.personalizacaoEmTexto() != null) {
+                    corpo.add(Box.createVerticalStrut(Tema.SP_2));
+                    corpo.add(new FaixaRestricao(item.personalizacaoEmTexto().toUpperCase(Locale.ROOT)));
+                }
                 if (item.observacao() != null && !item.observacao().isBlank()) {
                     corpo.add(Box.createVerticalStrut(Tema.SP_2));
                     corpo.add(new FaixaRestricao(item.observacao().toUpperCase(Locale.ROOT)));

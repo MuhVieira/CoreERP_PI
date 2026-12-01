@@ -3,7 +3,8 @@ package coreerp.insumo.service;
 import coreerp.pedido.StatusPedido;
 import coreerp.pedido.model.ItemPedido;
 import coreerp.pedido.model.Pedido;
-import coreerp.produto.model.ItemReceita;
+import coreerp.pedido.model.Personalizacao;
+import coreerp.producao.model.ItemProducao;
 import coreerp.produto.model.Produto;
 
 import java.math.BigDecimal;
@@ -63,10 +64,11 @@ public final class ConsumoPrevisto {
                 if (produto == null) {
                     continue;
                 }
-                for (ItemReceita receita : produto.getItensReceita()) {
-                    int idInsumo = receita.getInsumo().getIdInsumo();
-                    quantidades.merge(idInsumo, receita.getQuantidadeUtilizada()
-                            .multiply(BigDecimal.valueOf(item.getQuantidade())), BigDecimal::add);
+                Map<Integer, BigDecimal> consumo = new ItemProducao(produto, item.getQuantidade(),
+                        Personalizacao.variacoesPorUnidade(item.getPersonalizacoes())).consumoPorInsumo();
+                for (Map.Entry<Integer, BigDecimal> doItem : consumo.entrySet()) {
+                    int idInsumo = doItem.getKey();
+                    quantidades.merge(idInsumo, doItem.getValue(), BigDecimal::add);
                     pedidosDoInsumo.computeIfAbsent(idInsumo, k -> new HashSet<>()).add(pedido.getIdPedido());
                     if (entrega != null) {
                         primeira.merge(idInsumo, entrega, (a, b) -> a.isBefore(b) ? a : b);

@@ -224,4 +224,42 @@ BEGIN
   END;
 END $$;
 
+-- TESTE 17: tirar um ingrediente com preço deve ser recusado (RN07)
+DO $$
+BEGIN
+  INSERT INTO produto (nome, preco_unitario) VALUES ('Produto teste', 10);
+  INSERT INTO item_pedido (id_pedido, id_produto, quantidade, preco_venda)
+  VALUES ((SELECT max(id_pedido) FROM pedido WHERE tipo_pedido = 'TESTE'),
+          (SELECT id_produto FROM produto WHERE nome = 'Produto teste'), 1, 10);
+  BEGIN
+    INSERT INTO personalizacao_item (id_pedido, id_produto, id_insumo, tipo, quantidade, preco_adicional)
+    VALUES ((SELECT max(id_pedido) FROM pedido WHERE tipo_pedido = 'TESTE'),
+            (SELECT id_produto FROM produto WHERE nome = 'Produto teste'),
+            (SELECT id_insumo FROM insumo WHERE nome = 'Farinha teste'), 'REMOVER', 50, 2);
+    RAISE EXCEPTION 'TESTE 17 FALHOU: aceitou remoção com preço';
+  EXCEPTION WHEN check_violation THEN
+    RAISE NOTICE 'TESTE 17 OK: remoção com preço recusada';
+  END;
+END $$;
+
+-- TESTE 18: personalização apaga junto com o item do pedido
+DO $$
+DECLARE
+  restantes INTEGER;
+BEGIN
+  INSERT INTO personalizacao_item (id_pedido, id_produto, id_insumo, tipo, quantidade, preco_adicional)
+  VALUES ((SELECT max(id_pedido) FROM pedido WHERE tipo_pedido = 'TESTE'),
+          (SELECT id_produto FROM produto WHERE nome = 'Produto teste'),
+          (SELECT id_insumo FROM insumo WHERE nome = 'Farinha teste'), 'ADICIONAR', 50, 2);
+  DELETE FROM item_pedido
+  WHERE id_pedido = (SELECT max(id_pedido) FROM pedido WHERE tipo_pedido = 'TESTE')
+    AND id_produto = (SELECT id_produto FROM produto WHERE nome = 'Produto teste');
+  SELECT count(*) INTO restantes FROM personalizacao_item
+  WHERE id_produto = (SELECT id_produto FROM produto WHERE nome = 'Produto teste');
+  IF restantes <> 0 THEN
+    RAISE EXCEPTION 'TESTE 18 FALHOU: a personalização ficou sem o item';
+  END IF;
+  RAISE NOTICE 'TESTE 18 OK: personalização apagada com o item';
+END $$;
+
 ROLLBACK;

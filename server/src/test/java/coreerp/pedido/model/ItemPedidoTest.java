@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 //------------------------------------------
 
@@ -13,6 +14,7 @@ class ItemPedidoTest {
     private static final int ID_BOLO = 1;
     private static final int ID_CEBOLA = 10;
     private static final int ID_CHOCOLATE = 11;
+    private static final int ID_GRANULADO = 12;
 
     private Personalizacao adicionar(int idInsumo, String precoAdicional) {
         return new Personalizacao(idInsumo, "Chocolate", TipoPersonalizacao.ADICIONAR, new BigDecimal("1"), new BigDecimal(precoAdicional));
@@ -54,7 +56,8 @@ class ItemPedidoTest {
         ItemPedido item = new ItemPedido(ID_BOLO, 3, new BigDecimal("8.00"));
 
         item.adicionarPersonalizacao(adicionar(ID_CHOCOLATE, "2.00"));
-        item.adicionarPersonalizacao(adicionar(ID_CHOCOLATE, "0.50"));
+        item.adicionarPersonalizacao(new Personalizacao(ID_GRANULADO, "Granulado", TipoPersonalizacao.ADICIONAR,
+                new BigDecimal("1"), new BigDecimal("0.50")));
         item.adicionarPersonalizacao(remover(ID_CEBOLA));
 
         assertEquals(new BigDecimal("31.50"), item.calcularSubtotal());
@@ -78,23 +81,26 @@ class ItemPedidoTest {
     }
 
     @Test
-    void personalizacoesFicamEscritasNaObservacao() {
-        ItemPedido item = new ItemPedido(ID_BOLO, 1, new BigDecimal("10.00"));
-
-        item.adicionarPersonalizacao(adicionar(ID_CHOCOLATE, "3.50"));
-        item.adicionarPersonalizacao(remover(ID_CEBOLA));
-
-        assertEquals("com Chocolate; sem Cebola", item.getObservacao());
-    }
-
-    @Test
-    void anotarJuntaARestricaoAsPersonalizacoes() {
+    void personalizacoesFicamNaListaENaoNaObservacao() {
         ItemPedido item = new ItemPedido(ID_BOLO, 1, new BigDecimal("10.00"));
 
         item.anotar("  sem lactose ");
+        item.adicionarPersonalizacao(adicionar(ID_CHOCOLATE, "3.50"));
         item.adicionarPersonalizacao(remover(ID_CEBOLA));
 
-        assertEquals("sem lactose; sem Cebola", item.getObservacao());
+        assertEquals("sem lactose", item.getObservacao());
+        assertEquals(List.of("com Chocolate", "sem Cebola"),
+                item.getPersonalizacoes().stream().map(Personalizacao::descrever).toList());
+    }
+
+    @Test
+    void oMesmoIngredienteNaoEntraDuasVezesNoItem() {
+        ItemPedido item = new ItemPedido(ID_BOLO, 1, new BigDecimal("10.00"));
+        item.adicionarPersonalizacao(adicionar(ID_CHOCOLATE, "3.50"));
+
+        assertThrows(RegraDeNegocioException.class, () -> item.adicionarPersonalizacao(adicionar(ID_CHOCOLATE, "1.00")));
+        assertEquals(new BigDecimal("13.50"), item.getPrecoUnitario());
+        assertEquals(1, item.getPersonalizacoes().size());
     }
 
     @Test
@@ -116,10 +122,8 @@ class ItemPedidoTest {
         ItemPedido item = new ItemPedido(ID_BOLO, 1, new BigDecimal("10.00"));
         item.anotar("a".repeat(195));
 
-        assertThrows(RegraDeNegocioException.class, () -> item.adicionarPersonalizacao(adicionar(ID_CHOCOLATE, "3.50")));
+        assertThrows(RegraDeNegocioException.class, () -> item.anotar("sem lactose"));
         assertEquals(195, item.getObservacao().length());
-        assertEquals(new BigDecimal("10.00"), item.getPrecoUnitario());
-        assertTrue(item.getPersonalizacoes().isEmpty());
     }
 
 //------------------------------------------

@@ -10,7 +10,10 @@ import coreerp.pagamento.model.Pagamento;
 import coreerp.pedido.FormaEntrega;
 import coreerp.pedido.StatusPedido;
 import coreerp.pedido.model.ItemPedido;
+import coreerp.insumo.model.Insumo;
 import coreerp.pedido.model.Pedido;
+import coreerp.pedido.model.Personalizacao;
+import coreerp.produto.model.ItemReceita;
 import coreerp.produto.model.Produto;
 import coreerp.relatorio.MargemDoPedidoDTO;
 
@@ -38,7 +41,8 @@ import java.util.function.Supplier;
  *
  * <p>Um pedido conta no período pela <b>data do pedido</b>, e os cancelados ficam fora das contas
  * (aparecem só na contagem por status). O custo dos insumos usa a ficha técnica e o custo de hoje
- * de cada insumo: o banco guarda o preço de venda do dia (RN14), mas não o custo do dia. Produto
+ * de cada insumo: o banco guarda o preço de venda do dia (RN14), mas não o custo do dia. A
+ * personalização (RN07) soma o custo do ingrediente acrescentado e desconta o do tirado. Produto
  * sem ficha técnica conta com custo zero.</p>
  */
 public class ResultadoService {
@@ -53,6 +57,7 @@ public class ResultadoService {
     private final Supplier<List<Entrega>> entregas;
     private final Supplier<List<Produto>> produtos;
     private final BiFunction<LocalDate, LocalDate, BigDecimal> gastosGerais;
+    private final Supplier<List<Insumo>> insumos;
 
     /**
      * Cria o service com as fontes dos números.
@@ -67,6 +72,25 @@ public class ResultadoService {
     public ResultadoService(Supplier<List<Pedido>> pedidos, IntFunction<List<Pagamento>> pagamentosDoPedido,
                             Supplier<List<Entrega>> entregas, Supplier<List<Produto>> produtos,
                             BiFunction<LocalDate, LocalDate, BigDecimal> gastosGerais) {
+        this(pedidos, pagamentosDoPedido, entregas, produtos, gastosGerais, List::of);
+    }
+
+    /**
+     * Cria o service com as fontes dos números e os insumos, para o custo dos ingredientes
+     * acrescentados na personalização (RN07) que não estão em nenhuma ficha técnica.
+     *
+     * @param pedidos            todos os pedidos gravados
+     * @param pagamentosDoPedido os pagamentos de um pedido, pelo identificador
+     * @param entregas           todas as entregas gravadas
+     * @param produtos           os produtos, com a ficha técnica
+     * @param gastosGerais       a soma das contas pagas entre duas datas (inclusive); {@code null}
+     *                           vale zero
+     * @param insumos            os insumos, com o custo de hoje
+     */
+    public ResultadoService(Supplier<List<Pedido>> pedidos, IntFunction<List<Pagamento>> pagamentosDoPedido,
+                            Supplier<List<Entrega>> entregas, Supplier<List<Produto>> produtos,
+                            BiFunction<LocalDate, LocalDate, BigDecimal> gastosGerais, Supplier<List<Insumo>> insumos) {
+        this.insumos = insumos;
         this.pedidos = pedidos;
         this.pagamentosDoPedido = pagamentosDoPedido;
         this.entregas = entregas;
@@ -87,6 +111,7 @@ public class ResultadoService {
         conferirPeriodo(inicio, fim);
         Map<Integer, Entrega> entregaDoPedido = entregasPorPedido();
         Map<Integer, Produto> produtoPorId = produtosPorId();
+        Map<Integer, BigDecimal> custoPorInsumo = custosDosInsumos(produtoPorId);
 
         Map<StatusPedido, Integer> porStatus = new EnumMap<>(StatusPedido.class);
         Map<LocalDate, BigDecimal[]> porDia = new LinkedHashMap<>();
@@ -117,9 +142,9 @@ public class ResultadoService {
             for (ItemPedido item : pedido.getItens()) {
                 Produto produto = produtoPorId.get(item.getIdProduto());
                 porProduto.computeIfAbsent(item.getIdProduto(), id -> new Acumulado(id, produto))
-                        .somar(item.getQuantidade(), item.calcularSubtotal(), custoDoItem(item, produto));
+                        .somar(item.getQuantidade(), item.calcularSubtotal(), custoDoItem(item, produto, custoPorInsumo));
             }
-            Contas contas = contasDoPedido(pedido, entregaDoPedido, produtoPorId);
+            Contas contas = contasDoPedido(pedido, entregaDoPedido, produtoPorId, custoPorInsumo);
             faturamento = faturamento.add(contas.receita());
             custoInsumos = custoInsumos.add(contas.custoInsumos());
             taxas = taxas.add(contas.taxas());
@@ -156,13 +181,14 @@ public class ResultadoService {
         conferirPeriodo(inicio, fim);
         Map<Integer, Entrega> entregaDoPedido = entregasPorPedido();
         Map<Integer, Produto> produtoPorId = produtosPorId();
+        Map<Integer, BigDecimal> custoPorInsumo = custosDosInsumos(produtoPorId);
         List<MargemDoPedidoDTO> margens = new ArrayList<>();
         for (Pedido pedido : pedidos.get()) {
             LocalDate dia = pedido.getDataHoraPedido().toLocalDate();
             if (dia.isBefore(inicio) || dia.isAfter(fim) || pedido.getStatusPedido() == StatusPedido.CANCELADO) {
                 continue;
             }
-            Contas contas = contasDoPedido(pedido, entregaDoPedido, produtoPorId);
+            Contas contas = contasDoPedido(pedido, entregaDoPedido, produtoPorId, custoPorInsumo);
             margens.add(new MargemDoPedidoDTO(pedido.getIdPedido(),
                     pedido.getCliente() == null ? "" : pedido.getCliente().getNome(), pedido.getDataHoraPedido(),
                     emReais(contas.receita()), emReais(contas.custoInsumos()), emReais(contas.taxas()),
@@ -228,11 +254,25 @@ public class ResultadoService {
         return porId;
     }
 
-    private Contas contasDoPedido(Pedido pedido, Map<Integer, Entrega> entregaDoPedido, Map<Integer, Produto> produtoPorId) {
+    private Map<Integer, BigDecimal> custosDosInsumos(Map<Integer, Produto> produtoPorId) {
+        Map<Integer, BigDecimal> custos = new HashMap<>();
+        for (Produto produto : produtoPorId.values()) {
+            for (ItemReceita item : produto.getItensReceita()) {
+                custos.put(item.getInsumo().getIdInsumo(), item.getInsumo().getCustoUnitario());
+            }
+        }
+        for (Insumo insumo : insumos.get()) {
+            custos.put(insumo.getIdInsumo(), insumo.getCustoUnitario());
+        }
+        return custos;
+    }
+
+    private Contas contasDoPedido(Pedido pedido, Map<Integer, Entrega> entregaDoPedido, Map<Integer, Produto> produtoPorId,
+                                  Map<Integer, BigDecimal> custoPorInsumo) {
         BigDecimal receita = pedido.calcularTotal();
         BigDecimal custoInsumos = BigDecimal.ZERO;
         for (ItemPedido item : pedido.getItens()) {
-            custoInsumos = custoInsumos.add(custoDoItem(item, produtoPorId.get(item.getIdProduto())));
+            custoInsumos = custoInsumos.add(custoDoItem(item, produtoPorId.get(item.getIdProduto()), custoPorInsumo));
         }
         BigDecimal custoEntrega = BigDecimal.ZERO;
         Entrega entrega = entregaDoPedido.get(pedido.getIdPedido());
@@ -247,9 +287,14 @@ public class ResultadoService {
         return new Contas(receita, custoInsumos, taxas, custoEntrega);
     }
 
-    private static BigDecimal custoDoItem(ItemPedido item, Produto produto) {
+    private static BigDecimal custoDoItem(ItemPedido item, Produto produto, Map<Integer, BigDecimal> custoPorInsumo) {
         BigDecimal unitario = produto == null ? BigDecimal.ZERO : produto.calcularCusto();
-        return unitario.multiply(BigDecimal.valueOf(item.getQuantidade()));
+        for (Map.Entry<Integer, BigDecimal> variacao
+                : Personalizacao.variacoesPorUnidade(item.getPersonalizacoes()).entrySet()) {
+            unitario = unitario.add(variacao.getValue()
+                    .multiply(custoPorInsumo.getOrDefault(variacao.getKey(), BigDecimal.ZERO)));
+        }
+        return unitario.max(BigDecimal.ZERO).multiply(BigDecimal.valueOf(item.getQuantidade()));
     }
 
     /** As contas de um pedido pela RN05, antes de arredondar. */

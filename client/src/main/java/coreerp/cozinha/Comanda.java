@@ -59,6 +59,11 @@ public final class Comanda {
         linhas.add("-".repeat(COLUNAS));
         for (ItemPedidoDTO item : pedido.itens()) {
             linhas.addAll(quebrar(item.quantidade() + "x " + item.produto()));
+            if (item.personalizacaoEmTexto() != null) {
+                for (String parte : quebrar("  >> " + item.personalizacaoEmTexto().toUpperCase(Locale.ROOT))) {
+                    linhas.add(MARCA_DE_DESTAQUE + parte);
+                }
+            }
             if (item.observacao() != null && !item.observacao().isBlank()) {
                 for (String parte : quebrar("  >> " + item.observacao().trim().toUpperCase(Locale.ROOT))) {
                     linhas.add(MARCA_DE_DESTAQUE + parte);

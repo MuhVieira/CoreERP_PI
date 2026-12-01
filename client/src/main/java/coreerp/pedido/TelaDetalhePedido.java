@@ -20,6 +20,7 @@ import coreerp.visual.Formatos;
 import coreerp.visual.Icone;
 import coreerp.visual.SeloStatus;
 import coreerp.visual.Tema;
+import coreerp.pedido.PersonalizacaoDTO;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -47,6 +48,7 @@ import java.awt.RenderingHints;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
@@ -258,9 +260,14 @@ public class TelaDetalhePedido extends JPanel {
             JLabel nome = Blocos.texto(item.quantidade() + "×  " + item.produto(), Tema.Peso.SEMINEGRITO, Tema.FS_H3, Tema.TEXTO_1);
             c.add(Blocos.esquerdaDireita(nome, Blocos.texto(Formatos.moeda(item.subtotal()), Tema.Peso.MEDIO, Tema.FS_CORPO, Tema.TEXTO_1)));
             c.add(recuo(Blocos.texto(Formatos.moeda(item.precoUnitario()) + " cada", Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2)));
+            if (!item.personalizacoes().isEmpty()) {
+                c.add(Box.createVerticalStrut(Tema.SP_3));
+                c.add(recuo(new Alerta(Alerta.Tipo.INFORMACAO, "Personalização (RN07)",
+                        textoDaPersonalizacao(item.personalizacoes()), null)));
+            }
             if (item.observacao() != null && !item.observacao().isBlank()) {
                 c.add(Box.createVerticalStrut(Tema.SP_3));
-                c.add(recuo(new Alerta(Alerta.Tipo.ATENCAO, "Restrições e personalizações", item.observacao(), null)));
+                c.add(recuo(new Alerta(Alerta.Tipo.ATENCAO, "Restrições", item.observacao(), null)));
             }
         }
         if (pedido.observacoes() != null && !pedido.observacoes().isBlank()) {
@@ -600,6 +607,22 @@ public class TelaDetalhePedido extends JPanel {
         f.setMinimumFractionDigits(2);
         f.setMaximumFractionDigits(2);
         return f.format(valor);
+    }
+
+    /**
+     * Descreve a personalização do item para o detalhe do pedido (RN07).
+     *
+     * @param personalizacoes os ingredientes acrescentados e tirados
+     * @return ex.: {@code "com Morango (+ R$ 6,00 cada), sem Ovos"}
+     */
+    static String textoDaPersonalizacao(List<PersonalizacaoDTO> personalizacoes) {
+        List<String> partes = new ArrayList<>();
+        for (PersonalizacaoDTO p : personalizacoes) {
+            partes.add(p.adiciona() && p.precoAdicional().signum() > 0
+                    ? p.descrever() + " (+ " + Formatos.moeda(p.precoAdicional()) + " cada)"
+                    : p.descrever());
+        }
+        return String.join(", ", partes);
     }
 
     /**

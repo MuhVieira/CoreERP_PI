@@ -1,5 +1,7 @@
 package coreerp.pedido.model;
 import jakarta.persistence.*;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 import coreerp.comum.RegraDeNegocioException;
 
 import java.math.BigDecimal;
@@ -15,10 +17,9 @@ import java.util.List;
  * de preço depois não altere os pedidos já feitos.</p>
  *
  * <p>No banco, o item é a linha do {@code item_pedido}, cuja chave é o pedido e o produto
- * ({@link ItemPedidoId}): por isso o mesmo produto aparece uma vez só no pedido. Como o banco
- * não tem tabela de personalização, cada {@link Personalizacao} soma o preço adicional ao
- * {@code preco_venda} e entra como texto na {@code observacao_restricao}. Ao ler o pedido do
- * banco, o item volta com o preço já somado e com o texto, mas sem a lista de personalizações.</p>
+ * ({@link ItemPedidoId}): por isso o mesmo produto aparece uma vez só no pedido. Cada
+ * {@link Personalizacao} soma o preço adicional ao {@code preco_venda} e é gravada junto, na tabela
+ * {@code personalizacao_item}; a {@code observacao_restricao} fica para as restrições em texto livre.</p>
  */
 @Entity
 @Table(name = "item_pedido")
@@ -45,7 +46,12 @@ public class ItemPedido {
     @Column(name = "observacao_restricao", length = TAMANHO_DA_OBSERVACAO)
     private String observacao;
 
-    @Transient
+    @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
+    @OrderBy("tipo ASC, idInsumo ASC")
+    @CollectionTable(name = "personalizacao_item", joinColumns = {
+            @JoinColumn(name = "id_pedido", referencedColumnName = "id_pedido"),
+            @JoinColumn(name = "id_produto", referencedColumnName = "id_produto")})
     private List<Personalizacao> personalizacoes = new ArrayList<>();
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -80,17 +86,21 @@ public class ItemPedido {
 
     /**
      * Acrescenta uma personalização a este item (RN07): o preço adicional soma no preço de cada
-     * unidade, e a descrição dela ({@link Personalizacao#descrever()}) entra na observação.
+     * unidade, e ela vale para todas as unidades do item.
      *
      * @param personalizacao a personalização a acrescentar
-     * @throws RegraDeNegocioException se a personalização for nula ou se a observação passar de
-     *         200 caracteres; nesse caso o item não muda
+     * @throws RegraDeNegocioException se a personalização for nula ou se o mesmo ingrediente já
+     *         tiver sido adicionado ou tirado deste item; nesse caso o item não muda
      */
     public void adicionarPersonalizacao(Personalizacao personalizacao) {
         if (personalizacao == null) {
             throw new RegraDeNegocioException("A personalização não pode ser vazia.");
         }
-        anotar(personalizacao.descrever());
+        boolean repetido = personalizacoes.stream().anyMatch(p -> p.getIdInsumo() == personalizacao.getIdInsumo());
+        if (repetido) {
+            throw new RegraDeNegocioException("O ingrediente " + personalizacao.getNomeInsumo()
+                    + " já foi adicionado ou tirado deste item.");
+        }
         precoUnitario = precoUnitario.add(personalizacao.getPrecoAdicional());
         personalizacoes.add(personalizacao);
     }

@@ -13,6 +13,9 @@ import coreerp.pagamento.TipoPagamento;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.parametro.ParametrosDoPedidoDTO;
 import coreerp.principal.ConexaoHost;
+import coreerp.configuracao.AbaAdicionais;
+import coreerp.produto.AdicionalDTO;
+import coreerp.produto.ItemDaFichaDTO;
 import coreerp.produto.ProdutoDTO;
 import coreerp.produto.ProdutoRemoto;
 import coreerp.visual.Alerta;
@@ -33,6 +36,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -65,11 +69,14 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -129,6 +136,9 @@ public class TelaNovoPedido extends JPanel {
     private ClienteDTO cliente;
     private int idClienteNovo;
     private final Map<ProdutoDTO, Integer> quantidades = new LinkedHashMap<>();
+    private final List<AdicionalDTO> cardapio = new ArrayList<>();
+    private final Map<Integer, Set<Integer>> adicionaisDoItem = new HashMap<>();
+    private final Map<Integer, Map<Integer, String>> removidosDoItem = new HashMap<>();
     private TipoPedido tipoPedido = TipoPedido.BALCAO;
     private boolean entrega = true;
     private EnderecoDTO enderecoEscolhido;
@@ -231,7 +241,7 @@ public class TelaNovoPedido extends JPanel {
             @Override
             protected Carga doInBackground() throws Exception {
                 return new Carga(produtos.listarProdutos(), parametros.buscarParametrosDoPedido(),
-                        clientes.listarClientes());
+                        clientes.listarClientes(), produtos.listarAdicionais());
             }
 
             @Override
@@ -245,6 +255,9 @@ public class TelaNovoPedido extends JPanel {
                     Map<ProdutoDTO, Integer> atualizadas = manterNoCatalogo(quantidades, catalogo);
                     quantidades.clear();
                     quantidades.putAll(atualizadas);
+                    cardapio.clear();
+                    cardapio.addAll(carga.adicionais());
+                    manterPersonalizacoes();
                     cadastrados.clear();
                     cadastrados.addAll(carga.clientes());
                     if (cliente != null) {
@@ -260,7 +273,8 @@ public class TelaNovoPedido extends JPanel {
         }.execute();
     }
 
-    private record Carga(List<ProdutoDTO> catalogo, ParametrosDoPedidoDTO regras, List<ClienteDTO> clientes) { }
+    private record Carga(List<ProdutoDTO> catalogo, ParametrosDoPedidoDTO regras, List<ClienteDTO> clientes,
+                         List<AdicionalDTO> adicionais) { }
 
     private record Registro(PedidoDTO pedido, String falhaNoPagamento) { }
 
@@ -356,7 +370,9 @@ public class TelaNovoPedido extends JPanel {
         }
         List<NovoItemDTO> itens = new ArrayList<>();
         for (Map.Entry<ProdutoDTO, Integer> e : quantidades.entrySet()) {
-            itens.add(new NovoItemDTO(e.getKey().id(), e.getValue(), null));
+            int id = e.getKey().id();
+            itens.add(new NovoItemDTO(id, e.getValue(), null, List.copyOf(adicionaisDoItem.getOrDefault(id, Set.of())),
+                    List.copyOf(removidosDoItem.getOrDefault(id, Map.of()).keySet())));
         }
         String observacao = campoObservacao.getText().isBlank() ? null : campoObservacao.getText().trim();
         NovoPedidoDTO novo = new NovoPedidoDTO(cliente.id(), tipoPedido,
@@ -459,6 +475,8 @@ public class TelaNovoPedido extends JPanel {
         telefoneDigitado = "";
         cadastrando = false;
         quantidades.clear();
+        adicionaisDoItem.clear();
+        removidosDoItem.clear();
         tipoPedido = TipoPedido.BALCAO;
         entrega = true;
         formaPagamento = FormaPagamento.PIX;
@@ -773,7 +791,8 @@ public class TelaNovoPedido extends JPanel {
 
         return Blocos.coluna(Tema.SP_2,
                 Blocos.texto("O que vai no pedido?", Tema.Peso.SEMINEGRITO, Tema.FS_H1 + 2, Tema.TEXTO_1),
-                Blocos.texto("Toque em + para somar. Adicionais têm preço e consomem insumo; remover ingrediente não muda o preço (RN07).",
+                Blocos.texto("Toque em + para somar e em Personalizar para acrescentar um adicional do cardápio "
+                                + "ou tirar um ingrediente da ficha. Adicional tem preço; tirar não muda o preço (RN07).",
                         Tema.Peso.REGULAR, Tema.FS_CORPO, Tema.TEXTO_2),
                 (JComponent) Box.createVerticalStrut(Tema.SP_4),
                 Campos.rotulo("Tipo do pedido"), tipo,
@@ -781,7 +800,7 @@ public class TelaNovoPedido extends JPanel {
                 situacaoDoCatalogo(),
                 grade,
                 (JComponent) Box.createVerticalStrut(Tema.SP_4),
-                Campos.rotulo("Ingrediente removido ou restrição alimentar"), limitar(campoObservacao, 520));
+                Campos.rotulo("Restrição alimentar ou observação do pedido"), limitar(campoObservacao, 520));
     }
 
     private JComponent situacaoDoCatalogo() {
@@ -813,10 +832,21 @@ public class TelaNovoPedido extends JPanel {
 
         Cartao c = new Cartao(new BorderLayout(Tema.SP_3, 0));
         c.setBorder(BorderFactory.createEmptyBorder(14, 16, 14, 14));
-        c.add(Blocos.coluna(2,
+        BigDecimal extra = extraPorUnidade(adicionaisDoItem.getOrDefault(p.id(), Set.of()), cardapio);
+        List<JComponent> textos = new ArrayList<>(List.of(
                 Blocos.texto(p.nome(), Tema.Peso.SEMINEGRITO, Tema.FS_CORPO, Tema.TEXTO_1),
-                Blocos.texto(Formatos.moeda(p.precoUnitario()), Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2)),
-                BorderLayout.CENTER);
+                Blocos.texto(Formatos.moeda(p.precoUnitario()) + (extra.signum() > 0
+                        ? " + " + Formatos.moeda(extra) + " de adicionais" : ""), Tema.Peso.REGULAR, Tema.FS_PEQUENO,
+                        Tema.TEXTO_2)));
+        if (qtd > 0) {
+            String personalizacao = textoDaPersonalizacao(p.id());
+            if (personalizacao != null) {
+                textos.add(Blocos.texto(personalizacao, Tema.Peso.MEDIO, Tema.FS_PEQUENO, Tema.TEXTO_1));
+            }
+            textos.add(Blocos.link(personalizacao == null ? "Personalizar" : "Alterar personalização",
+                    Icone.SLIDERS_HORIZONTAL, () -> personalizar(p)));
+        }
+        c.add(Blocos.coluna(2, textos.toArray(JComponent[]::new)), BorderLayout.CENTER);
         JPanel controle = Blocos.linha(Tema.SP_2, menos, numero, mais);
         JPanel centralizar = new JPanel(new java.awt.GridBagLayout());
         centralizar.setOpaque(false);
@@ -829,10 +859,156 @@ public class TelaNovoPedido extends JPanel {
         int nova = quantidades.getOrDefault(p, 0) + delta;
         if (nova <= 0) {
             quantidades.remove(p);
+            adicionaisDoItem.remove(p.id());
+            removidosDoItem.remove(p.id());
         } else {
             quantidades.put(p, nova);
         }
         irParaPasso(2);
+    }
+
+    /**
+     * Abre a personalização do item (RN07): os adicionais do cardápio, que somam ao preço de cada
+     * unidade, e os ingredientes da ficha técnica do produto, que podem ser tirados sem custo.
+     *
+     * @param p o produto do item
+     */
+    private void personalizar(ProdutoDTO p) {
+        List<ItemDaFichaDTO> ficha;
+        try {
+            ficha = produtos.fichaTecnica(p.id());
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, TelaPedidos.mensagemDeFalha(e), "Personalizar " + p.nome(),
+                    JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        Set<Integer> escolhidos = adicionaisDoItem.getOrDefault(p.id(), Set.of());
+        Map<Integer, String> tirados = removidosDoItem.getOrDefault(p.id(), Map.of());
+        JPanel painel = new JPanel();
+        painel.setLayout(new BoxLayout(painel, BoxLayout.Y_AXIS));
+        painel.add(Blocos.texto("Acrescentar (soma ao preço de cada unidade)", Tema.Peso.SEMINEGRITO, Tema.FS_CORPO,
+                Tema.TEXTO_1));
+        Map<AdicionalDTO, JCheckBox> marcasDosAdicionais = new LinkedHashMap<>();
+        for (AdicionalDTO a : cardapio) {
+            JCheckBox marca = new JCheckBox(a.insumo() + " · " + AbaAdicionais.porcao(a.quantidade(), a.unidade())
+                    + " · + " + Formatos.moeda(a.preco()), escolhidos.contains(a.id()));
+            marcasDosAdicionais.put(a, marca);
+            painel.add(marca);
+        }
+        if (cardapio.isEmpty()) {
+            painel.add(Blocos.texto("Nenhum adicional no cardápio (Configurações › Adicionais).", Tema.Peso.REGULAR,
+                    Tema.FS_PEQUENO, Tema.TEXTO_2));
+        }
+        painel.add(Box.createVerticalStrut(Tema.SP_4));
+        painel.add(Blocos.texto("Tirar da ficha técnica (sem custo)", Tema.Peso.SEMINEGRITO, Tema.FS_CORPO,
+                Tema.TEXTO_1));
+        Map<ItemDaFichaDTO, JCheckBox> marcasDaFicha = new LinkedHashMap<>();
+        for (ItemDaFichaDTO item : ficha.stream().sorted(Comparator.comparing(ItemDaFichaDTO::insumo)).toList()) {
+            JCheckBox marca = new JCheckBox(item.insumo(), tirados.containsKey(item.idInsumo()));
+            marcasDaFicha.put(item, marca);
+            painel.add(marca);
+        }
+        if (ficha.isEmpty()) {
+            painel.add(Blocos.texto("Este produto não tem ficha técnica.", Tema.Peso.REGULAR, Tema.FS_PEQUENO,
+                    Tema.TEXTO_2));
+        }
+        int resposta = JOptionPane.showConfirmDialog(this, painel, "Personalizar " + p.nome(),
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (resposta != JOptionPane.OK_OPTION) {
+            return;
+        }
+        Set<Integer> novosAdicionais = new LinkedHashSet<>();
+        Set<Integer> insumosAcrescentados = new LinkedHashSet<>();
+        marcasDosAdicionais.forEach((a, marca) -> {
+            if (marca.isSelected()) {
+                novosAdicionais.add(a.id());
+                insumosAcrescentados.add(a.idInsumo());
+            }
+        });
+        Map<Integer, String> novosTirados = new LinkedHashMap<>();
+        marcasDaFicha.forEach((item, marca) -> {
+            if (marca.isSelected()) {
+                novosTirados.put(item.idInsumo(), item.insumo());
+            }
+        });
+        for (Map.Entry<Integer, String> tirado : novosTirados.entrySet()) {
+            if (insumosAcrescentados.contains(tirado.getKey())) {
+                JOptionPane.showMessageDialog(this, tirado.getValue() + " não pode ser acrescentado e tirado ao mesmo "
+                        + "tempo.", "Personalizar " + p.nome(), JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+        }
+        if (novosAdicionais.isEmpty()) {
+            adicionaisDoItem.remove(p.id());
+        } else {
+            adicionaisDoItem.put(p.id(), novosAdicionais);
+        }
+        if (novosTirados.isEmpty()) {
+            removidosDoItem.remove(p.id());
+        } else {
+            removidosDoItem.put(p.id(), novosTirados);
+        }
+        irParaPasso(2);
+    }
+
+    private String textoDaPersonalizacao(int idProduto) {
+        return textoDaPersonalizacao(adicionaisDoItem.getOrDefault(idProduto, Set.of()),
+                removidosDoItem.getOrDefault(idProduto, Map.of()).values(), cardapio);
+    }
+
+    /**
+     * Descreve a personalização escolhida para um item, como a cozinha vai ler.
+     *
+     * @param adicionais os adicionais escolhidos, pelo identificador
+     * @param tirados    os nomes dos ingredientes tirados da ficha
+     * @param cardapio   o cardápio de adicionais do servidor
+     * @return ex.: {@code "com Morango, sem Ovos"}, ou {@code null} sem personalização
+     */
+    static String textoDaPersonalizacao(Set<Integer> adicionais, Collection<String> tirados, List<AdicionalDTO> cardapio) {
+        List<String> partes = new ArrayList<>();
+        for (AdicionalDTO a : cardapio) {
+            if (adicionais.contains(a.id())) {
+                partes.add("com " + a.insumo());
+            }
+        }
+        for (String tirado : tirados) {
+            partes.add("sem " + tirado);
+        }
+        return partes.isEmpty() ? null : String.join(", ", partes);
+    }
+
+    /**
+     * Soma o preço dos adicionais escolhidos para uma unidade do produto.
+     *
+     * @param adicionais os adicionais escolhidos, pelo identificador
+     * @param cardapio   o cardápio de adicionais do servidor
+     * @return quanto os adicionais somam ao preço de cada unidade
+     */
+    static BigDecimal extraPorUnidade(Set<Integer> adicionais, List<AdicionalDTO> cardapio) {
+        BigDecimal extra = BigDecimal.ZERO;
+        for (AdicionalDTO a : cardapio) {
+            if (adicionais.contains(a.id())) {
+                extra = extra.add(a.preco());
+            }
+        }
+        return extra;
+    }
+
+    private void manterPersonalizacoes() {
+        Set<Integer> noPedido = new LinkedHashSet<>();
+        for (ProdutoDTO p : quantidades.keySet()) {
+            noPedido.add(p.id());
+        }
+        adicionaisDoItem.keySet().retainAll(noPedido);
+        removidosDoItem.keySet().retainAll(noPedido);
+        for (Set<Integer> escolhidos : adicionaisDoItem.values()) {
+            escolhidos.removeIf(id -> cardapio.stream().noneMatch(a -> a.id() == id));
+        }
+        adicionaisDoItem.values().removeIf(Set::isEmpty);
+    }
+
+    private BigDecimal precoComAdicionais(ProdutoDTO p) {
+        return p.precoUnitario().add(extraPorUnidade(adicionaisDoItem.getOrDefault(p.id(), Set.of()), cardapio));
     }
 
     // ------------------------------------------------------------------
@@ -1086,7 +1262,12 @@ public class TelaNovoPedido extends JPanel {
     // ------------------------------------------------------------------
 
     private BigDecimal total() {
-        return total(quantidades);
+        BigDecimal soma = total(quantidades);
+        for (Map.Entry<ProdutoDTO, Integer> e : quantidades.entrySet()) {
+            soma = soma.add(extraPorUnidade(adicionaisDoItem.getOrDefault(e.getKey().id(), Set.of()), cardapio)
+                    .multiply(BigDecimal.valueOf(e.getValue())));
+        }
+        return soma;
     }
 
     private BigDecimal sinalMinimo() {
@@ -1202,7 +1383,11 @@ public class TelaNovoPedido extends JPanel {
         }
         for (Map.Entry<ProdutoDTO, Integer> e : quantidades.entrySet()) {
             resumo.add(Blocos.linhaValor(e.getValue() + "× " + e.getKey().nome(),
-                    Formatos.moeda(e.getKey().precoUnitario().multiply(BigDecimal.valueOf(e.getValue()))), false));
+                    Formatos.moeda(precoComAdicionais(e.getKey()).multiply(BigDecimal.valueOf(e.getValue()))), false));
+            String personalizacao = textoDaPersonalizacao(e.getKey().id());
+            if (personalizacao != null) {
+                resumo.add(Blocos.texto("   " + personalizacao, Tema.Peso.REGULAR, Tema.FS_PEQUENO, Tema.TEXTO_2));
+            }
         }
         resumo.add(Box.createVerticalStrut(Tema.SP_4));
         resumo.add(Blocos.rotuloSecao("Entrega"));

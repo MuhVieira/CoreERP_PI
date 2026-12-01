@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import coreerp.produto.AdicionalDTO;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -32,6 +34,24 @@ class TelaNovoPedidoTest {
 
     private static ProdutoDTO produto(int id, String nome, String preco) {
         return new ProdutoDTO(id, nome, new BigDecimal(preco), BigDecimal.ZERO, 0);
+    }
+
+    private static final List<AdicionalDTO> CARDAPIO = List.of(
+            new AdicionalDTO(1, 11, "Morango", "g", new BigDecimal("100.000"), new BigDecimal("6.00")),
+            new AdicionalDTO(2, 9, "Leite condensado", "g", new BigDecimal("100.000"), new BigDecimal("4.00")));
+
+    @Test
+    void adicionaisEscolhidosSomamNoPrecoDeCadaUnidadeETiradosNaoMudam() {
+        assertEquals(new BigDecimal("10.00"), TelaNovoPedido.extraPorUnidade(Set.of(1, 2), CARDAPIO));
+        assertEquals(new BigDecimal("4.00"), TelaNovoPedido.extraPorUnidade(Set.of(2, 99), CARDAPIO));
+        assertEquals(BigDecimal.ZERO, TelaNovoPedido.extraPorUnidade(Set.of(), CARDAPIO));
+    }
+
+    @Test
+    void personalizacaoEscolhidaApareceComoACozinhaVaiLer() {
+        assertEquals("com Morango, sem Ovos, sem Cacau em pó",
+                TelaNovoPedido.textoDaPersonalizacao(Set.of(1), List.of("Ovos", "Cacau em pó"), CARDAPIO));
+        assertNull(TelaNovoPedido.textoDaPersonalizacao(Set.of(), List.of(), CARDAPIO));
     }
 
     @Test

@@ -168,6 +168,23 @@ class PedidoTest {
     }
 
     @Test
+    void personalizacaoNaoEntraNaObservacaoENaoRepeteOIngrediente() {
+        ItemPedido brigadeiro = item(ID_BRIGADEIRO, 1, "5.50");
+        brigadeiro.anotar("sem lactose");
+        brigadeiro.adicionarPersonalizacao(new Personalizacao(
+                ID_GRANULADO, "Granulado", TipoPersonalizacao.ADICIONAR, new BigDecimal("1"), new BigDecimal("2.00")));
+
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class,
+                () -> brigadeiro.adicionarPersonalizacao(new Personalizacao(ID_GRANULADO, "Granulado",
+                        TipoPersonalizacao.REMOVER, new BigDecimal("1"), BigDecimal.ZERO)));
+
+        assertEquals("O ingrediente Granulado já foi adicionado ou tirado deste item.", erro.getMessage());
+        assertEquals("sem lactose", brigadeiro.getObservacao());
+        assertEquals(new BigDecimal("7.50"), brigadeiro.getPrecoUnitario());
+        assertEquals(1, brigadeiro.getPersonalizacoes().size());
+    }
+
+    @Test
     void naoAceitaOMesmoProdutoDuasVezes() {
         Pedido pedido = new Pedido();
         pedido.adicionarItem(item(ID_BOLO, 2, "10.00"));

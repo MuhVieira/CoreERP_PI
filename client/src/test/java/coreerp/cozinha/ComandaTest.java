@@ -20,6 +20,7 @@ import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import coreerp.pedido.PersonalizacaoDTO;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -62,6 +63,24 @@ class ComandaTest {
                 OBS: Tocar o interfone
                 Impressa em 02/12/2026 09:30
                 """, texto);
+    }
+
+    @Test
+    void personalizacaoDoItemSaiDestacadaAntesDaRestricao() {
+        PedidoDTO base = pedido();
+        ItemPedidoDTO personalizado = new ItemPedidoDTO(3, "Torta de Morango", 1, new BigDecimal("101.00"),
+                new BigDecimal("101.00"), "sem lactose", List.of(new PersonalizacaoDTO(true, "Morango",
+                new BigDecimal("6.00")), new PersonalizacaoDTO(false, "Ovos", BigDecimal.ZERO)));
+        PedidoDTO comPersonalizacao = new PedidoDTO(base.id(), base.idCliente(), base.cliente(), base.telefone(),
+                base.dataHora(), base.dataHoraEntrega(), base.tipo(), base.formaEntrega(), base.status(),
+                base.endereco(), base.bairro(), null, List.of(personalizado), new BigDecimal("101.00"),
+                BigDecimal.ZERO, new BigDecimal("101.00"), BigDecimal.ZERO);
+
+        List<String> linhas = Comanda.linhas(comPersonalizacao, IMPRESSA);
+
+        int item = linhas.indexOf("1x Torta de Morango");
+        assertTrue(linhas.get(item + 1).endsWith("  >> COM MORANGO, SEM OVOS"));
+        assertTrue(linhas.get(item + 2).endsWith("  >> SEM LACTOSE"));
     }
 
     @Test

@@ -4,11 +4,21 @@ import coreerp.pagamento.TipoPagamento;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import coreerp.pedido.PersonalizacaoDTO;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class TelaDetalhePedidoTest {
+
+    @Test
+    void aPersonalizacaoMostraOPrecoDoAdicionalETiraSemCusto() {
+        assertEquals("com Morango (+ R$ 6,00 cada), com Granulado, sem Ovos", TelaDetalhePedido.textoDaPersonalizacao(
+                List.of(new PersonalizacaoDTO(true, "Morango", new BigDecimal("6.00")),
+                        new PersonalizacaoDTO(true, "Granulado", BigDecimal.ZERO),
+                        new PersonalizacaoDTO(false, "Ovos", BigDecimal.ZERO))));
+    }
 
     @Test
     void oBotaoDeAvancarSegueOFluxoDoStatus() {

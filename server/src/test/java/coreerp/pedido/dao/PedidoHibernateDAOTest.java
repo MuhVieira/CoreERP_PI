@@ -166,20 +166,28 @@ class PedidoHibernateDAOTest {
     }
 
     @Test
-    void personalizacaoVoltaComoPrecoDeVendaETextoDaObservacao() {
+    void personalizacaoVoltaComOPrecoDeVendaSomadoEAsLinhasDaTabelaPropria() {
         Pedido pedido = balcao(MANHA);
         ItemPedido bolo = new ItemPedido(ID_BOLO, 2, new BigDecimal("89.90"));
         bolo.anotar("sem lactose");
+        bolo.adicionarPersonalizacao(new Personalizacao(5, "Ovos", TipoPersonalizacao.REMOVER,
+                new BigDecimal("4.000"), BigDecimal.ZERO));
         bolo.adicionarPersonalizacao(new Personalizacao(20, "Granulado", TipoPersonalizacao.ADICIONAR,
                 new BigDecimal("0.030"), new BigDecimal("3.00")));
         pedido.adicionarItem(bolo);
 
         dao.salvar(pedido);
+        pedido.avancarPara(StatusPedido.EM_PRODUCAO);
+        dao.atualizar(pedido);
 
         ItemPedido lido = dao.buscarPorId(pedido.getIdPedido()).getItens().get(0);
         assertEquals(new BigDecimal("92.90"), lido.getPrecoUnitario());
-        assertEquals("sem lactose; com Granulado", lido.getObservacao());
-        assertTrue(lido.getPersonalizacoes().isEmpty());
+        assertEquals("sem lactose", lido.getObservacao());
+        assertEquals(List.of(TipoPersonalizacao.ADICIONAR, TipoPersonalizacao.REMOVER),
+                lido.getPersonalizacoes().stream().map(Personalizacao::getTipo).toList());
+        assertEquals(List.of(20, 5), lido.getPersonalizacoes().stream().map(Personalizacao::getIdInsumo).toList());
+        assertEquals(new BigDecimal("0.030"), lido.getPersonalizacoes().get(0).getQuantidade());
+        assertEquals(new BigDecimal("3.00"), lido.getPersonalizacoes().get(0).getPrecoAdicional());
         assertEquals(new BigDecimal("185.80"), lido.calcularSubtotal());
         assertEquals(new BigDecimal("236.80"), dao.buscarPorId(pedido.getIdPedido()).calcularTotal());
     }

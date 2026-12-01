@@ -11,6 +11,15 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import coreerp.cliente.model.Cliente;
+import coreerp.insumo.model.Insumo;
+import coreerp.pedido.FormaEntrega;
+import coreerp.pedido.enums.TipoPersonalizacao;
+import coreerp.pedido.model.ItemPedido;
+import coreerp.pedido.model.Pedido;
+import coreerp.pedido.model.Personalizacao;
+import coreerp.produto.model.ItemReceita;
+import coreerp.produto.model.Produto;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -22,6 +31,40 @@ class ResultadoServiceTest {
 
     private final CenarioDoResultado cenario = new CenarioDoResultado();
     private final ResultadoService service = cenario.service();
+
+    @Test
+    void personalizacaoSomaOCustoDoIngredienteAcrescentadoEDescontaODoTirado() {
+        Insumo farinha = insumo(1, "Farinha", "2.0000");
+        Insumo ovo = insumo(2, "Ovo", "0.9000");
+        Insumo granulado = insumo(3, "Granulado", "0.0300");
+        Produto bolo = new Produto(1, "Bolo", new BigDecimal("50.00"));
+        bolo.adicionarItemReceita(new ItemReceita(farinha, new BigDecimal("3.000")));
+        bolo.adicionarItemReceita(new ItemReceita(ovo, new BigDecimal("2.000")));
+        ItemPedido personalizado = new ItemPedido(1, 2, new BigDecimal("50.00"));
+        personalizado.adicionarPersonalizacao(new Personalizacao(3, "Granulado", TipoPersonalizacao.ADICIONAR,
+                new BigDecimal("20.000"), new BigDecimal("1.00")));
+        personalizado.adicionarPersonalizacao(new Personalizacao(2, "Ovo", TipoPersonalizacao.REMOVER,
+                new BigDecimal("2.000"), BigDecimal.ZERO));
+        Pedido pedido = new Pedido();
+        pedido.setIdPedido(1);
+        pedido.setCliente(new Cliente("Ana", "52998224725", null));
+        pedido.setDataHoraPedido(ULTIMO.atTime(10, 0));
+        pedido.setFormaEntrega(FormaEntrega.RETIRADA);
+        pedido.adicionarItem(personalizado);
+        ResultadoService comInsumos = new ResultadoService(() -> List.of(pedido), id -> List.of(), List::of,
+                () -> List.of(bolo), (inicio, fim) -> BigDecimal.ZERO, () -> List.of(granulado));
+
+        ResultadoDoPeriodoDTO dia = comInsumos.resultadoEntre(ULTIMO, ULTIMO);
+
+        assertEquals(new BigDecimal("102.00"), dia.faturamento());
+        assertEquals(new BigDecimal("13.20"), dia.custoInsumos());
+    }
+
+    private static Insumo insumo(int id, String nome, String custo) {
+        Insumo insumo = new Insumo(nome, "un", BigDecimal.ONE, new BigDecimal(custo));
+        insumo.setIdInsumo(id);
+        return insumo;
+    }
 
     @Test
     void resultadoDoMesComAsContasFeitasAMao() {

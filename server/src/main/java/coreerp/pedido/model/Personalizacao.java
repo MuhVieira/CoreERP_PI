@@ -1,28 +1,52 @@
 package coreerp.pedido.model;
 import coreerp.comum.RegraDeNegocioException;
 import coreerp.pedido.enums.TipoPersonalizacao;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Transient;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Personalização de um item do pedido (RN07): um ingrediente adicionado ou removido.
  *
- * <p>O banco atual não tem tabela de personalização. Por isso ela não é uma entidade: ao entrar
- * no item (ver {@link ItemPedido#adicionarPersonalizacao(Personalizacao)}), o preço adicional
- * soma no preço de venda e a descrição ("com Granulado", "sem Cebola") vai para a observação do
- * item, que são as colunas que o {@code item_pedido} tem.</p>
+ * <p>É gravada com o item na tabela {@code personalizacao_item}. Ao entrar no item (ver
+ * {@link ItemPedido#adicionarPersonalizacao(Personalizacao)}), o preço adicional soma no preço de
+ * venda, que fica guardado com o preço da época (RN14). A quantidade é por unidade do produto: o
+ * ingrediente adicionado sai do estoque junto com a ficha técnica, e o removido deixa de sair.</p>
+ *
+ * <p>O nome do insumo serve só para a descrição na hora do registro; o banco guarda o
+ * identificador, e quem lê o pedido busca o nome pelo insumo.</p>
  */
+@Embeddable
 public class Personalizacao {
 
-    private final int idInsumo;
+    @Column(name = "id_insumo", nullable = false)
+    private int idInsumo;
 
-    private final String nomeInsumo;
+    @Transient
+    private String nomeInsumo;
 
-    private final TipoPersonalizacao tipo;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo", nullable = false, length = 10)
+    private TipoPersonalizacao tipo;
 
-    private final BigDecimal quantidade;
+    @Column(name = "quantidade", nullable = false, precision = 12, scale = 3)
+    private BigDecimal quantidade;
 
-    private final BigDecimal precoAdicional;
+    @Column(name = "preco_adicional", nullable = false, precision = 12, scale = 2)
+    private BigDecimal precoAdicional;
+
+    /**
+     * Construtor vazio exigido pelo Hibernate.
+     */
+    protected Personalizacao() {
+    }
 
 //---------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -36,7 +60,7 @@ public class Personalizacao {
      * @param precoAdicional quanto a personalização acrescenta ao preço de cada unidade
      *                       (0 para remover, por padrão)
      * @throws RegraDeNegocioException se faltar o nome ou o tipo, se a quantidade não for maior
-     *         que zero ou se o preço adicional for vazio ou negativo
+     *         que zero, se o preço adicional for vazio ou negativo ou se a remoção tiver preço
      */
     public Personalizacao(int idInsumo, String nomeInsumo, TipoPersonalizacao tipo, BigDecimal quantidade,
                           BigDecimal precoAdicional) {
@@ -51,6 +75,9 @@ public class Personalizacao {
         }
         if (precoAdicional == null || precoAdicional.signum() < 0) {
             throw new RegraDeNegocioException("O preço adicional não pode ser negativo.");
+        }
+        if (tipo == TipoPersonalizacao.REMOVER && precoAdicional.signum() > 0) {
+            throw new RegraDeNegocioException("Tirar um ingrediente não tem custo para o cliente (RN07).");
         }
         this.idInsumo = idInsumo;
         this.nomeInsumo = nomeInsumo.trim();
@@ -68,6 +95,29 @@ public class Personalizacao {
      */
     public String descrever() {
         return (tipo == TipoPersonalizacao.ADICIONAR ? "com " : "sem ") + nomeInsumo;
+    }
+
+    /**
+     * Quanto a personalização muda o consumo do insumo em cada unidade do produto.
+     *
+     * @return a quantidade, positiva para adicionar e negativa para remover
+     */
+    public BigDecimal variacaoPorUnidade() {
+        return tipo == TipoPersonalizacao.ADICIONAR ? quantidade : quantidade.negate();
+    }
+
+    /**
+     * Soma o que as personalizações de um item mudam no consumo de cada insumo, por unidade do produto.
+     *
+     * @param personalizacoes as personalizações do item
+     * @return a variação de cada insumo pelo identificador, na ordem em que aparecem
+     */
+    public static Map<Integer, BigDecimal> variacoesPorUnidade(List<Personalizacao> personalizacoes) {
+        Map<Integer, BigDecimal> variacoes = new LinkedHashMap<>();
+        for (Personalizacao p : personalizacoes) {
+            variacoes.merge(p.getIdInsumo(), p.variacaoPorUnidade(), BigDecimal::add);
+        }
+        return variacoes;
     }
 
     /**
