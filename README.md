@@ -19,9 +19,34 @@ ERP desktop da confeitaria **Sabor e Magia**, feito como Projeto Interdisciplina
 
 A versão atual está nas [tags do repositório](https://github.com/MuhVieira/CoreERP_PI/tags), e o que mudou em cada uma está no [`CHANGELOG.md`](CHANGELOG.md).
 
+## Para o professor (entrega de POO)
+
+Versão **15.5.0** (01/12/2026). O que está neste repositório:
+
+| O quê | Onde |
+| :--- | :--- |
+| Código-fonte, em 3 módulos Maven | `shared/`, `server/` e `client/`, com o `pom.xml` pai na raiz |
+| Documentação gerada pelo Javadoc | [`javadoc/index.html`](javadoc/index.html): abra no navegador, depois de extrair o .zip |
+| Scripts do banco (PostgreSQL) | `server/src/main/resources/banco/`: `00_reset.sql`, `01_schema.sql` (22 tabelas), `02_testes.sql` e `03_dados.sql` |
+| Scripts para rodar sem IDE | `distribuicao/`: `rodar-servidor` e `rodar-estacao`, em `.bat` (Windows) e `.sh` (Linux) |
+| Histórico das versões (SemVer) | [`CHANGELOG.md`](CHANGELOG.md) e as tags do repositório |
+
+**Arquitetura em camadas:** a estação (`client`, telas Swing) só conhece o contrato do `shared` (interfaces remotas, DTOs e enums) e chama o servidor por RMI. No `server`, cada área tem as camadas `remoto` (implementa o contrato e converte DTO ↔ entidade), `service` (regras de negócio), `dao` (acesso a dados) e `model` (entidades). Só o servidor acessa o PostgreSQL, pelo Hibernate. Quando algo é gravado, o servidor avisa as estações por callback RMI, e a tela aberta se atualiza sozinha. Os detalhes estão na [seção 1](#1-estrutura-do-projeto).
+
+**Para rodar** (Java 25, Maven 3.9 e PostgreSQL na máquina do servidor):
+
+1. Crie o banco `sabor_magia` e o usuário `erpcore_user` e carregue o `01_schema.sql` e o `03_dados.sql` ([Banco de dados](#banco-de-dados-postgresql)).
+2. Defina a senha do usuário `lucas`, o Super Admin ([Primeiro Super Admin](#primeiro-super-admin)).
+3. Na pasta raiz, `mvn clean package` roda os 712 testes e monta a pasta `target/CoreERP` com os jars ([Rodar sem o IntelliJ](#rodar-sem-o-intellij)).
+4. Abra o servidor com o `rodar-servidor` e cada estação com o `rodar-estacao`, informando o IP que o servidor mostra. Numa máquina só, a estação usa `localhost`.
+
+O Javadoc foi gerado a partir do código da versão 15.5.0, com `mvn javadoc:aggregate -Dshow=package`, que inclui também as classes visíveis só dentro do pacote. Para gerar de novo, rode esse comando na raiz: o resultado sai em `target/site/apidocs`.
+
 ---
 
 ## Sumário
+
+- [Para o professor (entrega de POO)](#para-o-professor-entrega-de-poo)
 
 1. [Estrutura do projeto](#1-estrutura-do-projeto)
 2. [Pré-requisitos](#2-pré-requisitos)
