@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
@@ -36,6 +37,7 @@ public class PagamentoService implements PagamentosDoPedido {
 
     private static final Locale BRASIL = Locale.of("pt", "BR");
     private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2);
+    private static final DateTimeFormatter DATA_E_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final PagamentoDAO dao;
     private final PedidoDAO pedidos;
@@ -98,8 +100,9 @@ public class PagamentoService implements PagamentosDoPedido {
      * @param dataHora quando o pagamento foi recebido; {@code null} usa a data e a hora atuais
      * @return o pagamento gravado, com o identificador, a taxa e o valor líquido
      * @throws RegraDeNegocioException se o valor, a forma ou o tipo forem inválidos, se a data e a
-     *         hora forem futuras, se o pedido não existir, estiver cancelado, concluído ou quitado,
-     *         se o valor passar do saldo devedor ou se o tipo não combinar com o valor
+     *         hora forem futuras ou anteriores ao registro do pedido, se o pedido não existir, estiver
+     *         cancelado, concluído ou quitado, se o valor passar do saldo devedor ou se o tipo não
+     *         combinar com o valor
      */
     public Pagamento registrar(int idPedido, BigDecimal valor, FormaPagamento forma, TipoPagamento tipo,
                                LocalDateTime dataHora) {
@@ -119,6 +122,10 @@ public class PagamentoService implements PagamentosDoPedido {
         }
         if (pedido.getStatusPedido() == StatusPedido.CONCLUIDO) {
             throw new RegraDeNegocioException("O pedido #" + idPedido + " já foi concluído e não recebe pagamentos.");
+        }
+        if (pedido.getDataHoraPedido() != null && quando.isBefore(pedido.getDataHoraPedido())) {
+            throw new RegraDeNegocioException("A data e a hora do pagamento não podem ser antes do registro do pedido #"
+                    + idPedido + ", em " + DATA_E_HORA.format(pedido.getDataHoraPedido()) + ".");
         }
 
         List<Pagamento> anteriores = dao.listarPorPedido(idPedido);

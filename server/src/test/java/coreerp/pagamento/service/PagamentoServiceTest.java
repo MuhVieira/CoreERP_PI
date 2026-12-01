@@ -148,12 +148,26 @@ class PagamentoServiceTest {
     @Test
     void aceitaADataEAHoraInformadasNoPassado() {
         int id = pedidoDe(TipoPedido.BALCAO, "89.90");
+        pedidos.buscar(id).setDataHoraPedido(AGORA.minusDays(2));
         LocalDateTime ontem = AGORA.minusDays(1);
 
         Pagamento pagamento = service.registrar(id, new BigDecimal("89.90"), FormaPagamento.PIX,
                 TipoPagamento.INTEGRAL, ontem);
 
         assertEquals(ontem, pagamento.getDataHoraPagamento());
+    }
+
+    @Test
+    void recusaDataEHoraAntesDoRegistroDoPedido() {
+        int id = pedidoDe(TipoPedido.BALCAO, "89.90");
+
+        RegraDeNegocioException erro = assertThrows(RegraDeNegocioException.class, () -> service.registrar(id,
+                new BigDecimal("89.90"), FormaPagamento.PIX, TipoPagamento.INTEGRAL, AGORA.minusMinutes(1)));
+
+        assertTrue(erro.getMessage().contains("27/11/2026 14:30"));
+        assertTrue(dao.listarPorPedido(id).isEmpty());
+        assertEquals(AGORA, service.registrar(id, new BigDecimal("89.90"), FormaPagamento.PIX,
+                TipoPagamento.INTEGRAL, AGORA).getDataHoraPagamento());
     }
 
     @Test
@@ -275,6 +289,7 @@ class PagamentoServiceTest {
     void listaSoOsPagamentosDoPedidoEmOrdem() {
         int bolo = pedidoDe(TipoPedido.ENCOMENDA, "200.00");
         int doces = pedidoDe(TipoPedido.BALCAO, "40.00");
+        pedidos.buscar(bolo).setDataHoraPedido(AGORA.minusDays(3));
         service.registrar(bolo, new BigDecimal("50.00"), FormaPagamento.PIX, TipoPagamento.SINAL, null);
         service.registrar(bolo, new BigDecimal("30.00"), FormaPagamento.DINHEIRO, TipoPagamento.SINAL, AGORA.minusDays(2));
 
