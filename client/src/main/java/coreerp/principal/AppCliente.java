@@ -1,5 +1,6 @@
 package coreerp.principal;
 
+import coreerp.comum.Rede;
 import coreerp.visual.Tema;
 
 import javax.swing.SwingUtilities;
@@ -23,6 +24,7 @@ public class AppCliente {
         if (EscalaDaTela.reabrirAmpliada(AppCliente.class, args)) {
             System.exit(0);
         }
+        Rede.prepararEnderecoDestaMaquina();
         Tema.instalar();
 
         // Toda criação e alteração de tela no Swing acontece na EDT

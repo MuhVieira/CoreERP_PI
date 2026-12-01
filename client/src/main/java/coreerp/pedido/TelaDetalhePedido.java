@@ -100,7 +100,7 @@ public class TelaDetalhePedido extends JPanel {
 
     private record Carga(PedidoDTO pedido, List<PagamentoDTO> pagamentos) { }
 
-    private void recarregar() {
+    void recarregar() {
         int id = pedido.id();
         new SwingWorker<Carga, Void>() {
             @Override

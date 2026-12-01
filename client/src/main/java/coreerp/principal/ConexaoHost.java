@@ -5,6 +5,7 @@ import coreerp.cliente.ClienteRemoto;
 import coreerp.compras.ComprasRemoto;
 import coreerp.dashboard.DashboardRemoto;
 import coreerp.entrega.EntregaRemoto;
+import coreerp.comum.NotificacaoRemoto;
 import coreerp.comum.Rede;
 import coreerp.fiscal.FiscalRemoto;
 import coreerp.fornecedor.FornecedorRemoto;
@@ -211,6 +212,15 @@ public final class ConexaoHost {
      */
     public static BackupRemoto backup() {
         return remoto(BackupRemoto.class);
+    }
+
+    /**
+     * Os avisos de mudança em tempo real (callback RMI) enviados pelo servidor às estações.
+     *
+     * @return o contrato de inscrição de avisos no servidor
+     */
+    public static NotificacaoRemoto notificacoes() {
+        return remoto(NotificacaoRemoto.class);
     }
 
     /**

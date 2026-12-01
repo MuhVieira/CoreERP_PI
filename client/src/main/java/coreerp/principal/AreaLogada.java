@@ -1,5 +1,6 @@
 package coreerp.principal;
 
+import coreerp.comum.TipoMudanca;
 import coreerp.usuario.UsuarioDTO;
 import coreerp.visual.Botao;
 import coreerp.visual.CabecalhoPagina;
@@ -9,6 +10,7 @@ import coreerp.visual.Tema;
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.util.EnumMap;
@@ -29,6 +31,7 @@ public class AreaLogada extends JPanel {
     private final CardLayout pilha = new CardLayout();
     private final JPanel conteudo = new JPanel(pilha);
     private final Map<Modulo, JComponent> telasCriadas = new EnumMap<>(Modulo.class);
+    private final AssinaturaDeMudancas assinatura;
     private Modulo moduloAberto;
 
     /**
@@ -58,6 +61,51 @@ public class AreaLogada extends JPanel {
         if (!barraLateral.modulosVisiveis().isEmpty()) {
             abrir(barraLateral.modulosVisiveis().get(0));
         }
+
+        assinatura = AssinaturaDeMudancas.iniciar(ConexaoHost.notificacoes(), this::aoReceberMudanca);
+    }
+
+    /** Encerra a assinatura de avisos do servidor (ao sair da conta ou fechar a janela). */
+    public void encerrar() {
+        if (assinatura != null) {
+            assinatura.close();
+        }
+    }
+
+    private void aoReceberMudanca(TipoMudanca tipo) {
+        SwingUtilities.invokeLater(() -> {
+            if (moduloAberto == null || !isShowing() || !moduloInteressado(moduloAberto, tipo)) {
+                return;
+            }
+            JComponent tela = telasCriadas.get(moduloAberto);
+            if (tela instanceof Tela t) {
+                t.aoReceberMudanca(tipo);
+            }
+        });
+    }
+
+    /**
+     * Diz se a tela de um módulo precisa recarregar quando chega um aviso de mudança daquele tipo.
+     *
+     * @param modulo o módulo aberto na estação
+     * @param tipo   a área que mudou no servidor
+     * @return {@code true} se o módulo exibe dados afetados por essa mudança
+     */
+    static boolean moduloInteressado(Modulo modulo, TipoMudanca tipo) {
+        if (modulo == null || tipo == null) {
+            return false;
+        }
+        return switch (tipo) {
+            case PEDIDOS -> modulo == Modulo.PEDIDOS || modulo == Modulo.COZINHA || modulo == Modulo.DASHBOARD
+                    || modulo == Modulo.FINANCEIRO || modulo == Modulo.ESTOQUE || modulo == Modulo.CLIENTES;
+            case CLIENTES -> modulo == Modulo.CLIENTES || modulo == Modulo.PEDIDOS;
+            case PRODUTOS -> modulo == Modulo.PRODUTOS || modulo == Modulo.DASHBOARD;
+            case ESTOQUE -> modulo == Modulo.ESTOQUE || modulo == Modulo.PRODUTOS || modulo == Modulo.DASHBOARD;
+            case FORNECEDORES -> modulo == Modulo.FORNECEDORES;
+            case FINANCEIRO -> modulo == Modulo.FINANCEIRO || modulo == Modulo.DASHBOARD || modulo == Modulo.PEDIDOS;
+            case USUARIOS -> modulo == Modulo.RH || modulo == Modulo.CONFIGURACOES;
+            case PARAMETROS -> modulo == Modulo.CONFIGURACOES || modulo == Modulo.DASHBOARD;
+        };
     }
 
     /**

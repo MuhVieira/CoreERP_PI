@@ -1,6 +1,7 @@
 package coreerp.pedido;
 
 import coreerp.comum.RegraDeNegocioException;
+import coreerp.comum.TipoMudanca;
 import coreerp.principal.ConexaoHost;
 import coreerp.principal.Tela;
 import coreerp.visual.Alerta;
@@ -288,6 +289,15 @@ public class TelaPedidos extends JPanel implements Tela {
     @Override
     public void aoAbrir() {
         voltarParaLista();
+    }
+
+    @Override
+    public void aoReceberMudanca(TipoMudanca tipo) {
+        if ("lista".equals(parte)) {
+            recarregar();
+        } else if ("detalhe".equals(parte) && detalheAberto != null) {
+            detalheAberto.recarregar();
+        }
     }
 
     /**

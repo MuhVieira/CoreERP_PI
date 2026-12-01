@@ -1,5 +1,7 @@
 package coreerp.principal;
 
+import coreerp.comum.TipoMudanca;
+
 import javax.swing.JComponent;
 
 /**
@@ -84,5 +86,16 @@ public interface Tela {
 
     /** Chamado sempre que a tela é aberta pelo menu (bom lugar para recarregar os dados). */
     default void aoAbrir() {
+    }
+
+    /**
+     * Chamado na EDT quando outra estação altera dados ligados a este módulo (callback RMI).
+     * Por padrão recarrega a tela com {@link #aoAbrir()}; telas com formulários internos podem
+     * sobrescrever para não interromper o que o usuário está digitando.
+     *
+     * @param tipo a área do sistema que mudou no servidor
+     */
+    default void aoReceberMudanca(TipoMudanca tipo) {
+        aoAbrir();
     }
 }

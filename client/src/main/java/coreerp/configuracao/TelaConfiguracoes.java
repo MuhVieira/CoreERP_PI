@@ -1,6 +1,7 @@
 package coreerp.configuracao;
 
 import coreerp.comum.RegraDeNegocioException;
+import coreerp.comum.TipoMudanca;
 import coreerp.parametro.ParametroRemoto;
 import coreerp.pagamento.FormaPagamento;
 import coreerp.parametro.ParametrosDoPedidoDTO;
@@ -659,6 +660,22 @@ public class TelaConfiguracoes extends JPanel implements Tela {
         if (abaUsuarios != null) {
             abaUsuarios.recarregar();
         }
+        if (abaCopias != null) {
+            abaCopias.recarregar();
+        }
+    }
+
+    @Override
+    public void aoReceberMudanca(TipoMudanca tipo) {
+        if (tipo == TipoMudanca.USUARIOS) {
+            if (abaUsuarios != null) {
+                abaUsuarios.recarregar();
+            }
+            return;
+        }
+        recarregarRegras();
+        recarregarTaxas();
+        abaLoja.recarregar();
         if (abaCopias != null) {
             abaCopias.recarregar();
         }

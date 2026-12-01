@@ -1,5 +1,6 @@
 package coreerp.cozinha;
 
+import coreerp.comum.TipoMudanca;
 import coreerp.entrega.SaidaParaEntregaDTO;
 import coreerp.pedido.FormaEntrega;
 import coreerp.pedido.ItemPedidoDTO;
@@ -120,6 +121,11 @@ public class TelaCozinha extends JPanel implements Tela {
     public void aoAbrir() {
         recarregar();
         atualizacao.start();
+    }
+
+    @Override
+    public void aoReceberMudanca(TipoMudanca tipo) {
+        recarregar();
     }
 
     private void atualizarSeVisivel() {
