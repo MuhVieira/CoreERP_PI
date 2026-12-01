@@ -480,7 +480,7 @@ Um bloco por integrante, por dia e por versão, do mais antigo para o mais novo.
 >- test: avisos pela rede (`NotificacaoPelaRedeTest` 2: duas estações avisadas só depois da gravação que deu certo, desinscrição e estação desligada tirada da lista), assinatura e módulos interessados (`AreaLogadaMudancaTest` 3), `ServidorRmiTest` com o `NotificacaoRemoto` publicado e `TelaCozinhaTest` com a raia Em entrega. O `RemotoSobDemandaTest` espera a porta do registro liberar antes de recriá-lo, o que acabava com uma falha que aparecia às vezes no Linux (`BindException`). Conferido em 3 máquinas Linux na mesma rede (1 servidor e 2 estações logadas com contas diferentes), com a mudança de uma estação aparecendo na outra sem trocar de tela. 687 testes, todos verdes.
 ---
 
-## 01/12/26: Lucas Neves — [Não lançado]
+## 01/12/26: Lucas Neves — v15.4.1
 
 >- fix: a taxa de entrega cobrada do cliente entra no saldo devedor e na conta a receber do pedido (RN04, RF04, RF08). Antes, a taxa ficava só na entrega: o pedido de entrega era "quitado" e concluído sem ela, e o Financeiro não a cobrava, embora o lucro (RN05) já a contasse como receita. Agora o saldo é o total dos itens mais a taxa registrada na saída, menos os pagamentos, no `PedidoService`, no `PagamentoService` (o pagamento da taxa é aceito como quitação) e no `ContaReceberPelosPedidosDAO`, pela interface nova `TaxaDeEntregaDoPedido`, que o servidor lê da entrega gravada. O `PedidoDTO` ganha `taxaDeEntrega` (o construtor antigo continua, com taxa zero), e o detalhe do pedido mostra a taxa abaixo do total.
 >- fix: pagamento com data e hora anteriores ao registro do pedido é recusado (RN11), com a data do registro na mensagem. Antes, o servidor só recusava data futura.
