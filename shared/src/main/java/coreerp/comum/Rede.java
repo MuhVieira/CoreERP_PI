@@ -36,6 +36,9 @@ public final class Rede {
     /** Propriedade para trocar a porta do servidor ({@code -Dcoreerp.porta=1099}). */
     public static final String PROPRIEDADE_PORTA = "coreerp.porta";
 
+    /** Propriedade para trocar a porta de avisos da estação ({@code -Dcoreerp.porta.estacao=1100}). */
+    public static final String PROPRIEDADE_PORTA_ESTACAO = "coreerp.porta.estacao";
+
     /** Propriedade do próprio Java com o IP que esta máquina anuncia nas conexões RMI. */
     public static final String PROPRIEDADE_HOSTNAME_RMI = "java.rmi.server.hostname";
 
@@ -61,14 +64,28 @@ public final class Rede {
      * @return a porta configurada
      */
     public static int portaDoServidor() {
-        String valor = System.getProperty(PROPRIEDADE_PORTA);
+        return lerPorta(PROPRIEDADE_PORTA, PORTA_SERVIDOR);
+    }
+
+    /**
+     * Porta da estação para receber avisos do servidor, lida de {@value #PROPRIEDADE_PORTA_ESTACAO}
+     * ou {@link #PORTA_ESTACAO}.
+     *
+     * @return a porta configurada
+     */
+    public static int portaDaEstacao() {
+        return lerPorta(PROPRIEDADE_PORTA_ESTACAO, PORTA_ESTACAO);
+    }
+
+    private static int lerPorta(String propriedade, int padrao) {
+        String valor = System.getProperty(propriedade);
         if (valor == null || valor.isBlank()) {
-            return PORTA_SERVIDOR;
+            return padrao;
         }
         try {
             return Integer.parseInt(valor.trim());
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Porta inválida em -D" + PROPRIEDADE_PORTA + ": " + valor, e);
+            throw new IllegalArgumentException("Porta inválida em -D" + propriedade + ": " + valor, e);
         }
     }
 

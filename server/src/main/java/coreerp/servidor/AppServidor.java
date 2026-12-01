@@ -11,7 +11,9 @@ import coreerp.cliente.ClienteRemoto;
 import coreerp.cliente.dao.ClienteHibernateDAO;
 import coreerp.cliente.remoto.ClienteRemotoImpl;
 import coreerp.cliente.service.ClienteService;
+import coreerp.comum.NotificacaoRemoto;
 import coreerp.comum.Rede;
+import coreerp.comum.TipoMudanca;
 import coreerp.financeiro.FinanceiroRemoto;
 import coreerp.financeiro.dao.ContaPagarDAO;
 import coreerp.financeiro.dao.ContaPagarHibernateDAO;
@@ -161,8 +163,9 @@ public class AppServidor {
         ConfiguracaoBanco configuracaoBanco = ConfiguracaoBanco.lerDoAmbiente();
         Optional<Persistencia> banco = conectarAoBanco(configuracaoBanco);
         ServidorRmi servidor = ServidorRmi.iniciar(Rede.portaDoServidor());
+        CentralDeNotificacoes notificacoes = new CentralDeNotificacoes();
 
-        publicarModulos(servidor, banco);
+        publicarModulos(servidor, banco, notificacoes);
         Optional<AgendadorDeCopias> copias = banco.map(b -> new AgendadorDeCopias(
                 criarBackupService(configuracaoBanco, pastaDasCopias(System::getProperty), Clock.systemDefaultZone()),
                 horaDaCopia(System::getProperty), Clock.systemDefaultZone()));
@@ -170,6 +173,7 @@ public class AppServidor {
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             copias.ifPresent(AgendadorDeCopias::close);
+            notificacoes.close();
             servidor.close();
             banco.ifPresent(Persistencia::close);
         }));
@@ -215,31 +219,50 @@ public class AppServidor {
      * @throws RemoteException se algum objeto não puder ser publicado
      */
     static void publicarModulos(ServidorRmi servidor, Optional<Persistencia> banco) throws RemoteException {
+        publicarModulos(servidor, banco, new CentralDeNotificacoes());
+    }
+
+    static void publicarModulos(ServidorRmi servidor, Optional<Persistencia> banco,
+                                CentralDeNotificacoes notificacoes) throws RemoteException {
         Clock relogio = Clock.systemDefaultZone();
         if (banco.isPresent()) {
             UsuarioService usuarios = criarUsuarios(banco.get(), relogio);
             servidor.publicar(UsuarioRemoto.class, new UsuarioRemotoImpl(usuarios));
-            servidor.publicar(GestaoDeUsuariosRemoto.class, new GestaoDeUsuariosRemotoImpl(usuarios));
+            publicarComAviso(servidor, GestaoDeUsuariosRemoto.class, new GestaoDeUsuariosRemotoImpl(usuarios),
+                    TipoMudanca.USUARIOS, notificacoes);
             ParametroService parametros = criarParametros(banco.get(), arquivoDeParametros(System::getProperty));
             PagamentoService pagamentos = criarPagamentos(banco.get(), parametros, relogio);
             PedidoService pedidos = criarPedidoService(banco.get(), pagamentos, parametros, relogio);
-            servidor.publicar(PedidoRemoto.class, criarPedidos(banco.get(), pedidos, pagamentos));
-            servidor.publicar(PagamentoRemoto.class, new PagamentoRemotoImpl(pagamentos));
-            servidor.publicar(ParametroRemoto.class, new ParametroRemotoImpl(parametros));
-            servidor.publicar(ProdutoRemoto.class, criarProdutos(banco.get(), relogio));
-            servidor.publicar(ClienteRemoto.class, criarClientes(banco.get(), relogio));
-            servidor.publicar(FinanceiroRemoto.class, criarFinanceiro(banco.get(), pagamentos, relogio));
-            servidor.publicar(EntregaRemoto.class, criarEntregas(banco.get(), pedidos, relogio));
+            publicarComAviso(servidor, PedidoRemoto.class, criarPedidos(banco.get(), pedidos, pagamentos),
+                    TipoMudanca.PEDIDOS, notificacoes);
+            publicarComAviso(servidor, PagamentoRemoto.class, new PagamentoRemotoImpl(pagamentos),
+                    TipoMudanca.PEDIDOS, notificacoes);
+            publicarComAviso(servidor, ParametroRemoto.class, new ParametroRemotoImpl(parametros),
+                    TipoMudanca.PARAMETROS, notificacoes);
+            publicarComAviso(servidor, ProdutoRemoto.class, criarProdutos(banco.get(), relogio),
+                    TipoMudanca.PRODUTOS, notificacoes);
+            publicarComAviso(servidor, ClienteRemoto.class, criarClientes(banco.get(), relogio),
+                    TipoMudanca.CLIENTES, notificacoes);
+            publicarComAviso(servidor, FinanceiroRemoto.class, criarFinanceiro(banco.get(), pagamentos, relogio),
+                    TipoMudanca.FINANCEIRO, notificacoes);
+            publicarComAviso(servidor, EntregaRemoto.class, criarEntregas(banco.get(), pedidos, relogio),
+                    TipoMudanca.PEDIDOS, notificacoes);
             servidor.publicar(DashboardRemoto.class, criarDashboard(banco.get(), relogio));
-            servidor.publicar(FornecedorRemoto.class, criarFornecedores(banco.get(), relogio));
-            servidor.publicar(InsumoRemoto.class, criarEstoque(banco.get(), relogio));
+            publicarComAviso(servidor, FornecedorRemoto.class, criarFornecedores(banco.get(), relogio),
+                    TipoMudanca.FORNECEDORES, notificacoes);
+            publicarComAviso(servidor, InsumoRemoto.class, criarEstoque(banco.get(), relogio),
+                    TipoMudanca.ESTOQUE, notificacoes);
             servidor.publicar(ComprasRemoto.class, criarCompras(banco.get(), relogio));
-            servidor.publicar(ImportacaoRemoto.class, criarImportacao(banco.get(), relogio));
+            publicarComAviso(servidor, ImportacaoRemoto.class, criarImportacao(banco.get(), relogio),
+                    TipoMudanca.ESTOQUE, notificacoes);
             servidor.publicar(RelatorioRemoto.class, criarRelatorios(banco.get(), relogio));
             servidor.publicar(FiscalRemoto.class, criarFiscal(banco.get(), relogio));
-            servidor.publicar(LgpdRemoto.class, criarLgpd(banco.get(), relogio));
-            servidor.publicar(BackupRemoto.class, criarBackup(banco.get(), criarBackupService(
-                    ConfiguracaoBanco.lerDoAmbiente(), pastaDasCopias(System::getProperty), relogio), relogio));
+            publicarComAviso(servidor, LgpdRemoto.class, criarLgpd(banco.get(), relogio),
+                    TipoMudanca.CLIENTES, notificacoes);
+            publicarComAviso(servidor, BackupRemoto.class, criarBackup(banco.get(), criarBackupService(
+                    ConfiguracaoBanco.lerDoAmbiente(), pastaDasCopias(System::getProperty), relogio), relogio),
+                    TipoMudanca.PARAMETROS, notificacoes);
+            servidor.publicar(NotificacaoRemoto.class, notificacoes);
             if (!usuarios.existeSuperAdmin()) {
                 System.err.println("AVISO: nenhum Super Admin no banco: ninguém consegue cadastrar usuários. "
                         + "Crie o primeiro pelo README, seção 4 (\"Primeiro Super Admin\").");
@@ -248,6 +271,13 @@ public class AppServidor {
             System.err.println("AVISO: sem banco, o login, os pedidos, os pagamentos, os parâmetros, os produtos, os clientes, o financeiro, as entregas, o painel, os fornecedores, o estoque, as compras, a importação, os relatórios, o fiscal, a LGPD e as cópias de segurança não foram publicados: "
                     + "ninguém consegue entrar nas estações.");
         }
+    }
+
+    private static <T extends java.rmi.Remote> void publicarComAviso(ServidorRmi servidor, Class<T> contrato, T alvo,
+                                                                     TipoMudanca tipo,
+                                                                     CentralDeNotificacoes notificacoes)
+            throws RemoteException {
+        servidor.publicar(contrato, NotificadorDeMudancas.envolver(contrato, alvo, tipo, notificacoes::notificar));
     }
 
     /**
